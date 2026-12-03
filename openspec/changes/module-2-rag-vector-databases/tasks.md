@@ -23,11 +23,11 @@
 
 ## 4. Labs: Module 2 exercises (labs repository)
 
-- [ ] 4.1 Add the corpus, question set, `VectorStore` protocol, shared embedding helper (LiteLLM, Ollama `nomic-embed-text`), and the Chroma adapter with the by-hand pipeline; verify the exercise runs end to end against Ollama and exits 0
-- [ ] 4.2 Add `docker-compose.yml` with pgvector and Weaviate, plus their adapters; verify each adapter's test passes against the running services and the same questions return results
-- [ ] 4.3 Add the Pinecone adapter (free tier, own key, skipped with a clear message when no key is set); verify the skip path exits 0 without a key
-- [ ] 4.4 Add the citations exercise (numbered context and the structured-output variant) and the evaluation exercise (recall@k per store, LLM-judge faithfulness); verify both run against Ollama and print a per-store recall table
-- [ ] 4.5 Update the labs README: Python-first note from Module 2, Docker setup, and a coverage matrix linking each named tool to its exercise; verify every link resolves to an existing folder
+- [x] 4.1 Add the corpus, question set, `VectorStore` protocol, shared embedding helper (LiteLLM, Ollama `nomic-embed-text`), and the Chroma adapter with the by-hand pipeline; verify the exercise runs end to end against Ollama and exits 0
+- [x] 4.2 Add `docker-compose.yml` with pgvector and Weaviate, plus their adapters; verify each adapter's test passes against the running services and the same questions return results
+- [x] 4.3 Add the Pinecone adapter (free tier, own key, skipped with a clear message when no key is set); verify the skip path exits 0 without a key
+- [x] 4.4 Add the citations exercise (numbered context and the structured-output variant) and the evaluation exercise (recall@k per store, LLM-judge faithfulness); verify both run against Ollama and print a per-store recall table
+- [x] 4.5 Update the labs README: Python-first note from Module 2, Docker setup, and a coverage matrix linking each named tool to its exercise; verify every link resolves to an existing folder
 
 ## 5. Module 2 lessons
 
