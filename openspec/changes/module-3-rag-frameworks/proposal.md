@@ -34,6 +34,6 @@ None. Module 3 is course content and labs. The site features it uses (exercise l
 - **Site**: new MDX content (5 lessons × 2 languages, plus module pages). The published-curriculum and course-home e2e checks are updated for four modules, and so is the last-lesson navigation check. No new components.
 - **Labs repository**:
   - New Python dependencies, pinned: `langchain`, `langchain-ollama`, `langchain-chroma`, `llama-index-core`, `llama-index-embeddings-ollama`, `llama-index-llms-ollama`, `llama-index-vector-stores-chroma`.
-  - New Node dependencies: `@langchain/core`, `@langchain/ollama`, `@langchain/community`, `pg`.
+  - New Node dependencies: `@langchain/core`, `@langchain/ollama`, `@langchain/pgvector`, `pg`.
   - Module 2's `rag` package must be importable from Module 3 instead of being copied.
 - **Learners**: Docker is needed only for the TypeScript lesson. The framework lessons run with Ollama alone (`nomic-embed-text` and `llama3.2`), or with the learner's own key through each framework's provider package.

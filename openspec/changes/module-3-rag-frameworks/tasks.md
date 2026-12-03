@@ -2,7 +2,7 @@
 
 ## 1. Spike
 
-- [ ] 1.1 Spike in the labs repository against local Ollama. Fill in the "Spike checklist" section of `design.md`:
+- [x] 1.1 Spike in the labs repository against local Ollama. Fill in the "Spike checklist" section of `design.md`:
   - Pin the LangChain, LlamaIndex, and LangChain.js versions.
   - Confirm the Module 2 `rag` package imports from a Module 3 script with `uv run`.
   - Measure LangChain and LlamaIndex recall@5 and hit@5 on the 79 Module 2 chunks.

@@ -20,8 +20,10 @@ Framework APIs were checked against current documentation on 2026-12-03:
   - `OllamaEmbedding`, `Ollama`, and global `Settings`.
   - `ChromaVectorStore` with `StorageContext`, and `VectorStoreIndex(nodes, ...)`.
 - **LangChain.js:**
-  - `@langchain/ollama` `OllamaEmbeddings`, and `PGVectorStore` from `@langchain/community`.
+  - `@langchain/ollama` `OllamaEmbeddings`, and `PGVectorStore` from the dedicated `@langchain/pgvector` package.
   - `addDocuments(docs, { ids })` and `similaritySearchWithScore`.
+
+The proposal originally named `@langchain/community`. During the spike, its current release failed dependency resolution because an optional Stagehand peer requires Zod 3 while this repository uses Zod 4. Current LangChain.js documentation has moved `PGVectorStore` to `@langchain/pgvector`, which installs without that unrelated browser dependency tree, so Module 3 uses the dedicated package instead of forcing incompatible peers.
 
 ## Goals / Non-Goals
 
@@ -88,11 +90,56 @@ None. This adds content and labs. To roll back, revert the site PR; the labs fol
 
 ## Spike checklist (task 1.1)
 
-Record the results here before writing lessons:
-- the pinned versions;
-- whether the bootstrap import works with `uv run`;
-- the LangChain and LlamaIndex recall@5 and hit@5 on the 79 chunks;
-- each framework's default splitter settings, and its default-chunk results at section level;
-- whether LlamaIndex's citation query engine exists, and its default prompt;
-- the `PGVectorStore` id type;
-- the TypeScript recall@5 and hit@5.
+Measured on 2026-12-03 against local Ollama 0.17.7 with `nomic-embed-text:latest` and `llama3.2:latest`. The reproducible scripts and complete machine-readable output are in the labs repository under `module-03-rag-frameworks/`.
+
+### Pinned versions
+
+- Python: `langchain==1.5.2`, `langchain-chroma==1.2.0`, `langchain-ollama==1.2.0`, `langchain-text-splitters==1.2.0`, `llama-index-core==0.14.26`, `llama-index-embeddings-ollama==0.11.0`, `llama-index-llms-ollama==0.12.0`, and `llama-index-vector-stores-chroma==0.7.0`.
+- TypeScript: `@langchain/core@1.5.2`, `@langchain/ollama@1.3.1`, `@langchain/pgvector@0.1.0`, and `pg@8.23.1`.
+- `uv run module-03-rag-frameworks/spike_python.py` imports Module 2's `rag` package through `bootstrap.py` and exits 0; the evaluation package and labelled data are not copied.
+
+### Retrieval results on Module 2's 79 chunks
+
+| implementation | recall@5 | hit@5 | raw score |
+| --- | ---: | ---: | --- |
+| Module 2 baseline | 0.75 | 14/18 | cosine similarity |
+| LangChain + Chroma | 0.75 | 14/18 | Chroma cosine distance; lower is closer |
+| LlamaIndex + Chroma | 0.75 | 14/18 | cosine similarity; higher is closer |
+| LangChain.js + pgvector | 0.75 | 14/18 | pgvector cosine distance; lower is closer |
+
+The frameworks reproduce the baseline exactly when they embed the same text. Metadata is excluded from LlamaIndex's embedding content; otherwise that comparison would silently change the input.
+
+### Framework defaults
+
+The section-level baseline on the existing 79 chunks is 15/18.
+
+- LangChain `RecursiveCharacterTextSplitter`: 4,000-character chunks, 200-character overlap, separators `"\n\n"`, `"\n"`, `" "`, and `""`. It produced 68 chunks and scored 15/18 at section level.
+- LlamaIndex `SentenceSplitter`: 1,024-token chunks, 200-token overlap, space separator, three-newline paragraph separator, and secondary regex `[^,.;。？！]+[,.;。？！]?|[,.;。？！]`. It produced 68 chunks and scored 15/18 at section level.
+
+The equal score does not make the defaults equivalent: one limit is characters and the other is tokens. The current corpus sections are short enough that both produce one chunk per section.
+
+### LlamaIndex citations
+
+`CitationQueryEngine` still exists. Its citation chunks default to 512 tokens with 20 tokens of overlap. Its default QA prompt is:
+
+```text
+Please provide an answer based solely on the provided sources. When referencing information from a source, cite the appropriate source(s) using their corresponding numbers. Every answer should include at least one source citation. Only cite a source when you are explicitly referencing it. If none of the sources are helpful, you should indicate that. For example:
+Source 1:
+The sky is red in the evening and blue in the morning.
+Source 2:
+Water is wet when the sky is red.
+Query: When is water wet?
+Answer: Water will be wet when the sky is red [2], which occurs in the evening [1].
+Now it's your turn. Below are several numbered sources of information:
+------
+{context_str}
+------
+Query: {query_str}
+Answer:
+```
+
+The installed version also uses a refine prompt for subsequent source batches; its exact template is captured in `spike-results.json`.
+
+### LangChain.js pgvector bridge
+
+`PGVectorStore` creates its id column as PostgreSQL `uuid`. Module 2 chunk ids are therefore converted to deterministic UUIDv5-shaped SHA-256 digests for storage, while the original chunk id remains in metadata for evaluation and citations. The TypeScript run scored recall@5 = 0.75 and hit@5 = 14/18, matching both Python frameworks and Module 2.
