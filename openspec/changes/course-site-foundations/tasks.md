@@ -2,7 +2,7 @@
 
 ## 1. Project setup
 
-- [ ] 1.1 Initialize git and a new Astro project (TypeScript strict) at the repository root; verify `npm run build` produces `dist/` with no errors
+- [x] 1.1 Initialize git and a new Astro project (TypeScript strict) at the repository root; verify `npm run build` produces `dist/` with no errors
 - [ ] 1.2 Add the MDX, React, and Tailwind CSS v4 integrations; verify a sample MDX page with a Tailwind class and a React island builds and renders
 - [ ] 1.3 Add the test runners (Vitest for logic and components, Playwright for page behavior) with one passing smoke test each; verify `npm test` and `npm run test:e2e` pass
 
