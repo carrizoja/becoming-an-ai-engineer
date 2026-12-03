@@ -72,7 +72,7 @@ describe('lessonFrontmatterSchema', () => {
       const result = lessonFrontmatterSchema.safeParse({
         ...validBaseLesson,
         exercise: {
-          url: 'https://github.com/ai-engineer-course/labs/tree/main/m0/01',
+          url: 'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/m0/01',
           accessPaths,
         },
       });
@@ -105,7 +105,7 @@ describe('lessonFrontmatterSchema', () => {
       lessonFrontmatterSchema.safeParse({
         ...validBaseLesson,
         exercise: {
-          url: 'https://github.com/ai-engineer-course/labs/tree/main/m0/01',
+          url: 'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/m0/01',
         },
       }).success
     ).toBe(false);

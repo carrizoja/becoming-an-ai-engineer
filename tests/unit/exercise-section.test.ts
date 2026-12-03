@@ -43,7 +43,7 @@ describe('lesson exercise presence in catalog', () => {
         published: true,
         readingTime: 8,
         exercise: {
-          url: 'https://github.com/ai-engineer-course/labs/tree/main/m0/02',
+          url: 'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/m0/02',
           accessPaths: 'both',
         },
       },
@@ -55,7 +55,7 @@ describe('lesson exercise presence in catalog', () => {
 
     expect(lessons[0]?.exercise).toBeUndefined();
     expect(lessons[1]?.exercise).toEqual({
-      url: 'https://github.com/ai-engineer-course/labs/tree/main/m0/02',
+      url: 'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/m0/02',
       accessPaths: 'both',
     });
   });

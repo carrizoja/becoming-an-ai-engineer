@@ -13,7 +13,7 @@ test.describe('Lesson exercise section', () => {
     ).toBeVisible();
     await expect(page.getByTestId('exercise-repo-link')).toHaveAttribute(
       'href',
-      'https://github.com/ai-engineer-course/labs/tree/main/module-00-foundations/02-tokens-and-context-windows'
+      'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/02-tokens-and-context-windows'
     );
     await expect(page.getByTestId('exercise-access-paths')).toHaveText(
       'Local Ollama and own API key'

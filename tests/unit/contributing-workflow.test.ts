@@ -57,7 +57,7 @@ describe('CONTRIBUTING.md authoring guide and fixture verification', () => {
         expect(lessonHtml).toContain('Measuring Faithfulness');
         expect(lessonHtml).toContain('/modules/evaluation-basics');
         expect(lessonHtml).toContain(
-          'https://github.com/ai-engineer-course/labs/tree/main/module-00-evals/01-measuring-faithfulness'
+          'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-evals/01-measuring-faithfulness'
         );
         expect(lessonHtml).toContain('Local Ollama and own API key');
         expect(lessonHtml).toContain('/lessons/choosing-evaluation-datasets');

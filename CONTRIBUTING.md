@@ -79,7 +79,7 @@ summary: "Check whether generated answers stay grounded in the supplied context 
 published: true
 readingTime: 10
 exercise:
-  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-evals/01-measuring-faithfulness"
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-evals/01-measuring-faithfulness"
   accessPaths: "both"
 ---
 
