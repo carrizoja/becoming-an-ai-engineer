@@ -1,0 +1,108 @@
+---
+module: 2
+order: 3
+title: "Un pipeline de recuperación a mano"
+summary: "Construye tú mismo el ciclo RAG completo: genera los embeddings de los fragmentos y guárdalos, recupera los más cercanos para una pregunta y ponlos en un prompt que el modelo pueda citar."
+published: true
+sourceHash: "3fe68e3cf27da8c4"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/03-retrieval-by-hand"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+import RagPlayground from '@components/RagPlayground';
+
+Ya tienes fragmentos con ids estables y metadatos. Un sistema RAG necesita tres pasos más para convertirlos en respuestas: indexarlos, recuperar los adecuados para una pregunta y construir un prompt a partir del cual el modelo pueda responder. Cada paso son unas pocas líneas de código. Esta lección escribe los tres a mano, para que sepas exactamente qué hace un framework cuando uses uno más adelante.
+
+## Por qué primero a mano
+
+Frameworks como LangChain y LlamaIndex, que se cubren en el Módulo 3, envuelven este ciclo en una sola llamada. Eso es cómodo hasta que algo sale mal: vuelve el fragmento equivocado, el modelo ignora sus fuentes o el índice usa en silencio un modelo de embeddings distinto al de la consulta. Entonces necesitas saber qué paso falló.
+
+Construido a mano, el pipeline no tiene partes ocultas:
+
+| Paso | Cuándo se ejecuta | Qué hace |
+|------|-------------------|----------|
+| Indexar | Una vez, y de nuevo cuando cambian los documentos | Genera el embedding de cada fragmento y guarda el vector con el texto y los metadatos del fragmento |
+| Recuperar | Con cada pregunta | Genera el embedding de la pregunta con el mismo modelo y encuentra los k fragmentos más cercanos |
+| Generar | Con cada pregunta | Pone los fragmentos numerados y la pregunta en un prompt y pide una respuesta con citas |
+
+## Paso 1: indexar
+
+Genera el embedding del texto de cada fragmento y luego guarda cada vector junto con el fragmento del que salió. El vector es lo que buscas; el texto y los metadatos son lo que devuelves.
+
+```python
+vectors = embed([chunk.text for chunk in chunks])  # one vector per chunk, same order
+store.upsert(chunks, vectors)                      # id, vector, text, lesson, heading
+```
+
+Aquí importan dos detalles:
+
+- **Usa el id del fragmento como id del registro.** Como los ids son estables, volver a ejecutar el indexador reemplaza los registros en lugar de duplicarlos. Por eso el método se llama `upsert` y no `insert`.
+- **Genera los embeddings por lotes.** Las APIs de embeddings aceptan una lista de entradas. Enviar los 79 fragmentos del corpus de este curso a `nomic-embed-text` mediante Ollama en local tardó unos 1.2 segundos en nuestra prueba y produjo 79 vectores de 768 números cada uno.
+
+Indexar es la parte cara y fuera de línea. La pagas una vez por versión del documento, no una vez por pregunta.
+
+## Paso 2: recuperar
+
+Al recibir la pregunta, genera su embedding con el mismo modelo de embeddings que usaste para los fragmentos y luego pídele al almacén los k fragmentos cuyos vectores estén más cerca por similitud coseno.
+
+```python
+hits = store.query(embed_one(question), k=4)  # [(chunk, score), ...], best first
+```
+
+El modelo debe coincidir. Los vectores de distintos modelos de embeddings viven en espacios distintos, y compararlos devuelve tonterías de aspecto convincente en lugar de un error. Si cambias el modelo de embeddings, vuelve a generar los embeddings de todo el corpus.
+
+Elegir k es un compromiso que medirás en la última lección de este módulo. Un k pequeño mantiene el prompt corto, pero se arriesga a perder el fragmento que contiene la respuesta. Un k grande aumenta la probabilidad de que la respuesta esté ahí y también llena el prompt de casi aciertos que el modelo tiene que ignorar. Este curso usa 4 para responder.
+
+Mira las puntuaciones, pero no les des demasiada importancia. La similitud coseno ordena los fragmentos entre sí; no te dice si alguno de ellos es relevante. Una pregunta que el corpus no puede responder también obtiene un top 4, con puntuaciones que se parecen a las de una buena coincidencia.
+
+## Paso 3: construir el prompt
+
+Numera los fragmentos recuperados, etiqueta cada uno con su fuente y luego añade la pregunta y las instrucciones:
+
+```text
+Sources:
+
+[1] (What an LLM Is > Temperature: how much randomness you allow)
+Temperature reshapes the distribution before a token is picked. ...
+
+[2] (Tool Calling Basics > Writing good tools)
+...
+
+Question: Which temperature should I use for extraction or classification?
+
+Answer the question in one to three sentences using only the sources above.
+End each sentence with the number of the source it comes from, like [2].
+If no source answers the question, reply with only NOT_IN_SOURCES.
+```
+
+Los números permiten que el modelo cite una fuente en dos caracteres y que tu código convierta `[1]` de vuelta en una lección y un encabezado. Por qué las instrucciones van después de las fuentes, y cómo comprobar las citas, es el tema de la lección sobre respuestas fundamentadas.
+
+## Chroma: un almacén vectorial dentro de tu proceso
+
+Necesitas un lugar donde guardar los vectores. Para aprender y para corpus pequeños, Chroma es lo que menos fricción tiene: es una biblioteca de Python que se ejecuta dentro de tu proceso, en memoria o en disco, sin servidor y sin Docker. Guarda el vector, el texto y un diccionario de metadatos por registro, y responde consultas de vecinos más cercanos.
+
+El ejercicio no llama a Chroma directamente desde el pipeline. Habla con un pequeño protocolo `VectorStore` de tres métodos, `upsert`, `query` y `close`, y Chroma es un adaptador detrás de él. Esa única indirección es lo que permite que la siguiente lección cambie a pgvector, Weaviate o Pinecone sin tocar el pipeline.
+
+## Pruébalo en el navegador
+
+El playground de abajo ejecuta los mismos tres pasos sobre las lecciones del Módulo 0 y el Módulo 1 de este curso. Indexa los 79 fragmentos en tu navegador, recupera los mejores resultados para tu pregunta, muestra sus puntuaciones de similitud y resalta cuáles cita la respuesta. Usa Ollama en local por defecto (ejecuta antes `ollama pull nomic-embed-text`), u OpenAI o Gemini con tu propia key.
+
+<RagPlayground
+  client:visible
+  locale="es"
+  initialQuestion="¿Qué temperatura debería usar para extracción o clasificación?"
+/>
+
+El corpus está en inglés, así que los fragmentos recuperados aparecen en inglés aunque preguntes en español. Prueba una pregunta que las lecciones responden y luego otra que no, como "¿Cuál es la capital de Australia?". Compara las puntuaciones de las dos listas top 4: la diferencia es menor de lo que esperarías, y por eso el prompt necesita una forma de negarse a responder.
+
+## Puntos clave
+
+- Un pipeline RAG son tres pasos: indexar (generar los embeddings de los fragmentos y guardarlos con sus metadatos), recuperar (generar el embedding de la pregunta y tomar el top k por coseno) y generar (fuentes numeradas más la pregunta en un solo prompt).
+- Usa el mismo modelo de embeddings para los fragmentos y las preguntas, y vuelve a generar todos los embeddings cuando lo cambies.
+- Las puntuaciones de similitud ordenan los fragmentos; no demuestran relevancia.
+- Mantén el pipeline detrás de una pequeña interfaz de almacén para que la base de datos sea un detalle reemplazable.
+
+En el ejercicio ejecutas todo el pipeline en un solo script de Python sin framework: genera los embeddings de los 79 fragmentos con `nomic-embed-text`, los guarda en Chroma mediante el protocolo `VectorStore`, recupera los 4 mejores para una pregunta (la tuya o la predeterminada sobre la temperatura para extracción) e imprime la respuesta de `llama3.2` con sus fuentes citadas. Observa que el mejor fragmento no siempre queda en primer lugar, y que el modelo aun así lo encuentra porque lee los cuatro.

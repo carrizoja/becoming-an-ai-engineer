@@ -51,7 +51,11 @@ Add modules and lessons by creating MDX files in `src/content/`. Astro content c
 | `exercise` | object | No | Omit completely when the lesson has no hands-on lab. When present, both `exercise.url` and `exercise.accessPaths` are required. |
 | `exercise.url` | `http://` or `https://` URL | When `exercise` is set | Direct link to the lesson folder in the public labs repository. |
 | `exercise.accessPaths` | `'ollama' \| 'api-key' \| 'both'` | When `exercise` is set | Declares whether the lab supports local Ollama (`'ollama'`), a learner-supplied provider key (`'api-key'`), or both (`'both'`). |
+| `exercise.languages` | list of `'python'`, `'typescript'` | No | Languages the lab is available in. Defaults to both. From Module 2 on, labs are Python-only: set `["python"]`. |
+| `exercise.services` | list of `'docker'` | No | Local services the lab needs besides Ollama. Defaults to none; the lesson shows "Requires: Docker" when set. |
 | `sourceHash` | non-empty string | No | Used by Spanish translations under `es/` to record the English source revision. Omit on English files. |
+
+After you change a frontmatter schema in `src/lib/catalog.ts`, delete `node_modules/.astro/data-store.json` before building. Astro caches parsed content there and does not notice schema changes made outside `src/content.config.ts`, so new defaults would be missing locally.
 
 ## Copy-paste templates
 
@@ -133,6 +137,29 @@ Paste the text here.
 
 Learners need nothing else: Ollama is selected by default, and the playground explains how to start it, or how to use their own key, when it cannot connect. In a Spanish translation, keep the same snippet and change only `locale` and the prompt's prose.
 
+## Embed the retrieval playground
+
+The retrieval playground lets learners build a vector index of the course's own lessons (Module 0 and Module 1, in English), ask a question, and see which chunks were retrieved, their similarity scores, and which ones the answer cites. It uses local Ollama by default, or OpenAI or Gemini with the learner's own key; Anthropic is not offered because it has no embeddings API. Add it to RAG lessons where seeing retrieval teaches something.
+
+1. Import the component once, right after the frontmatter.
+2. Place `<RagPlayground />` where it belongs and keep `client:visible`.
+3. Set `locale` to the lesson's language (`"en"` or `"es"`).
+4. Set the starting question with `initialQuestion`. Pick one the corpus can answer, so the first run shows citations.
+
+### Retrieval playground snippet
+
+```mdx
+import RagPlayground from '@components/RagPlayground';
+
+<RagPlayground
+  client:visible
+  locale="en"
+  initialQuestion="How do I measure whether two pieces of text mean the same thing?"
+/>
+```
+
+The corpus comes from `/rag/corpus.json`, which the build generates from the published lessons, so new Module 0 and Module 1 lessons join it automatically. Learners with Ollama need the embedding model: `ollama pull nomic-embed-text`.
+
 ## Translate a lesson to Spanish
 
 English is the source of truth. A Spanish file is a translation of one English file, never an independent lesson.
@@ -165,6 +192,7 @@ To update an outdated translation, compare the English file with its previous ve
 - [ ] Module `number` is unique across published English modules, and lesson `order` is unique within its `module`.
 - [ ] Lesson body headings start at `##` (`<h2>`) and step sequentially without skipping levels.
 - [ ] If the lesson includes `exercise`, both `exercise.url` (`https://...`) and `exercise.accessPaths` (`'ollama'`, `'api-key'`, or `'both'`) are set; otherwise `exercise` is omitted completely.
+- [ ] Links to other lessons use root-relative paths such as `[Embeddings at a Glance](/lessons/embeddings-at-a-glance)` (`/es/lessons/...` in Spanish). The build adds the GitHub Pages base path, so never write `/becoming-an-ai-engineer/` yourself.
 - [ ] Spanish translations keep the English filename, frontmatter numbers, and code blocks, and record the current `sourceHash`.
 - [ ] `npm run build` and `npm test` complete with zero errors.
 

@@ -1,0 +1,109 @@
+---
+module: 2
+order: 4
+title: "Bases de datos vectoriales comparadas"
+summary: "Compara Chroma, pgvector, Weaviate y Pinecone con los mismos vectores, aprende la diferencia entre búsqueda exacta y aproximada, y mantén tu aplicación independiente del almacén."
+published: true
+sourceHash: "82ed66c195983318"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/04-vector-databases-compared"
+  accessPaths: "both"
+  languages: ["python"]
+  services: ["docker"]
+---
+
+Busca "base de datos vectorial" y obtendrás una larga lista de productos, cada uno con benchmarks que lo favorecen. Antes de elegir uno, conviene saber qué cambia realmente cuando cambias de producto y qué no. Esta lección compara cuatro opciones comunes con los mismos fragmentos, los mismos vectores y las mismas preguntas.
+
+## Qué hace un almacén vectorial
+
+Todo almacén vectorial hace el mismo trabajo central: guardar registros `(id, vector, text, metadata)` y, dado un vector de consulta, devolver los k registros más cercanos. Las diferencias están en dónde se ejecuta, cómo encuentra los registros más cercanos a escala, por qué otros campos puede filtrar y quién lo opera.
+
+## Búsqueda exacta frente a aproximada
+
+Hay dos formas de encontrar los vectores más cercanos.
+
+- **Exacta (fuerza bruta).** Comparar la consulta con cada vector guardado y ordenar. El resultado siempre es correcto, y el costo crece linealmente con el número de vectores. Para unos pocos miles de fragmentos es lo bastante rápida.
+- **Vecino más cercano aproximado (ANN, *approximate nearest neighbour*).** Construir un índice que se salta la mayoría de las comparaciones. El índice más común es HNSW (*Hierarchical Navigable Small World*), un grafo por capas en el que cada vector se enlaza con algunos de sus vecinos; una consulta recorre el grafo hacia la región más cercana en lugar de revisarlo todo. Es mucho más rápida en colecciones grandes y, de vez en cuando, puede perderse un vecino real.
+
+ANN cambia un poco de recall por mucha velocidad, y sus parámetros (cuántos enlaces por nodo, qué tan amplia es la búsqueda) ajustan ese intercambio. En un corpus tan pequeño como los 79 fragmentos de este curso, un índice aproximado casi no tiene nada que saltarse, así que es poco probable que pierda algo; como guía aproximada, ANN empieza a compensar en algún punto entre los cientos de miles y los millones de vectores. En el ejercicio, los adaptadores de Chroma, pgvector y Weaviate construyen índices HNSW para la distancia coseno, y el índice de Pinecone también se crea con la métrica coseno.
+
+## Cuatro almacenes, cuatro formas
+
+| Almacén | Qué es | Se ejecuta como | Elígelo cuando |
+|---------|--------|-----------------|----------------|
+| Chroma | Una biblioteca embebida | Dentro de tu proceso de Python, en memoria o en disco | Estás prototipando, enseñando o publicando una aplicación de un solo proceso con un corpus modesto |
+| pgvector | Una extensión de Postgres | Tu base de datos Postgres existente | Tus datos ya viven en Postgres y quieres los vectores junto a ellos, consultados con SQL |
+| Weaviate | Una base de datos vectorial independiente | Su propio servidor (Docker en local, autoalojado o gestionado en producción) | La búsqueda vectorial es una carga de trabajo central y quieres un motor dedicado con su propio schema y sus propias funciones |
+| Pinecone | Un servicio gestionado | Un índice alojado al que accedes por la red | No quieres operar una base de datos y aceptas un proveedor y un salto de red en cada consulta |
+
+### Costo operativo
+
+El costo real de un almacén rara vez es la licencia; es lo que tienes que operar.
+
+- **Chroma** no cuesta nada operarlo. Vive y muere con tu proceso, así que no escala entre muchos servidores de aplicación sin trabajo adicional.
+- **pgvector** no añade ningún sistema nuevo si ya usas Postgres, y conservas las transacciones, los joins, las copias de seguridad y los permisos que ya tienes. También heredas el ajuste de Postgres: los índices HNSW grandes necesitan memoria y tiempo para construirse.
+- **Weaviate** es un servicio más que desplegar, monitorizar, respaldar y actualizar. A cambio obtienes un servidor construido para cargas de trabajo vectoriales.
+- **Pinecone** traslada la operación al proveedor. Lo cambias por una factura mensual, datos guardados fuera de tu infraestructura y latencia de red en cada consulta.
+
+## Lo que mostró la comparación
+
+El ejercicio genera una sola vez con `nomic-embed-text` los embeddings de los 79 fragmentos y de las 19 preguntas etiquetadas, luego envía los mismos vectores a cada almacén y puntúa el top 5 con las 18 preguntas que tienen respuesta. En nuestra prueba:
+
+| Almacén | recall@5 | hit@5 | Tiempo mediano de consulta |
+|---------|---------:|------:|---------------------------:|
+| Chroma | 0.75 | 14/18 | menos de 1 ms |
+| pgvector | 0.75 | 14/18 | menos de 1 ms |
+| Weaviate | 0.75 | 14/18 | menos de 1 ms |
+| Pinecone | no medido | no medido | no medido |
+
+Los tiempos medianos de consulta estuvieron entre 0.6 y 0.8 ms en una máquina local. Pinecone no se midió porque la ejecución no tenía API key; espera un viaje de ida y vuelta por la red en cada consulta en lugar de una llamada local de menos de un milisegundo.
+
+Mismos vectores de entrada, mismos vecinos de salida. En un corpus pequeño con los mismos embeddings, el almacén no cambia la calidad de la recuperación. La calidad viene del modelo de embeddings y de los fragmentos. Eliges un almacén por la operación, la escala, el filtrado y el lugar donde ya viven tus datos.
+
+## Mantén la aplicación independiente del almacén
+
+Las APIs de cliente de las bases de datos vectoriales difieren entre sí y cambian a menudo. No dejes que se filtren a tu pipeline. Define las pocas operaciones que necesita el pipeline y pon cada base de datos detrás de un adaptador:
+
+```python
+from collections.abc import Sequence
+from typing import Protocol
+
+Vector = Sequence[float]
+
+class VectorStore(Protocol):
+    name: str
+
+    def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Vector]) -> None:
+        """Insert or replace chunks with their vectors (same order, same length)."""
+
+    def query(self, vector: Vector, k: int) -> list[tuple[Chunk, float]]:
+        """Return the k nearest chunks with their cosine similarity, highest first."""
+
+    def close(self) -> None:
+        """Release connections. Safe to call on stores that hold none."""
+```
+
+El pipeline depende de este protocolo; cada adaptador es un archivo pequeño que lo traduce a una biblioteca de cliente. Cambiar Chroma por pgvector cambia una llamada a un constructor. Este es el patrón hexagonal de "puerto y adaptador", y además facilita las pruebas: cada adaptador recibe la misma prueba, que guarda unos pocos vectores hechos a mano y comprueba que el más cercano vuelve primero.
+
+Dos cosas que normalizar en cada adaptador: devolver una similitud (más alta es mejor) aunque el almacén informe una distancia, y devolver tu propio tipo `Chunk` en lugar de los objetos de resultado del cliente.
+
+## Ejecutar los servicios de Docker
+
+pgvector y Weaviate se ejecutan como contenedores desde un único archivo compose en la carpeta de los laboratorios. Sus puertos del host evitan los valores por defecto habituales (pgvector en `5433`, Weaviate en `8090`), para que no choquen con un Postgres local o un servidor web.
+
+```bash
+docker compose -f module-02-rag-vector-databases/docker-compose.yml up -d
+docker compose -f module-02-rag-vector-databases/docker-compose.yml down
+```
+
+Añade `-v` al segundo comando para borrar también los datos guardados. Chroma no necesita nada de esto.
+
+## Puntos clave
+
+- Todo almacén vectorial guarda `(id, vector, text, metadata)` y devuelve los k más cercanos; se diferencian en dónde se ejecutan, cómo escalan y quién los opera.
+- La búsqueda exacta siempre es correcta y sirve para corpus pequeños; los índices ANN como HNSW cambian un poco de recall por velocidad a escala.
+- Con los mismos embeddings, Chroma, pgvector y Weaviate devolvieron un recall idéntico en este corpus. Elige un almacén por la operación y la ubicación de los datos, no por la calidad de la recuperación.
+- Pon el almacén detrás de un protocolo `VectorStore` (`upsert`, `query`, `close`) para que la base de datos siga siendo un detalle reemplazable.
+
+En el ejercicio inicias pgvector y Weaviate con Docker Compose y luego ejecutas un script que envía los mismos vectores a Chroma, pgvector, Weaviate y, si defines `PINECONE_API_KEY`, a Pinecone. Imprime una fila por almacén con recall@5, hit@5, tiempo de indexación y tiempo mediano de consulta, y omite cualquier almacén que no esté disponible con una razón de una línea. Lee dos adaptadores uno al lado del otro: el protocolo es el mismo, las APIs de cliente no.

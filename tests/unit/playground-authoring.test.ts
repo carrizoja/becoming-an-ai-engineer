@@ -44,4 +44,37 @@ describe('CONTRIBUTING.md playground guide', () => {
     },
     60_000
   );
+
+  it('documents how to embed the retrieval playground and set a starting question', async () => {
+    const guide = await readFile('CONTRIBUTING.md', 'utf-8');
+    expect(guide).toContain('## Embed the retrieval playground');
+    expect(guide).toContain("import RagPlayground from '@components/RagPlayground';");
+    expect(guide).toContain('initialQuestion');
+  });
+
+  it(
+    'a fixture lesson that embeds the retrieval playground as documented builds with the island',
+    async () => {
+      const guide = await readFile('CONTRIBUTING.md', 'utf-8');
+      const snippet = guide.match(/### Retrieval playground snippet\n\n```mdx\n([\s\S]*?)```/)?.[1];
+      expect(snippet).toBeDefined();
+
+      const contentDir = await mkdtemp(path.join(tmpdir(), 'course-rag-playground-guide-'));
+      scratch.push(contentDir);
+      await cp('tests/fixtures/translation-fallback', contentDir, { recursive: true });
+      const lessonFile = path.join(contentDir, 'lessons', 'en', 'translated-lesson.mdx');
+      await writeFile(lessonFile, `${await readFile(lessonFile, 'utf-8')}\n${snippet}`);
+
+      await withIsolatedAstroBuild(contentDir, async ({ outDir }) => {
+        const page = await readFile(
+          path.join(outDir, 'lessons', 'translated-lesson', 'index.html'),
+          'utf-8'
+        );
+        expect(page).toMatch(/<astro-island[^>]*component-url="[^"]*RagPlayground/);
+        expect(page).toContain('data-testid="rag-playground"');
+        expect(page).toContain('How do I measure');
+      });
+    },
+    60_000
+  );
 });

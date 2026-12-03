@@ -1,0 +1,96 @@
+---
+module: 2
+order: 2
+title: "Chunking Strategies"
+summary: "Split documents into pieces that retrieve well: choose a strategy, size, and overlap, and keep the metadata you need for citations."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/02-chunking-strategies"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Before you can retrieve anything, you have to decide what "anything" is. A RAG system does not search documents; it searches chunks of them. How you cut documents into chunks decides what the retriever can find and what the model gets to read, and no vector database or prompt can recover a fact that was cut in half.
+
+This lesson uses this course's own lessons as the running example, because the RAG playground and the labs search exactly that corpus.
+
+## Why chunk at all
+
+Two reasons, one about meaning and one about limits.
+
+- **One vector per document blurs meaning.** An embedding compresses its whole input into one point. Embed a 2,000-word lesson and the vector is an average of every topic in it, so a question about one paragraph matches it only weakly. Embed that paragraph on its own and the match is sharp. You saw this pitfall at the end of [Embeddings at a Glance](/lessons/embeddings-at-a-glance).
+- **Models have input limits.** Embedding models accept a limited number of tokens and silently truncate or reject longer input. And at generation time, you want to put the few relevant passages in the prompt, not whole documents.
+
+A chunk should be the smallest piece of text that still answers a question on its own.
+
+## Three ways to split
+
+| Strategy | How it works | Good at | Weak at |
+|----------|--------------|---------|---------|
+| Fixed size | Cut every N characters or tokens | Simple, predictable sizes | Cuts mid-sentence and mid-idea |
+| By structure | Split at headings, paragraphs, or list items | Follows the author's own topic boundaries | Sections vary wildly in size |
+| Sentence packing | Add whole sentences to a chunk until the next one would exceed the limit | Never cuts a sentence; sizes stay bounded | Can still split a long argument across chunks |
+
+In practice you combine them. This course splits each lesson at its `##` headings first, so a chunk never mixes two topics, then packs sentences within each section into chunks of at most 800 characters. A short section becomes one chunk; a long one becomes several. Code blocks and interactive components are dropped, because the playground and labs search prose.
+
+The ten Module 0 and Module 1 lessons produce 79 chunks this way. For example, the "Comparing vectors with cosine similarity" section of Embeddings at a Glance does not fit in 800 characters, so it becomes two chunks, and the second one starts with the end of the first.
+
+## Overlap, and why it helps
+
+That repeated text is overlap. When a chunk ends, the next one starts with the last sentences of the previous chunk, up to 150 characters in this course.
+
+Overlap protects facts that sit on a boundary. Without it, a sentence like "Use temperature 0 for extraction." might land at the start of a chunk whose context ("When you need the same answer every time...") is at the end of the previous one. With overlap, at least one chunk contains both.
+
+The cost is duplication: overlapping text is stored, embedded, and possibly retrieved twice. Keep overlap small relative to the chunk size; a fraction like 10 to 20 percent is a common starting point, not a rule.
+
+## Choosing a chunk size
+
+There is no universally right size, only a tradeoff you measure on your own questions.
+
+- **Too small** loses context. A 100-character chunk might contain "It returns 768 numbers." without saying what "it" is. The match can be precise and the chunk still useless to the model.
+- **Too large** dilutes the match. The relevant sentence is one of many in the vector, so similarity drops and less relevant chunks can outrank it. Each retrieved chunk also takes more of the context window, so you fit fewer of them in the prompt.
+
+Start near a paragraph or two (a few hundred to about a thousand characters), then compare sizes against a set of questions with known answers. The exercise does exactly that.
+
+## Keep metadata with every chunk
+
+A chunk without its source is a quote without attribution. Store at least:
+
+- **Source**: the document or lesson it came from, so you can link to it.
+- **Heading**: the section title, so a citation reads "Embeddings at a Glance, Tradeoffs and pitfalls" instead of "chunk 47".
+- **The text itself**: the model needs the words, not only the vector.
+
+Metadata also lets you filter before or after the search (only this product's docs, only this year's policies), which later lessons use.
+
+## Make chunk ids stable
+
+Give every chunk an id that comes from its content's position, not from a counter or a random UUID. This course uses `<lesson>--<heading>--<position>`, for example `embeddings-at-a-glance--tradeoffs-and-pitfalls--0`.
+
+Stable ids pay off in three places:
+
+- **Updates**: re-indexing the same document upserts the same ids instead of creating duplicates.
+- **Citations**: the id in the model's answer still points at the right text tomorrow.
+- **Evaluation**: a test question can say "the answer is in this chunk", and that label stays valid as long as the chunking does not change.
+
+The flip side: change the chunk size or the splitting rules and the ids change too, so your evaluation labels and any stored vectors must be rebuilt.
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Chunk:
+    id: str          # "<lesson>--<heading>--<position>"
+    lesson: str
+    heading: str
+    text: str
+```
+
+## Key takeaways
+
+- Retrieval works on chunks, so chunking sets the ceiling for everything downstream.
+- Split by structure first, then pack whole sentences up to a size limit, with a small overlap between neighbouring chunks.
+- Chunk size is a tradeoff between context and precision; measure it on your own questions instead of copying a number.
+- Keep source and heading with every chunk, and use stable, position-based ids.
+
+In the exercise you rebuild the course's sections from the 800-character chunks, re-chunk them at several sizes (300, 800, and 1,500 characters by default, with 20 percent overlap), and compare how many chunks each size produces and how often the right section shows up in the top 5 results.

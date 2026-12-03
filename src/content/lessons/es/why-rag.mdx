@@ -1,0 +1,85 @@
+---
+module: 2
+order: 1
+title: "Por qué RAG (y cuándo no usarlo)"
+summary: "Descubre lo que un modelo no puede saber, cómo el ciclo de recuperar y luego generar cubre ese vacío, y cuándo la recuperación es la herramienta equivocada para el problema que tienes delante."
+published: true
+sourceHash: "f2e86338069f2796"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/01-why-rag"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Pregúntale a un modelo por la política de reembolsos de tu empresa y responderá con seguridad. La respuesta suena correcta, tiene buen formato y es inventada. El modelo nunca ha visto tu política. La generación aumentada por recuperación (RAG, *retrieval-augmented generation*) resuelve esto encontrando primero el texto relevante y entregándoselo al modelo junto con la pregunta.
+
+RAG también es uno de los patrones que más se aplican de más en la ingeniería de IA. Esta lección cubre ambas cosas: qué resuelve y cuándo deberías recurrir a otra cosa.
+
+## Lo que un modelo no sabe
+
+Un modelo solo sabe lo que había en sus datos de entrenamiento, congelados en un momento dado. Siempre faltan dos tipos de conocimiento:
+
+- **Todo lo posterior a la fecha de corte del entrenamiento.** Un lanzamiento del mes pasado, un cambio de precio de la semana pasada, el incidente de hoy.
+- **Tus datos privados.** Documentación interna, tickets de soporte, contratos, especificaciones de producto, el historial de pedidos de un cliente. Nada de eso era público, así que nada de eso estuvo en el entrenamiento.
+
+Cuando preguntas por cualquiera de las dos cosas, el modelo no dice "no lo sé" por defecto. Predice texto plausible, y así es como obtienes una política de reembolsos segura de sí misma y equivocada. Viste en [Qué es un LLM](/es/lessons/what-is-an-llm) que el modelo genera el siguiente token a partir de patrones, no de una consulta a una fuente.
+
+Podrías pegar tú mismo el documento correcto en el prompt. RAG automatiza exactamente eso: decide qué texto pegar, para cada pregunta.
+
+## El ciclo de recuperar y luego generar
+
+Un sistema RAG tiene dos fases. Una se ejecuta por adelantado y la otra se ejecuta con cada pregunta.
+
+| Fase | Cuándo | Qué ocurre |
+|------|--------|------------|
+| Indexar | Fuera de línea, cuando cambian los documentos | Dividir los documentos en fragmentos, generar el embedding de cada fragmento, guardar los vectores con su texto y su fuente |
+| Recuperar | Con cada pregunta | Generar el embedding de la pregunta, encontrar los fragmentos más cercanos |
+| Generar | Con cada pregunta | Poner los fragmentos recuperados en el prompt, pedirle al modelo que responda solo a partir de ellos y que cite cuáles usó |
+
+El paso de recuperación es la búsqueda semántica de [Embeddings de un vistazo](/es/lessons/embeddings-at-a-glance): generar los embeddings una vez, comparar por similitud y devolver los más cercanos. El paso de generación es prompting normal con las fuentes como contexto.
+
+En código, la parte que se ejecuta con cada pregunta es corta:
+
+```python
+def answer(question: str) -> str:
+    chunks = store.search(embed(question), k=4)
+    sources = "\n\n".join(f"[{c.id}] {c.text}" for c in chunks)
+    return generate(
+        system="Answer only from the sources. Cite source ids in brackets.",
+        user=f"Sources:\n{sources}\n\nQuestion: {question}",
+    )
+```
+
+Cada lección posterior de este módulo mejora una pieza de esa función: cómo los documentos se convierten en fragmentos, dónde viven los vectores, cómo cita el modelo y cómo mides si `search` encontró los fragmentos correctos.
+
+Las citas importan tanto como la respuesta. Permiten que un usuario verifique la afirmación y te permiten depurar: cuando una respuesta es incorrecta, los fragmentos citados te dicen si falló la recuperación (fragmentos equivocados) o la generación (fragmentos correctos, lectura equivocada).
+
+## Cuándo RAG es la herramienta equivocada
+
+La recuperación añade piezas móviles. Antes de construirla, comprueba si el problema es realmente "al modelo le falta este conocimiento".
+
+- **El conocimiento es estable y pequeño.** Si toda tu guía de estilo o las preguntas frecuentes de tu producto caben con holgura en la ventana de contexto, ponlas en el system prompt. Sin índice, sin fallos de recuperación, y el modelo lo ve todo en cada ocasión. [Tokens y ventanas de contexto](/es/lessons/tokens-and-context-windows) muestra cómo comprobar el tamaño.
+- **El problema es de comportamiento, no de conocimiento.** Tono equivocado, formato equivocado, instrucciones ignoradas, JSON inconsistente: la recuperación no ayuda con nada de esto. Corrígelo con prompting, ejemplos few-shot y salida estructurada, y considera el fine-tuning solo cuando eso se agote.
+- **La pregunta necesita el conjunto de datos completo.** "¿Cuántos tickets mencionaron la facturación el último trimestre?" o "¿Cuál es la queja más común?" necesitan agregar todos los registros. La recuperación devuelve un puñado de los fragmentos más cercanos, así que el modelo contaría o resumiría a partir de una muestra y la presentaría como el total. Usa una consulta a la base de datos, o una llamada a herramienta que la ejecute, como en [Fundamentos de tool calling](/es/lessons/tool-calling-basics).
+- **La respuesta debe ser exacta.** Los números de pedido, los SKU y los códigos de error suelen manejarse mal solo con embeddings. Una búsqueda por palabras clave o en la base de datos es más simple y correcta.
+
+Una prueba útil: si pudieras responder la pregunta leyendo dos o tres párrafos de tus documentos, RAG encaja. Si necesitarías una hoja de cálculo, una consulta o un prompt mejor, no encaja.
+
+## Lo que cuesta RAG
+
+RAG no es gratis, ni siquiera cuando encaja:
+
+- **Latencia.** Cada pregunta incluye ahora una llamada de embedding y una búsqueda antes de que empiece la generación, y un prompt más largo que procesar.
+- **Un índice que mantener.** Los documentos cambian. Necesitas volver a dividir en fragmentos y volver a generar los embeddings de lo que cambió, borrar lo que se eliminó y regenerar todos los embeddings si cambias de modelo de embeddings.
+- **Fallos de recuperación.** Si el fragmento correcto no está entre los primeros resultados, el modelo no puede usarlo, por bueno que sea. Entonces o se niega a responder, que es el buen resultado, o responde a partir de los fragmentos equivocados. Medir esto es el tema de la última lección de este módulo.
+- **Más contexto, más tokens.** Cuatro fragmentos recuperados pueden ser más largos que la propia pregunta, en cada solicitud.
+
+## Puntos clave
+
+- Los modelos no conocen los eventos recientes ni tus datos privados, y no lo dirán de forma fiable.
+- RAG indexa los documentos fuera de línea, luego recupera los fragmentos más cercanos con cada pregunta y le pide al modelo que responda a partir de ellos con citas.
+- No uses RAG para conocimiento que cabe en el prompt, para problemas de comportamiento y formato, ni para preguntas que necesitan agregar todos tus datos.
+- Presupuesta la latencia, el mantenimiento del índice y los fallos de recuperación, y planifica medir la calidad de la recuperación desde el principio.
+
+En el ejercicio indexas las propias lecciones de este curso en Chroma, que se ejecuta dentro de tu proceso de Python sin Docker, y haces tres preguntas dos veces: una sin contexto y otra con fragmentos recuperados. Comparas las respuestas a libro cerrado con las fundamentadas, ves qué secciones se recuperaron y compruebas si el modelo dijo `NOT_IN_SOURCES` para la pregunta que las lecciones no cubren.
