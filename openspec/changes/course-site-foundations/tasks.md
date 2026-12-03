@@ -18,7 +18,7 @@
 ## 3. Localization
 
 - [x] 3.1 Configure Astro i18n (`en` default without prefix, `es` under `/es/`) and set `lang` per page; verify `/lessons/<slug>` declares `en-US` and `/es/lessons/<slug>` declares `es`
-- [ ] 3.2 Add UI string dictionaries for both languages for all site chrome; verify a test fails when a key exists in one language but not the other
+- [x] 3.2 Add UI string dictionaries for both languages for all site chrome; verify a test fails when a key exists in one language but not the other
 - [ ] 3.3 Implement the language switcher (same page when translated, otherwise the target language's course home); verify both scenarios with Playwright
 - [ ] 3.4 Implement the missing-translation fallback (English content, Spanish pending notice at the Spanish URL); verify with a fixture lesson that has no Spanish file
 - [ ] 3.5 Implement `sourceHash` translation tracking and the outdated notice, plus a script that prints the current hash of an English lesson; verify in-sync and outdated scenarios with tests

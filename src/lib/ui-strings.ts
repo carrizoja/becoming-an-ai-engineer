@@ -1,0 +1,79 @@
+import type { Locale } from './catalog';
+
+const en = {
+  siteTitle: 'AI Engineer Course',
+  homeIntro: 'Hands-on foundations for fullstack engineers learning AI engineering in public.',
+  courseModulesHeading: 'Course Modules',
+  modulePrefix: 'Module',
+  lessonsHeading: 'Lessons',
+  breadcrumbsLabel: 'Breadcrumbs',
+  courseHomeLabel: 'Course Home',
+  lessonSequenceLabel: 'Lesson sequence',
+  previousLessonLabel: 'Previous lesson',
+  nextLessonLabel: 'Next lesson',
+  skipToContent: 'Skip to main content',
+  primaryNavLabel: 'Primary',
+  curriculumNavLink: 'Curriculum',
+  footerText: 'Open-source AI engineering curriculum built while learning in public.',
+  exerciseHeading: 'Hands-On Exercise',
+  exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
+  exerciseAccessLabel: 'Supported LLM access paths:',
+  exerciseRepoLinkText: 'Open exercise in public repository',
+} as const;
+
+export type UiStringKey = keyof typeof en;
+export type UiStrings = Record<UiStringKey, string>;
+
+const es: UiStrings = {
+  siteTitle: 'Curso de Ingeniería de IA',
+  homeIntro:
+    'Fundamentos prácticos para ingenieros fullstack que aprenden ingeniería de IA en público.',
+  courseModulesHeading: 'Módulos del curso',
+  modulePrefix: 'Módulo',
+  lessonsHeading: 'Lecciones',
+  breadcrumbsLabel: 'Ruta de navegación',
+  courseHomeLabel: 'Inicio del curso',
+  lessonSequenceLabel: 'Secuencia de lecciones',
+  previousLessonLabel: 'Lección anterior',
+  nextLessonLabel: 'Siguiente lección',
+  skipToContent: 'Saltar al contenido principal',
+  primaryNavLabel: 'Principal',
+  curriculumNavLink: 'Plan de estudios',
+  footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
+  exerciseHeading: 'Ejercicio práctico',
+  exerciseDescription:
+    'Ejecuta el ejercicio complementario en tu entorno y verifica el comportamiento del modelo.',
+  exerciseAccessLabel: 'Rutas de acceso a LLM compatibles:',
+  exerciseRepoLinkText: 'Abrir ejercicio en el repositorio público',
+};
+
+export const uiStrings: Record<Locale, UiStrings> = { en, es };
+
+export function getUiStrings(locale: Locale): UiStrings {
+  return uiStrings[locale];
+}
+
+export interface MissingUiKey {
+  key: string;
+  missingIn: string;
+}
+
+/** Lists every key that is absent or empty in at least one language. */
+export function findMissingKeys(
+  dictionaries: Record<string, Record<string, string>>
+): MissingUiKey[] {
+  const languages = Object.keys(dictionaries);
+  const allKeys = new Set(languages.flatMap((lang) => Object.keys(dictionaries[lang])));
+  const missing: MissingUiKey[] = [];
+
+  for (const key of allKeys) {
+    for (const lang of languages) {
+      const value = dictionaries[lang][key];
+      if (typeof value !== 'string' || value.trim() === '') {
+        missing.push({ key, missingIn: lang });
+      }
+    }
+  }
+
+  return missing;
+}

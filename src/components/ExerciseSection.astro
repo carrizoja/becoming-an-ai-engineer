@@ -1,5 +1,6 @@
 ---
 import { formatAccessPaths, type Exercise, type Locale } from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
 
 interface Props {
   exercise?: Exercise;
@@ -8,22 +9,13 @@ interface Props {
 
 const { exercise, locale = 'en' } = Astro.props;
 
-const copy =
-  locale === 'es'
-    ? {
-        heading: 'Ejercicio práctico',
-        description:
-          'Ejecuta el ejercicio complementario en tu entorno y verifica el comportamiento del modelo.',
-        accessLabel: 'Rutas de acceso a LLM compatibles:',
-        repoLinkText: 'Abrir ejercicio en el repositorio público',
-      }
-    : {
-        heading: 'Hands-On Exercise',
-        description:
-          'Run the companion exercise locally and inspect real model inputs and outputs.',
-        accessLabel: 'Supported LLM access paths:',
-        repoLinkText: 'Open exercise in public repository',
-      };
+const ui = getUiStrings(locale);
+const copy = {
+  heading: ui.exerciseHeading,
+  description: ui.exerciseDescription,
+  accessLabel: ui.exerciseAccessLabel,
+  repoLinkText: ui.exerciseRepoLinkText,
+};
 ---
 
 {

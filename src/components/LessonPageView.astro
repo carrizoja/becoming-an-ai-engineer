@@ -11,6 +11,7 @@ import {
   type CatalogModule,
   type Locale,
 } from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
 
 interface Props {
   locale: Locale;
@@ -23,13 +24,14 @@ interface Props {
 
 const { locale, lesson, module, previous, next, alternateLinks = [] } = Astro.props;
 const { Content } = await render(lesson.entry);
-const siteTitle = locale === 'es' ? 'Curso de Ingeniería de IA' : 'AI Engineer Course';
-const modulePrefix = locale === 'es' ? 'Módulo' : 'Module';
-const breadcrumbsLabel = locale === 'es' ? 'Ruta de navegación' : 'Breadcrumbs';
-const courseHomeLabel = locale === 'es' ? 'Inicio del curso' : 'Course Home';
-const sequenceLabel = locale === 'es' ? 'Secuencia de lecciones' : 'Lesson sequence';
-const previousLabel = locale === 'es' ? 'Lección anterior' : 'Previous lesson';
-const nextLabel = locale === 'es' ? 'Siguiente lección' : 'Next lesson';
+const ui = getUiStrings(locale);
+const siteTitle = ui.siteTitle;
+const modulePrefix = ui.modulePrefix;
+const breadcrumbsLabel = ui.breadcrumbsLabel;
+const courseHomeLabel = ui.courseHomeLabel;
+const sequenceLabel = ui.lessonSequenceLabel;
+const previousLabel = ui.previousLessonLabel;
+const nextLabel = ui.nextLessonLabel;
 const pageTitle = `${lesson.title} | ${modulePrefix} ${module.number}: ${module.title} | ${siteTitle}`;
 ---
 

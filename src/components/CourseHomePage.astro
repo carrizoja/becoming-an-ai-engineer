@@ -2,6 +2,7 @@
 import type { CollectionEntry } from 'astro:content';
 import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
 import { getModulePath, type CatalogModule, type Locale } from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
 
 interface Props {
   locale: Locale;
@@ -10,13 +11,11 @@ interface Props {
 }
 
 const { locale, modules, alternateLinks = [] } = Astro.props;
-const pageTitle = locale === 'es' ? 'Curso de Ingeniería de IA' : 'AI Engineer Course';
-const introText =
-  locale === 'es'
-    ? 'Fundamentos prácticos para ingenieros fullstack que aprenden ingeniería de IA en público.'
-    : 'Hands-on foundations for fullstack engineers learning AI engineering in public.';
-const sectionHeading = locale === 'es' ? 'Módulos del curso' : 'Course Modules';
-const modulePrefix = locale === 'es' ? 'Módulo' : 'Module';
+const ui = getUiStrings(locale);
+const pageTitle = ui.siteTitle;
+const introText = ui.homeIntro;
+const sectionHeading = ui.courseModulesHeading;
+const modulePrefix = ui.modulePrefix;
 ---
 
 <BaseLayout title={pageTitle} locale={locale} alternateLinks={alternateLinks}>

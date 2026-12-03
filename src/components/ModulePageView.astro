@@ -10,6 +10,7 @@ import {
   type CatalogModule,
   type Locale,
 } from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
 
 interface Props {
   locale: Locale;
@@ -20,11 +21,12 @@ interface Props {
 
 const { locale, module, lessons, alternateLinks = [] } = Astro.props;
 const { Content } = await render(module.entry);
-const siteTitle = locale === 'es' ? 'Curso de Ingeniería de IA' : 'AI Engineer Course';
-const modulePrefix = locale === 'es' ? 'Módulo' : 'Module';
-const breadcrumbsLabel = locale === 'es' ? 'Ruta de navegación' : 'Breadcrumbs';
-const courseHomeLabel = locale === 'es' ? 'Inicio del curso' : 'Course Home';
-const lessonsHeading = locale === 'es' ? 'Lecciones' : 'Lessons';
+const ui = getUiStrings(locale);
+const siteTitle = ui.siteTitle;
+const modulePrefix = ui.modulePrefix;
+const breadcrumbsLabel = ui.breadcrumbsLabel;
+const courseHomeLabel = ui.courseHomeLabel;
+const lessonsHeading = ui.lessonsHeading;
 const pageTitle = `${modulePrefix} ${module.number}: ${module.title} | ${siteTitle}`;
 ---
 
