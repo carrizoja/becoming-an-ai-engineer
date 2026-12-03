@@ -1,19 +1,15 @@
 ---
 import { getCollection } from 'astro:content';
 import LessonPageView from '../../../components/LessonPageView.astro';
-import {
-  getCurriculumLessonSequence,
-  getLessonPath,
-} from '../../../lib/catalog';
+import { getLessonPath, getLocalizedLessonSequence } from '../../../lib/catalog';
 
 export async function getStaticPaths() {
   const [allModules, allLessons] = await Promise.all([
     getCollection('modules'),
     getCollection('lessons'),
   ]);
-  const sequence = getCurriculumLessonSequence(allModules, allLessons, 'es');
 
-  return sequence.map((item) => ({
+  return getLocalizedLessonSequence(allModules, allLessons, 'es').map((item) => ({
     params: { slug: item.lesson.slug },
     props: item,
   }));
@@ -22,7 +18,7 @@ export async function getStaticPaths() {
 const { lesson, module, previous, next } = Astro.props;
 const alternateLinks = [
   { hreflang: 'en-US', href: getLessonPath(lesson.slug, 'en') },
-  { hreflang: 'es', href: getLessonPath(lesson.slug, 'es') },
+  ...(lesson.isFallback ? [] : [{ hreflang: 'es', href: getLessonPath(lesson.slug, 'es') }]),
 ];
 ---
 
@@ -33,4 +29,5 @@ const alternateLinks = [
   previous={previous}
   next={next}
   alternateLinks={alternateLinks}
+  isFallback={lesson.isFallback}
 />

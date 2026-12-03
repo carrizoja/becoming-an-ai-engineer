@@ -262,3 +262,80 @@ export function getCurriculumLessonSequence<
     next: orderedPairs[index + 1]?.lesson ?? null,
   }));
 }
+
+export type WithFallback<T> = T & {
+  /** True when the item is the English original shown in place of a missing translation. */
+  isFallback: boolean;
+};
+
+function overlayTranslations<T extends { slug: string }>(
+  base: readonly T[],
+  translated: readonly T[]
+): WithFallback<T>[] {
+  const bySlug = new Map(translated.map((item) => [item.slug, item]));
+  return base.map((item) => {
+    const translation = bySlug.get(item.slug);
+    return translation ? { ...translation, isFallback: false } : { ...item, isFallback: true };
+  });
+}
+
+/**
+ * Published modules for a locale, in English curriculum order. English is the
+ * source of truth: a module missing in the locale is the English original.
+ */
+export function getLocalizedModules<TEntry extends RawCollectionEntry<ModuleFrontmatter>>(
+  entries: readonly TEntry[],
+  locale: Locale
+): WithFallback<CatalogModule<TEntry>>[] {
+  const base = getPublishedModules(entries, 'en');
+  if (locale === 'en') {
+    return base.map((mod) => ({ ...mod, isFallback: false }));
+  }
+  return overlayTranslations(base, getPublishedModules(entries, locale));
+}
+
+/** Published lessons of one module for a locale, in English order, with fallbacks. */
+export function getLocalizedLessonsForModule<TEntry extends RawCollectionEntry<LessonFrontmatter>>(
+  entries: readonly TEntry[],
+  moduleNumber: number,
+  locale: Locale
+): WithFallback<CatalogLesson<TEntry>>[] {
+  const base = getPublishedLessonsForModule(entries, moduleNumber, 'en');
+  if (locale === 'en') {
+    return base.map((lesson) => ({ ...lesson, isFallback: false }));
+  }
+  return overlayTranslations(base, getPublishedLessonsForModule(entries, moduleNumber, locale));
+}
+
+export interface LocalizedNavigationItem<TModuleEntry = unknown, TLessonEntry = unknown> {
+  lesson: WithFallback<CatalogLesson<TLessonEntry>>;
+  module: WithFallback<CatalogModule<TModuleEntry>>;
+  previous: WithFallback<CatalogLesson<TLessonEntry>> | null;
+  next: WithFallback<CatalogLesson<TLessonEntry>> | null;
+}
+
+/** The full lesson sequence for a locale, following the English curriculum. */
+export function getLocalizedLessonSequence<
+  TModuleEntry extends RawCollectionEntry<ModuleFrontmatter>,
+  TLessonEntry extends RawCollectionEntry<LessonFrontmatter>,
+>(
+  moduleEntries: readonly TModuleEntry[],
+  lessonEntries: readonly TLessonEntry[],
+  locale: Locale
+): LocalizedNavigationItem<TModuleEntry, TLessonEntry>[] {
+  // Validates the English curriculum (unknown modules, duplicate orders).
+  getCurriculumLessonSequence(moduleEntries, lessonEntries, 'en');
+
+  const pairs = getLocalizedModules(moduleEntries, locale).flatMap((mod) =>
+    getLocalizedLessonsForModule(lessonEntries, mod.number, locale).map((lesson) => ({
+      lesson,
+      module: mod,
+    }))
+  );
+
+  return pairs.map((pair, index) => ({
+    ...pair,
+    previous: pairs[index - 1]?.lesson ?? null,
+    next: pairs[index + 1]?.lesson ?? null,
+  }));
+}

@@ -15,6 +15,8 @@ const en = {
   primaryNavLabel: 'Primary',
   curriculumNavLink: 'Curriculum',
   otherLanguageName: 'Español',
+  translationPendingNotice:
+    'The translation of this lesson is not available yet. Showing the original English version.',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
@@ -41,6 +43,8 @@ const es: UiStrings = {
   primaryNavLabel: 'Principal',
   curriculumNavLink: 'Plan de estudios',
   otherLanguageName: 'English',
+  translationPendingNotice:
+    'La traducción al español de esta lección aún no está disponible. Se muestra la versión original en inglés.',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:
