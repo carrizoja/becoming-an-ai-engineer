@@ -3,6 +3,11 @@ import type { Locale } from './catalog';
 const en = {
   siteTitle: 'AI Engineer Course',
   homeIntro: 'Hands-on foundations for fullstack engineers learning AI engineering in public.',
+  learningInPublicHeading: 'Learning in public',
+  learningInPublicLead:
+    'I am not an AI expert teaching from the summit. I am a fullstack engineer becoming an AI engineer one module at a time, and I write each lesson right after building its project.',
+  learningInPublicProof:
+    'Every lesson links to working code you can run for free with Ollama, so you can check the work instead of taking my word for it. When I get something wrong, the fix happens in the open.',
   courseModulesHeading: 'Course Modules',
   modulePrefix: 'Module',
   lessonsHeading: 'Lessons',
@@ -57,6 +62,11 @@ const es: UiStrings = {
   siteTitle: 'Curso de Ingeniería de IA',
   homeIntro:
     'Fundamentos prácticos para ingenieros fullstack que aprenden ingeniería de IA en público.',
+  learningInPublicHeading: 'Aprendiendo en público',
+  learningInPublicLead:
+    'No soy un experto en IA enseñando desde la cima. Soy un ingeniero fullstack que se está convirtiendo en ingeniero de IA, módulo a módulo, y escribo cada lección justo después de construir su proyecto.',
+  learningInPublicProof:
+    'Cada lección enlaza a código que funciona y que puedes ejecutar gratis con Ollama, así que puedes comprobar el trabajo en lugar de creer en mi palabra. Cuando me equivoque, la corrección se hará a la vista de todos.',
   courseModulesHeading: 'Módulos del curso',
   modulePrefix: 'Módulo',
   lessonsHeading: 'Lecciones',

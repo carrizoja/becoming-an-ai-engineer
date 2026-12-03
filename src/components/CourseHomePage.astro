@@ -22,6 +22,18 @@ const modulePrefix = ui.modulePrefix;
   <h1 class="font-display text-title font-semibold text-ink sm:text-display">{pageTitle}</h1>
   <p class="mt-4 max-w-2xl text-lg text-muted">{introText}</p>
 
+  <section
+    aria-labelledby="learning-in-public-heading"
+    data-testid="learning-in-public"
+    class="mt-block max-w-2xl border-l-4 border-accent pl-5"
+  >
+    <h2 id="learning-in-public-heading" class="font-display text-heading font-semibold text-ink">
+      {ui.learningInPublicHeading}
+    </h2>
+    <p class="mt-3 text-base text-ink">{ui.learningInPublicLead}</p>
+    <p class="mt-3 text-base text-muted">{ui.learningInPublicProof}</p>
+  </section>
+
   <section aria-labelledby="curriculum-heading" class="mt-section">
     <h2 id="curriculum-heading" class="font-display text-heading font-semibold text-ink">
       {sectionHeading}
