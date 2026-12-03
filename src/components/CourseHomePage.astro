@@ -19,11 +19,11 @@ const modulePrefix = ui.modulePrefix;
 ---
 
 <BaseLayout title={pageTitle} locale={locale} alternateLinks={alternateLinks}>
-  <h1 class="font-display text-3xl font-bold text-ink">{pageTitle}</h1>
+  <h1 class="font-display text-title font-semibold text-ink sm:text-display">{pageTitle}</h1>
   <p class="mt-4 max-w-2xl text-lg text-muted">{introText}</p>
 
-  <section aria-labelledby="curriculum-heading" class="mt-10">
-    <h2 id="curriculum-heading" class="font-display text-2xl font-semibold text-ink">
+  <section aria-labelledby="curriculum-heading" class="mt-section">
+    <h2 id="curriculum-heading" class="font-display text-heading font-semibold text-ink">
       {sectionHeading}
     </h2>
 
@@ -34,7 +34,13 @@ const modulePrefix = ui.modulePrefix;
     >
       {
         modules.map((mod) => (
-          <li class="py-6">
+          <li class="grid grid-cols-[3.5rem_1fr] gap-x-4 py-6 sm:grid-cols-[5rem_1fr]">
+            <span
+              aria-hidden="true"
+              class="row-span-2 font-mono text-3xl leading-none font-semibold text-accent sm:text-4xl"
+            >
+              {String(mod.number).padStart(2, '0')}
+            </span>
             <h3 class="font-display text-xl font-semibold text-ink">
               <a
                 href={getModulePath(mod.slug, locale)}

@@ -35,7 +35,7 @@
 
 ## 5. Visual design
 
-- [ ] 5.1 Define the visual direction and Tailwind design tokens (color, type, spacing) and apply them to the layout, home, module, lesson, and playground; verify both languages render without layout breaks at mobile and desktop widths
+- [x] 5.1 Define the visual direction and Tailwind design tokens (color, type, spacing) and apply them to the layout, home, module, lesson, and playground; verify both languages render without layout breaks at mobile and desktop widths
 
 ## 6. Launch content
 

@@ -92,7 +92,7 @@ export default function Playground({
     <section
       data-testid="playground"
       aria-labelledby={`${id}-heading`}
-      className="mt-10 max-w-2xl rounded-md border border-line bg-surface p-6"
+      className="mt-10 max-w-2xl rounded-md border border-line bg-surface p-4 sm:p-6"
     >
       <h2 id={`${id}-heading`} className="font-display text-xl font-semibold text-ink">
         {ui.playgroundHeading}
@@ -200,7 +200,7 @@ export default function Playground({
       <output
         data-testid="playground-response"
         aria-live="polite"
-        className="mt-2 block min-h-16 whitespace-pre-wrap rounded-md border border-line bg-canvas p-3 font-mono text-sm text-ink"
+        className="mt-2 block min-h-20 whitespace-pre-wrap rounded-md bg-terminal p-4 font-mono text-sm text-terminal-ink"
       >
         {response}
       </output>
