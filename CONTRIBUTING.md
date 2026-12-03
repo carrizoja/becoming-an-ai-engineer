@@ -105,12 +105,39 @@ readingTime: 6
 Explain how to sample production-like inputs without leaking sensitive user data.
 ```
 
+## Translate a lesson to Spanish
+
+English is the source of truth. A Spanish file is a translation of one English file, never an independent lesson.
+
+1. Copy `src/content/lessons/en/<lesson-slug>.mdx` to `src/content/lessons/es/<lesson-slug>.mdx`. Keep the **same filename**: the slug links the two versions. Do the same for a module under `src/content/modules/es/`.
+2. Keep `module`, `order`, `published`, `readingTime`, and `exercise` exactly as in the English file. Translate `title`, `summary`, and the body prose.
+3. Keep every code block identical to the English one. Translate only the comments inside it. Identifiers, file names, commands, and repository links stay in English.
+4. Record the English revision you translated:
+
+   ```bash
+   node scripts/source-hash.ts src/content/lessons/en/<lesson-slug>.mdx
+   ```
+
+   Add the printed value to the Spanish frontmatter as `sourceHash: "<value>"`.
+5. Run `npm run build` and `npm test`, then open `/es/lessons/<lesson-slug>` and confirm no notice is shown.
+
+What learners see:
+
+| Situation | Spanish page shows |
+|-----------|--------------------|
+| No Spanish file | The English content with a notice that the translation is pending. |
+| `sourceHash` matches the current English file | The Spanish lesson, no notice. |
+| English file changed after translation, or `sourceHash` missing | The Spanish lesson with a notice that the English version is newer, linking to it. |
+
+To update an outdated translation, compare the English file with its previous version (`git log -p src/content/lessons/en/<lesson-slug>.mdx`), apply the changes to the Spanish file, and record the new `sourceHash`.
+
 ## Checklist
 
 - [ ] File lives at `src/content/modules/en/<module-slug>.mdx` or `src/content/lessons/en/<lesson-slug>.mdx` with a kebab-case filename.
 - [ ] Module `number` is unique across published English modules, and lesson `order` is unique within its `module`.
 - [ ] Lesson body headings start at `##` (`<h2>`) and step sequentially without skipping levels.
 - [ ] If the lesson includes `exercise`, both `exercise.url` (`https://...`) and `exercise.accessPaths` (`'ollama'`, `'api-key'`, or `'both'`) are set; otherwise `exercise` is omitted completely.
+- [ ] Spanish translations keep the English filename, frontmatter numbers, and code blocks, and record the current `sourceHash`.
 - [ ] `npm run build` and `npm test` complete with zero errors.
 
 ## Next step

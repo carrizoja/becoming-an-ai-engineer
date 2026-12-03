@@ -22,7 +22,7 @@
 - [x] 3.3 Implement the language switcher (same page when translated, otherwise the target language's course home); verify both scenarios with Playwright
 - [x] 3.4 Implement the missing-translation fallback (English content, Spanish pending notice at the Spanish URL); verify with a fixture lesson that has no Spanish file
 - [x] 3.5 Implement `sourceHash` translation tracking and the outdated notice, plus a script that prints the current hash of an English lesson; verify in-sync and outdated scenarios with tests
-- [ ] 3.6 Document the translation workflow (translate, record `sourceHash`, keep code identical except comments) in `CONTRIBUTING.md`; verify by translating one fixture lesson following only that document
+- [x] 3.6 Document the translation workflow (translate, record `sourceHash`, keep code identical except comments) in `CONTRIBUTING.md`; verify by translating one fixture lesson following only that document
 
 ## 4. LLM playground
 
