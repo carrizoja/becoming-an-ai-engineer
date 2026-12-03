@@ -47,6 +47,8 @@ const en = {
   ollamaStepStart: 'Install Ollama from ollama.com and start it:',
   ollamaStepPull: 'Download the model:',
   ollamaStepOrigin: 'Allow this site to call Ollama, then restart it:',
+  ollamaStepBrowserPermission:
+    'If your browser asks to let this site access devices on your local network, choose Allow.',
   useHostedProvider: 'Use a hosted provider with my own key',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
@@ -107,6 +109,8 @@ const es: UiStrings = {
   ollamaStepStart: 'Instala Ollama desde ollama.com e inícialo:',
   ollamaStepPull: 'Descarga el modelo:',
   ollamaStepOrigin: 'Permite que este sitio llame a Ollama y luego reinícialo:',
+  ollamaStepBrowserPermission:
+    'Si tu navegador pide permiso para que este sitio acceda a dispositivos de tu red local, elige Permitir.',
   useHostedProvider: 'Usar un proveedor alojado con mi propia clave',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',

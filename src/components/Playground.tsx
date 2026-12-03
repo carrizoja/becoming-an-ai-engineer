@@ -258,6 +258,7 @@ function ErrorMessage({ category, modelId, isOllama, ui, onUseHostedProvider }: 
             {ui.ollamaStepOrigin}
             <Command>{`OLLAMA_ORIGINS=${window.location.origin} ollama serve`}</Command>
           </li>
+          <li>{ui.ollamaStepBrowserPermission}</li>
         </ol>
         <button
           type="button"

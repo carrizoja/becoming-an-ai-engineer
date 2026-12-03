@@ -79,6 +79,7 @@ describe('Playground error messages', () => {
     expect(alert).toHaveTextContent('ollama serve');
     expect(alert).toHaveTextContent('ollama pull llama3.2');
     expect(alert).toHaveTextContent(`OLLAMA_ORIGINS=${window.location.origin}`);
+    expect(alert).toHaveTextContent('If your browser asks to let this site access devices on your local network, choose Allow.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Use a hosted provider with my own key' }));
     expect(screen.getByLabelText('Provider')).toHaveValue('openai');
