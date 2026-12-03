@@ -101,6 +101,23 @@ export function formatReadingTime(minutes: number, locale: Locale = 'en'): strin
   return locale === 'es' ? `${minutes} min de lectura` : `${minutes} min read`;
 }
 
+const ACCESS_PATH_LABELS: Record<Locale, Record<AccessPaths, string>> = {
+  en: {
+    ollama: 'Local Ollama',
+    'api-key': 'Own API key',
+    both: 'Local Ollama and own API key',
+  },
+  es: {
+    ollama: 'Ollama local',
+    'api-key': 'Clave de API propia',
+    both: 'Ollama local y clave de API propia',
+  },
+};
+
+export function formatAccessPaths(accessPaths: AccessPaths, locale: Locale = 'en'): string {
+  return ACCESS_PATH_LABELS[locale][accessPaths];
+}
+
 export function getCourseHomePath(locale: Locale = 'en'): string {
   return locale === 'en' ? '/' : `/${locale}/`;
 }

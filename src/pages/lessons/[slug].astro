@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+import ExerciseSection from '../../components/ExerciseSection.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
   formatReadingTime,
@@ -72,6 +73,8 @@ const pageTitle = `${lesson.title} | Module ${module.number}: ${module.title} | 
     >
       <Content />
     </div>
+
+    <ExerciseSection exercise={lesson.exercise} locale="en" />
   </article>
 
   <nav
