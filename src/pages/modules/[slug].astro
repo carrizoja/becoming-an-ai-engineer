@@ -1,0 +1,47 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCourseHomePath, getPublishedModules } from '../../lib/catalog';
+
+export async function getStaticPaths() {
+  const allModules = await getCollection('modules');
+  const publishedModules = getPublishedModules(allModules, 'en');
+
+  return publishedModules.map((mod) => ({
+    params: { slug: mod.slug },
+    props: { module: mod },
+  }));
+}
+
+const { module } = Astro.props;
+const pageTitle = `Module ${module.number}: ${module.title} | AI Engineer Course`;
+---
+
+<BaseLayout title={pageTitle}>
+  <nav aria-label="Breadcrumbs" class="breadcrumb mb-6 text-sm text-muted">
+    <ol class="flex flex-wrap items-center gap-2">
+      <li>
+        <a
+          href={getCourseHomePath('en')}
+          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
+        >
+          Course Home
+        </a>
+      </li>
+      <li>
+        <a
+          href={`/modules/${module.slug}`}
+          aria-current="page"
+          class="inline-flex min-h-6 min-w-6 items-center py-1 font-semibold text-ink"
+        >
+          Module {module.number}: {module.title}
+        </a>
+      </li>
+    </ol>
+  </nav>
+
+  <h1 class="font-display text-3xl font-bold text-ink">
+    Module {module.number}: {module.title}
+  </h1>
+  <p class="mt-4 max-w-2xl text-lg text-muted">{module.summary}</p>
+</BaseLayout>

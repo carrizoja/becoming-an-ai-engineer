@@ -91,6 +91,28 @@ samp {
   text-decoration: none;
 }
 
+.breadcrumb > ol > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.breadcrumb > ol > li + li::before {
+  content: "/" / "";
+  color: var(--token-muted);
+}
+
+.breadcrumb a:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+@media (forced-colors: active) {
+  .breadcrumb [aria-current="page"] {
+    text-decoration: underline;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -31,11 +31,11 @@ const currentPath = Astro.url.pathname;
         <ul class="flex items-center gap-6">
           <li>
             <a
-              href="/sample"
-              aria-current={currentPath === '/sample' || currentPath === '/sample/' ? 'page' : undefined}
-              class="inline-flex min-h-6 min-w-6 items-center py-1 text-muted hover:text-ink"
+              href="/"
+              aria-current={currentPath === '/' ? 'page' : undefined}
+              class="inline-flex min-h-6 min-w-6 items-center py-1 text-muted underline decoration-line underline-offset-4 hover:text-ink"
             >
-              Sample Lesson
+              Curriculum
             </a>
           </li>
         </ul>

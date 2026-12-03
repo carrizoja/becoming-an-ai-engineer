@@ -66,3 +66,67 @@ export function parseEntryId(id: string): ParsedEntryId {
     slug,
   };
 }
+
+export interface RawCollectionEntry<TData> {
+  id: string;
+  data: TData;
+}
+
+export interface CatalogModule<TEntry = unknown> {
+  locale: Locale;
+  slug: string;
+  number: number;
+  title: string;
+  summary: string;
+  published: boolean;
+  sourceHash?: string;
+  entry: TEntry;
+}
+
+export function getCourseHomePath(locale: Locale = 'en'): string {
+  return locale === 'en' ? '/' : `/${locale}/`;
+}
+
+export function getModulePath(slug: string, locale: Locale = 'en'): string {
+  return locale === 'en' ? `/modules/${slug}` : `/${locale}/modules/${slug}`;
+}
+
+export function getLessonPath(slug: string, locale: Locale = 'en'): string {
+  return locale === 'en' ? `/lessons/${slug}` : `/${locale}/lessons/${slug}`;
+}
+
+export function getPublishedModules<TEntry extends RawCollectionEntry<ModuleFrontmatter>>(
+  entries: readonly TEntry[],
+  locale: Locale = 'en'
+): CatalogModule<TEntry>[] {
+  const seenNumbers = new Map<number, string>();
+  const modules: CatalogModule<TEntry>[] = [];
+
+  for (const entry of entries) {
+    const parsed = parseEntryId(entry.id);
+    if (parsed.locale !== locale || !entry.data.published) {
+      continue;
+    }
+
+    const existingSlug = seenNumbers.get(entry.data.number);
+    if (existingSlug !== undefined) {
+      throw new Error(
+        `Duplicate module number ${entry.data.number} in locale "${locale}" between "${existingSlug}" and "${parsed.slug}".`
+      );
+    }
+
+    seenNumbers.set(entry.data.number, parsed.slug);
+    modules.push({
+      locale: parsed.locale,
+      slug: parsed.slug,
+      number: entry.data.number,
+      title: entry.data.title,
+      summary: entry.data.summary,
+      published: entry.data.published,
+      sourceHash: entry.data.sourceHash,
+      entry,
+    });
+  }
+
+  return modules.sort((a, b) => a.number - b.number);
+}
