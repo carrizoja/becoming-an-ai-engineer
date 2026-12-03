@@ -1,4 +1,4 @@
-import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
+import { MockEmbeddingModelV4, MockLanguageModelV4, simulateReadableStream } from 'ai/test';
 
 const usage = {
   inputTokens: { total: 3, noCache: 3, cacheRead: undefined, cacheWrite: undefined },
@@ -31,5 +31,26 @@ export function failingModel(error: unknown): MockLanguageModelV4 {
     doStream: async () => {
       throw error;
     },
+  });
+}
+
+/**
+ * An embedding model that maps each text to a fixed vector via `vectors`
+ * (by exact text) and records every call, so tests can check batching.
+ */
+export function mockEmbeddingModel(
+  vectors: Record<string, number[]>,
+  { maxEmbeddingsPerCall = 2 }: { maxEmbeddingsPerCall?: number } = {}
+): MockEmbeddingModelV4 {
+  return new MockEmbeddingModelV4({
+    maxEmbeddingsPerCall,
+    doEmbed: async ({ values }) => ({
+      embeddings: values.map((value) => {
+        const vector = vectors[value];
+        if (!vector) throw new Error(`No mock vector for "${value}"`);
+        return vector;
+      }),
+      warnings: [],
+    }),
   });
 }

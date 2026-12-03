@@ -137,6 +137,29 @@ Paste the text here.
 
 Learners need nothing else: Ollama is selected by default, and the playground explains how to start it, or how to use their own key, when it cannot connect. In a Spanish translation, keep the same snippet and change only `locale` and the prompt's prose.
 
+## Embed the retrieval playground
+
+The retrieval playground lets learners build a vector index of the course's own lessons (Module 0 and Module 1, in English), ask a question, and see which chunks were retrieved, their similarity scores, and which ones the answer cites. It uses local Ollama by default, or OpenAI or Gemini with the learner's own key; Anthropic is not offered because it has no embeddings API. Add it to RAG lessons where seeing retrieval teaches something.
+
+1. Import the component once, right after the frontmatter.
+2. Place `<RagPlayground />` where it belongs and keep `client:visible`.
+3. Set `locale` to the lesson's language (`"en"` or `"es"`).
+4. Set the starting question with `initialQuestion`. Pick one the corpus can answer, so the first run shows citations.
+
+### Retrieval playground snippet
+
+```mdx
+import RagPlayground from '@components/RagPlayground';
+
+<RagPlayground
+  client:visible
+  locale="en"
+  initialQuestion="How do I measure whether two pieces of text mean the same thing?"
+/>
+```
+
+The corpus comes from `/rag/corpus.json`, which the build generates from the published lessons, so new Module 0 and Module 1 lessons join it automatically. Learners with Ollama need the embedding model: `ollama pull nomic-embed-text`.
+
 ## Translate a lesson to Spanish
 
 English is the source of truth. A Spanish file is a translation of one English file, never an independent lesson.

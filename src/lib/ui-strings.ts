@@ -50,6 +50,28 @@ const en = {
   ollamaStepBrowserPermission:
     'If your browser asks to let this site access devices on your local network, choose Allow.',
   useHostedProvider: 'Use a hosted provider with my own key',
+  ragHeading: 'Retrieval playground',
+  ragCorpusNote:
+    'It searches the English text of the Module 0 and Module 1 lessons. Build the index once, then ask questions.',
+  ragProvidersNote:
+    'Only providers with an embeddings API are listed, so Anthropic is not available here.',
+  ragBuildIndex: 'Build index',
+  ragIndexing: 'Indexing {done} of {total} chunks…',
+  ragIndexReady: '{count} chunks indexed from {sources} lessons.',
+  ragSourcesLabel: 'Source lessons',
+  ragIndexDiscarded:
+    'You changed the provider, so the index was discarded. Build it again to ask questions.',
+  ragQuestionLabel: 'Question',
+  ragKLabel: 'Chunks to retrieve',
+  ragAsk: 'Ask',
+  ragAsking: 'Answering…',
+  ragRetrievedLabel: 'Retrieved chunks',
+  ragScoreLabel: 'Score',
+  ragCitedLabel: 'Cited',
+  ragAnswerLabel: 'Answer',
+  ragNotInSources: 'The sources do not contain the answer to this question.',
+  ragNoCitations:
+    'The model did not cite any source, so this answer is not grounded in the retrieved chunks.',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
@@ -114,6 +136,28 @@ const es: UiStrings = {
   ollamaStepBrowserPermission:
     'Si tu navegador pide permiso para que este sitio acceda a dispositivos de tu red local, elige Permitir.',
   useHostedProvider: 'Usar un proveedor alojado con mi propia clave',
+  ragHeading: 'Playground de recuperación',
+  ragCorpusNote:
+    'Busca en el texto en inglés de las lecciones de los módulos 0 y 1. Construye el índice una vez y luego haz preguntas; puedes preguntar en español.',
+  ragProvidersNote:
+    'Solo aparecen proveedores con una API de embeddings, por eso Anthropic no está disponible aquí.',
+  ragBuildIndex: 'Construir índice',
+  ragIndexing: 'Indexando {done} de {total} fragmentos…',
+  ragIndexReady: '{count} fragmentos indexados de {sources} lecciones.',
+  ragSourcesLabel: 'Lecciones fuente',
+  ragIndexDiscarded:
+    'Cambiaste de proveedor, así que se descartó el índice. Vuelve a construirlo para hacer preguntas.',
+  ragQuestionLabel: 'Pregunta',
+  ragKLabel: 'Fragmentos a recuperar',
+  ragAsk: 'Preguntar',
+  ragAsking: 'Respondiendo…',
+  ragRetrievedLabel: 'Fragmentos recuperados',
+  ragScoreLabel: 'Puntaje',
+  ragCitedLabel: 'Citado',
+  ragAnswerLabel: 'Respuesta',
+  ragNotInSources: 'Las fuentes no contienen la respuesta a esta pregunta.',
+  ragNoCitations:
+    'El modelo no citó ninguna fuente, así que esta respuesta no se apoya en los fragmentos recuperados.',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:
