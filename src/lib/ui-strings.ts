@@ -17,6 +17,8 @@ const en = {
   otherLanguageName: 'Español',
   translationPendingNotice:
     'The translation of this lesson is not available yet. Showing the original English version.',
+  translationOutdatedNotice: 'The English version of this lesson is newer than this translation.',
+  readEnglishVersion: 'Read the English version',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
@@ -45,6 +47,9 @@ const es: UiStrings = {
   otherLanguageName: 'English',
   translationPendingNotice:
     'La traducción al español de esta lección aún no está disponible. Se muestra la versión original en inglés.',
+  translationOutdatedNotice:
+    'La versión en inglés de esta lección es más reciente que esta traducción.',
+  readEnglishVersion: 'Leer la versión en inglés',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:

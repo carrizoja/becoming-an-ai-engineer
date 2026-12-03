@@ -22,6 +22,8 @@ interface Props {
   alternateLinks?: readonly AlternateLink[];
   /** True when the page shows the English original in place of a missing translation. */
   isFallback?: boolean;
+  /** True when the English source changed after this translation was synced. */
+  isOutdated?: boolean;
 }
 
 const {
@@ -32,6 +34,7 @@ const {
   next,
   alternateLinks = [],
   isFallback = false,
+  isOutdated = false,
 } = Astro.props;
 const { Content } = await render(lesson.entry);
 const ui = getUiStrings(locale);
@@ -86,6 +89,24 @@ const pageTitle = `${lesson.title} | ${modulePrefix} ${module.number}: ${module.
           class="mb-6 rounded-md border border-line bg-surface p-4 text-sm text-ink"
         >
           {ui.translationPendingNotice}
+        </p>
+      )
+    }
+    {
+      isOutdated && (
+        <p
+          role="note"
+          data-testid="translation-outdated-notice"
+          class="mb-6 rounded-md border border-line bg-surface p-4 text-sm text-ink"
+        >
+          {ui.translationOutdatedNotice}{' '}
+          <a
+            href={getLessonPath(lesson.slug, 'en')}
+            hreflang="en-US"
+            class="underline decoration-line underline-offset-4 hover:text-accent"
+          >
+            {ui.readEnglishVersion}
+          </a>
         </p>
       )
     }
