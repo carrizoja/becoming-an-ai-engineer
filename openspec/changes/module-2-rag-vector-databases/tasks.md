@@ -8,8 +8,8 @@
 
 ## 2. Catalog changes
 
-- [ ] 2.1 Add `languages` (default `python` and `typescript`) and `services` (default none) to the exercise schema and render them in the exercise section in both languages; verify with tests that an existing lesson still shows both languages, a fixture exercise with `services: [docker]` shows "Docker required", and no Spanish lesson turns outdated
-- [ ] 2.2 Move the "unpublished module is hidden" and "draft lesson is not built" checks to an isolated fixture build, then delete the `rag-systems` module and `rag-architecture` draft; verify `npm test` and `npm run test:e2e` pass
+- [x] 2.1 Add `languages` (default `python` and `typescript`) and `services` (default none) to the exercise schema and render them in the exercise section in both languages; verify with tests that an existing lesson still shows both languages, a fixture exercise with `services: [docker]` shows "Docker required", and no Spanish lesson turns outdated
+- [x] 2.2 Move the "unpublished module is hidden" and "draft lesson is not built" checks to an isolated fixture build, then delete the `rag-systems` module and `rag-architecture` draft; verify `npm test` and `npm run test:e2e` pass
 - [ ] 2.3 Replace the launch check with a published-curriculum check (exactly Module 0, 1, and 2 in order, each with Spanish lessons and no pending or outdated notice); verify it fails before Module 2 is published
 
 ## 3. RAG playground

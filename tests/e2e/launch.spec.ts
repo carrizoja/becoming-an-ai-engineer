@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const englishLessons = readdirSync('src/content/lessons/en')
-  .filter((file) => file.endsWith('.mdx') && file !== 'rag-architecture.mdx')
+  .filter((file) => file.endsWith('.mdx'))
   .map((file) => file.replace(/\.mdx$/, ''));
 
 test.describe('Launch build', () => {

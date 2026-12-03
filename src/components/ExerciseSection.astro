@@ -1,5 +1,11 @@
 ---
-import { formatAccessPaths, type Exercise, type Locale } from '../lib/catalog';
+import {
+  formatAccessPaths,
+  formatExerciseLanguages,
+  formatExerciseServices,
+  type Exercise,
+  type Locale,
+} from '../lib/catalog';
 import { getUiStrings } from '../lib/ui-strings';
 
 interface Props {
@@ -32,6 +38,18 @@ const copy = {
           {formatAccessPaths(exercise.accessPaths, locale)}
         </span>
       </p>
+      <p class="mt-2 text-sm text-ink">
+        <span class="font-semibold">{ui.exerciseLanguagesLabel}</span>{' '}
+        <span data-testid="exercise-languages">{formatExerciseLanguages(exercise.languages)}</span>
+      </p>
+      {
+        exercise.services.length > 0 && (
+          <p class="mt-2 text-sm text-ink">
+            <span class="font-semibold">{ui.exerciseServicesLabel}</span>{' '}
+            <span data-testid="exercise-services">{formatExerciseServices(exercise.services)}</span>
+          </p>
+        )
+      }
       <p class="mt-4">
         <a
           href={exercise.url}

@@ -51,7 +51,11 @@ Add modules and lessons by creating MDX files in `src/content/`. Astro content c
 | `exercise` | object | No | Omit completely when the lesson has no hands-on lab. When present, both `exercise.url` and `exercise.accessPaths` are required. |
 | `exercise.url` | `http://` or `https://` URL | When `exercise` is set | Direct link to the lesson folder in the public labs repository. |
 | `exercise.accessPaths` | `'ollama' \| 'api-key' \| 'both'` | When `exercise` is set | Declares whether the lab supports local Ollama (`'ollama'`), a learner-supplied provider key (`'api-key'`), or both (`'both'`). |
+| `exercise.languages` | list of `'python'`, `'typescript'` | No | Languages the lab is available in. Defaults to both. From Module 2 on, labs are Python-only: set `["python"]`. |
+| `exercise.services` | list of `'docker'` | No | Local services the lab needs besides Ollama. Defaults to none; the lesson shows "Requires: Docker" when set. |
 | `sourceHash` | non-empty string | No | Used by Spanish translations under `es/` to record the English source revision. Omit on English files. |
+
+After you change a frontmatter schema in `src/lib/catalog.ts`, delete `node_modules/.astro/data-store.json` before building. Astro caches parsed content there and does not notice schema changes made outside `src/content.config.ts`, so new defaults would be missing locally.
 
 ## Copy-paste templates
 

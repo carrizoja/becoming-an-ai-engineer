@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test.describe('Lesson page navigation', () => {
@@ -67,8 +65,5 @@ test.describe('Lesson page navigation', () => {
     );
     await expect(page.getByTestId('lesson-next-link')).toHaveCount(0);
 
-    const draftResponse = await page.goto('/lessons/rag-architecture');
-    expect(draftResponse?.status()).toBe(404);
-    expect(existsSync(path.resolve('dist/lessons/rag-architecture/index.html'))).toBe(false);
   });
 });

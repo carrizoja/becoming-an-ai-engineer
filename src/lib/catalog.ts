@@ -6,6 +6,13 @@ export type Locale = z.infer<typeof localeSchema>;
 export const accessPathsSchema = z.enum(['ollama', 'api-key', 'both']);
 export type AccessPaths = z.infer<typeof accessPathsSchema>;
 
+export const exerciseLanguageSchema = z.enum(['python', 'typescript']);
+export type ExerciseLanguage = z.infer<typeof exerciseLanguageSchema>;
+
+/** Local services an exercise needs besides Ollama. */
+export const exerciseServiceSchema = z.enum(['docker']);
+export type ExerciseService = z.infer<typeof exerciseServiceSchema>;
+
 export const exerciseSchema = z.object({
   url: z
     .string()
@@ -14,6 +21,8 @@ export const exerciseSchema = z.object({
       message: 'Exercise URL must start with http:// or https://',
     }),
   accessPaths: accessPathsSchema,
+  languages: z.array(exerciseLanguageSchema).nonempty().default(['python', 'typescript']),
+  services: z.array(exerciseServiceSchema).default([]),
 });
 export type Exercise = z.infer<typeof exerciseSchema>;
 
@@ -116,6 +125,23 @@ const ACCESS_PATH_LABELS: Record<Locale, Record<AccessPaths, string>> = {
 
 export function formatAccessPaths(accessPaths: AccessPaths, locale: Locale = 'en'): string {
   return ACCESS_PATH_LABELS[locale][accessPaths];
+}
+
+const EXERCISE_LANGUAGE_LABELS: Record<ExerciseLanguage, string> = {
+  python: 'Python',
+  typescript: 'TypeScript',
+};
+
+const EXERCISE_SERVICE_LABELS: Record<ExerciseService, string> = {
+  docker: 'Docker',
+};
+
+export function formatExerciseLanguages(languages: readonly ExerciseLanguage[]): string {
+  return languages.map((language) => EXERCISE_LANGUAGE_LABELS[language]).join(', ');
+}
+
+export function formatExerciseServices(services: readonly ExerciseService[]): string {
+  return services.map((service) => EXERCISE_SERVICE_LABELS[service]).join(', ');
 }
 
 /** The site's base path: "/" locally, "/<repo>/" on a GitHub Pages project site. */

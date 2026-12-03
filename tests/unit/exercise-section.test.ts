@@ -45,6 +45,8 @@ describe('lesson exercise presence in catalog', () => {
         exercise: {
           url: 'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/m0/02',
           accessPaths: 'both',
+          languages: ['python', 'typescript'],
+          services: [],
         },
       },
     },
@@ -57,6 +59,8 @@ describe('lesson exercise presence in catalog', () => {
     expect(lessons[1]?.exercise).toEqual({
       url: 'https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/m0/02',
       accessPaths: 'both',
+      languages: ['python', 'typescript'],
+      services: [],
     });
   });
 });

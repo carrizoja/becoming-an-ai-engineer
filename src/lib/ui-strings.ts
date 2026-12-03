@@ -54,6 +54,8 @@ const en = {
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
   exerciseAccessLabel: 'Supported LLM access paths:',
+  exerciseLanguagesLabel: 'Languages:',
+  exerciseServicesLabel: 'Requires:',
   exerciseRepoLinkText: 'Open exercise in public repository',
 } as const;
 
@@ -117,6 +119,8 @@ const es: UiStrings = {
   exerciseDescription:
     'Ejecuta el ejercicio complementario en tu entorno y verifica el comportamiento del modelo.',
   exerciseAccessLabel: 'Rutas de acceso a LLM compatibles:',
+  exerciseLanguagesLabel: 'Lenguajes:',
+  exerciseServicesLabel: 'Requiere:',
   exerciseRepoLinkText: 'Abrir ejercicio en el repositorio público',
 };
 
