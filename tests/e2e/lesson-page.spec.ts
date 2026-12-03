@@ -53,17 +53,22 @@ test.describe('Lesson page navigation', () => {
   test('last lesson of the last published module shows no next link and excludes unpublished lessons', async ({
     page,
   }) => {
-    await page.goto('/lessons/testing-prompts');
+    await page.goto('/lessons/evaluating-rag');
 
     await expect(page.getByTestId('lesson-module-link')).toHaveAttribute(
       'href',
-      '/modules/prompt-engineering'
+      '/modules/rag-and-vector-databases'
     );
     await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute(
       'href',
-      '/lessons/tool-calling-basics'
+      '/lessons/grounded-answers-with-citations'
     );
     await expect(page.getByTestId('lesson-next-link')).toHaveCount(0);
+  });
 
+  test('the last lesson of one module links to the first lesson of the next', async ({ page }) => {
+    await page.goto('/lessons/testing-prompts');
+
+    await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/why-rag');
   });
 });

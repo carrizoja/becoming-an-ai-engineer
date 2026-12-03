@@ -1,0 +1,108 @@
+---
+module: 2
+order: 4
+title: "Vector Databases Compared"
+summary: "Compare Chroma, pgvector, Weaviate, and Pinecone on the same vectors, learn exact versus approximate search, and keep your app independent of the store."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/04-vector-databases-compared"
+  accessPaths: "both"
+  languages: ["python"]
+  services: ["docker"]
+---
+
+Search for "vector database" and you get a long list of products, each with benchmarks that favour it. Before you pick one, it helps to know what actually changes when you switch, and what does not. This lesson compares four common choices on the same chunks, the same vectors, and the same questions.
+
+## What a vector store does
+
+Every vector store does the same core job: keep records of `(id, vector, text, metadata)` and, given a query vector, return the k nearest records. The differences are in where it runs, how it finds the nearest records at scale, what else it can filter on, and who operates it.
+
+## Exact versus approximate search
+
+There are two ways to find the nearest vectors.
+
+- **Exact (brute force).** Compare the query against every stored vector and sort. The result is always correct, and the cost grows linearly with the number of vectors. For a few thousand chunks this is fast enough.
+- **Approximate nearest neighbour (ANN).** Build an index that skips most comparisons. The most common index is HNSW (Hierarchical Navigable Small World), a layered graph in which each vector links to some of its neighbours; a query walks the graph towards the closest region instead of scanning everything. It is much faster on large collections, and it can occasionally miss a true neighbour.
+
+ANN trades a little recall for a lot of speed, and its settings (how many links per node, how wide the search is) tune that trade. On a corpus as small as this course's 79 chunks, an approximate index has almost nothing to skip, so it is unlikely to miss anything; as a rough guide, ANN starts to pay off somewhere in the hundreds of thousands to millions of vectors. In the exercise, the Chroma, pgvector, and Weaviate adapters build HNSW indexes for cosine distance, and the Pinecone index is created with the cosine metric too.
+
+## Four stores, four shapes
+
+| Store | What it is | Runs as | Pick it when |
+|-------|-----------|---------|--------------|
+| Chroma | An embedded library | Inside your Python process, in memory or on disk | You are prototyping, teaching, or shipping a single-process app with a modest corpus |
+| pgvector | A Postgres extension | Your existing Postgres database | Your data already lives in Postgres and you want vectors next to it, queried with SQL |
+| Weaviate | A standalone vector database | Its own server (Docker locally, self-hosted or managed in production) | Vector search is a core workload and you want a dedicated engine with its own schema and features |
+| Pinecone | A managed service | A hosted index you reach over the network | You do not want to operate a database and accept a vendor and a per-query network hop |
+
+### Operational cost
+
+The real cost of a store is rarely the licence; it is what you have to run.
+
+- **Chroma** costs nothing to operate. It lives and dies with your process, so it does not scale across many app servers without extra work.
+- **pgvector** adds no new system if you already run Postgres, and you keep transactions, joins, backups, and permissions you already have. You also inherit Postgres tuning: large HNSW indexes need memory and time to build.
+- **Weaviate** is one more service to deploy, monitor, back up, and upgrade. In return you get a server built for vector workloads.
+- **Pinecone** moves the operations to the vendor. You trade that for a monthly bill, data stored outside your infrastructure, and network latency on every query.
+
+## What the comparison showed
+
+The exercise embeds the 79 chunks and the 19 labelled questions once with `nomic-embed-text`, then sends the identical vectors to every store and scores the top 5 against the 18 answerable questions. In our test run:
+
+| Store | recall@5 | hit@5 | Median query time |
+|-------|---------:|------:|------------------:|
+| Chroma | 0.75 | 14/18 | under 1 ms |
+| pgvector | 0.75 | 14/18 | under 1 ms |
+| Weaviate | 0.75 | 14/18 | under 1 ms |
+| Pinecone | not measured | not measured | not measured |
+
+Median query times were between 0.6 and 0.8 ms on a local machine. Pinecone was not measured because the run had no API key; expect a network round trip per query instead of a sub-millisecond local call.
+
+Same vectors in, same neighbours out. On a small corpus with the same embeddings, the store does not change retrieval quality. Quality comes from the embedding model and the chunks. You choose a store for operations, scale, filtering, and where your data already lives.
+
+## Keep the app independent of the store
+
+Vector database client APIs differ from each other and change often. Do not let them leak into your pipeline. Define the few operations the pipeline needs and put each database behind an adapter:
+
+```python
+from collections.abc import Sequence
+from typing import Protocol
+
+Vector = Sequence[float]
+
+class VectorStore(Protocol):
+    name: str
+
+    def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Vector]) -> None:
+        """Insert or replace chunks with their vectors (same order, same length)."""
+
+    def query(self, vector: Vector, k: int) -> list[tuple[Chunk, float]]:
+        """Return the k nearest chunks with their cosine similarity, highest first."""
+
+    def close(self) -> None:
+        """Release connections. Safe to call on stores that hold none."""
+```
+
+The pipeline depends on this protocol; each adapter is one small file that translates it to one client library. Swapping Chroma for pgvector changes one constructor call. This is the hexagonal "port and adapter" pattern, and it also makes testing easy: each adapter gets the same test, storing a few hand-made vectors and checking that the nearest one comes back first.
+
+Two things to normalize in every adapter: return a similarity (higher is better) even when the store reports a distance, and return your own `Chunk` type rather than the client's result objects.
+
+## Running the Docker services
+
+pgvector and Weaviate run as containers from one compose file in the labs folder. Its host ports avoid the usual defaults (pgvector on `5433`, Weaviate on `8090`), so they do not clash with a local Postgres or web server.
+
+```bash
+docker compose -f module-02-rag-vector-databases/docker-compose.yml up -d
+docker compose -f module-02-rag-vector-databases/docker-compose.yml down
+```
+
+Add `-v` to the second command to delete the stored data as well. Chroma needs none of this.
+
+## Key takeaways
+
+- Every vector store stores `(id, vector, text, metadata)` and returns the k nearest; they differ in where they run, how they scale, and who operates them.
+- Exact search is always correct and fine for small corpora; ANN indexes such as HNSW trade a little recall for speed at scale.
+- With the same embeddings, Chroma, pgvector, and Weaviate returned identical recall on this corpus. Pick a store for operations and data location, not for retrieval quality.
+- Put the store behind a `VectorStore` protocol (`upsert`, `query`, `close`) so the database stays a replaceable detail.
+
+In the exercise you start pgvector and Weaviate with Docker Compose, then run one script that sends the same vectors to Chroma, pgvector, Weaviate, and, if you set `PINECONE_API_KEY`, Pinecone. It prints one row per store with recall@5, hit@5, indexing time, and median query time, and skips any store that is not available with a one-line reason. Read two adapters side by side: the protocol is the same, the client APIs are not.

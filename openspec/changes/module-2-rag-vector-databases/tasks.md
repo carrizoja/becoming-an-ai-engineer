@@ -17,7 +17,7 @@
 - [x] 3.1 Add embedding models to the provider layer (Ollama, OpenAI, Gemini; no Anthropic) and an exact cosine search over in-memory vectors; verify with unit tests on a mock embedding model that results come back in score order and respect `k`
 - [x] 3.2 Build the RAG playground island: corpus panel with sources and chunk count, indexing progress, `k` selector, ranked chunks with score, source, and text, and the cited answer with highlighted chunks; verify each `rag-playground` scenario with component tests using mock models
 - [x] 3.3 Handle failures: reuse error categories and Ollama setup guidance, name a missing embedding model with its pull command, discard the index on provider change; verify with component tests
-- [ ] 3.4 Extend the key-privacy e2e checks to the RAG playground (key only sent to the provider, absent from page HTML and console); verify `npm run test:e2e`
+- [x] 3.4 Extend the key-privacy e2e checks to the RAG playground (key only sent to the provider, absent from page HTML and console); verify `npm run test:e2e`
 - [x] 3.5 Add UI strings for the RAG playground in English and Spanish, including the note that the corpus is in English; verify the dictionary completeness test passes
 - [x] 3.6 Document embedding the RAG playground in `CONTRIBUTING.md`; verify the authoring test covers the new snippet
 
@@ -32,8 +32,8 @@
 ## 5. Module 2 lessons
 
 - [x] 5.1 Write the Module 2 module page and lessons 1-2 (Why RAG; Chunking strategies) in English with exercises declared; verify `npm run build` and the content-collection tests pass
-- [ ] 5.2 Write lessons 3-4 (Retrieval pipeline by hand, with the RAG playground; Vector databases compared, with `services: [docker]`) in English; verify build and that the playground renders on lesson 3
-- [ ] 5.3 Write lessons 5-6 (Grounded answers with citations; Evaluating RAG) in English; verify build and every exercise link resolves in the labs repository
+- [x] 5.2 Write lessons 3-4 (Retrieval pipeline by hand, with the RAG playground; Vector databases compared, with `services: [docker]`) in English; verify build and that the playground renders on lesson 3
+- [x] 5.3 Write lessons 5-6 (Grounded answers with citations; Evaluating RAG) in English; verify build and every exercise link resolves in the labs repository
 - [ ] 5.4 Translate the module page and six lessons to Spanish with `sourceHash` recorded; verify the translation workflow test and the published-curriculum check pass
 
 ## 6. Integration

@@ -1,0 +1,107 @@
+---
+module: 2
+order: 6
+title: "Evaluating RAG"
+summary: "Measure retrieval and generation separately: recall@k and hit@k against labelled questions, faithfulness with an LLM judge, and why you spot-check the judge."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/06-evaluating-rag"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Here is an answer `llama3.2` gave while this course's RAG pipeline was being tested. Asked about temperature for extraction, it said to use temperature 1 and cited the right source, the temperature section of [What an LLM Is](/lessons/what-is-an-llm). That source says to use `0`.
+
+Every check from the previous lesson passes. The citation exists, it points at the right chunk, and the format is clean. The answer is still wrong. Format is not faithfulness, and a RAG system you do not measure will ship answers like this one.
+
+## Two systems, two measurements
+
+A RAG answer can fail in two places, and each needs its own measurement:
+
+| Stage | Failure | Measure |
+|-------|---------|---------|
+| Retrieval | The chunk with the answer is not in the top k | recall@k and hit@k against labelled questions |
+| Generation | The right chunk was retrieved, and the answer misstates or ignores it | Faithfulness: does every claim match the cited source? |
+
+Measure them separately. If you only score the final answer, you cannot tell whether to fix the chunking and embeddings or the prompt and model. And they fail independently: a question can have perfect recall and an unfaithful answer, like the temperature example, or a faithful answer built on the wrong chunk.
+
+## Retrieval: labelled questions
+
+To measure retrieval you need questions with known answers: for each question, the ids of the chunks that contain the answer. This is where the stable chunk ids from the chunking lesson pay off.
+
+This course's set has 19 questions over the 79 chunks: 18 the lessons answer, and one they do not ("What is the capital of Australia?"), which checks that the pipeline refuses.
+
+```json
+{
+  "question": "Which temperature should I use for extraction or classification?",
+  "expectedChunkIds": ["what-is-an-llm--temperature-how-much-randomness-you-allow--0"]
+}
+```
+
+Two metrics over the answerable questions:
+
+- **hit@k**: did at least one expected chunk appear in the top k? Counted per question, reported as a count or a rate.
+- **recall@k**: what share of the expected chunks appeared in the top k? Averaged over questions. It differs from hit@k when a question needs more than one chunk.
+
+```python
+def recall_at_k(retrieved_ids, expected_ids, k):
+    top = set(retrieved_ids[:k])
+    return sum(1 for e in expected_ids if e in top) / len(expected_ids)
+
+def hit_at_k(retrieved_ids, expected_ids, k):
+    return bool(set(retrieved_ids[:k]) & set(expected_ids))
+```
+
+With `nomic-embed-text` and the top 5, the course's pipeline scored recall@5 = 0.75 and hit@5 = 14/18 in every store it was run on. Four questions get no right chunk in the top 5, and no prompt can fix those; the fix is in chunking, the embedding model, or the retrieval strategy.
+
+Labelled questions are cheap to start: write twenty questions your users actually ask, and note which chunks answer them. Re-run the set whenever you change chunk size, the embedding model, or k.
+
+## Generation: faithfulness with an LLM judge
+
+Faithfulness asks one thing: is every claim in the answer supported by the sources it cites? There is no regex for that, so the usual tool is a second model call, an LLM judge, with a structured verdict:
+
+```text
+Sources:
+- <the chunks the answer cites>
+
+Answer: <the answer>
+
+List every claim in the answer. For each claim, decide whether the sources state it
+or directly imply it. A claim that contradicts the sources, or that the sources do
+not mention, is unsupported. Set `faithful` to true only when every claim is supported.
+```
+
+A few design choices make the judge's job tractable:
+
+- **Classify the easy cases in code first.** A refusal, an answer with no citations, or a citation to a source that does not exist needs no judge.
+- **Show the judge only the cited chunks.** A true sentence cited to the wrong chunk counts as unfaithful, which is what you want: the citation is the part a reader will check.
+- **Ask for claims, not just a yes or no.** The per-claim list tells you what was unsupported, and lets you override a summary flag that contradicts its own claims.
+
+## The judge has limits too
+
+The course's evaluation run answered all 19 questions with `llama3.2` from Chroma's top 4 chunks, and used `llama3.2` itself as the judge. The result:
+
+| Verdict | Count |
+|---------|------:|
+| Faithful | 7 |
+| Unfaithful | 10 |
+| Judge error (output did not match the schema) | 1 |
+| Correct refusal | 1 |
+
+That is 7 of 17 judged answers, or 41 percent faithful. Before you believe that number, read some verdicts. The judge marked the answer "nomic-embed-text produces 768 dimensions" as unfaithful, although the cited chunk says exactly that. Some of the ten may be real errors; at least one is the judge's own mistake, and you cannot tell which is which from the rate alone.
+
+A small model judging its own answers is a weak judge. It shares the answering model's blind spots, misreads sources, and breaks the output format. Three habits keep an LLM judge honest:
+
+- **Use a stronger judge than the model you are grading** when you can, for example a hosted model with your own key.
+- **Spot-check verdicts by hand.** Read the cited chunks for a few "faithful" and a few "unfaithful" answers. If you disagree often, the rate means little.
+- **Track the rate over time, not as an absolute.** A judge with a consistent bias still shows you whether a prompt change made things better or worse.
+
+## Key takeaways
+
+- Evaluate retrieval and generation separately; they fail independently and are fixed in different places.
+- Label questions with the chunk ids that answer them, and track recall@k and hit@k whenever chunking, embeddings, or k change. Include at least one question the corpus cannot answer.
+- Faithfulness checks that every claim matches its cited source; a correct citation format does not imply it.
+- An LLM judge is a noisy instrument. Use a stronger model than the one you grade, and spot-check its verdicts before trusting the rate.
+
+In the exercise you run both measurements over all 19 questions. First recall@5 and hit@5 for every store that is available, the same table as in the vector databases lesson. Then each question is answered from Chroma's top 4 chunks and the answer is classified: refusals, uncited answers, and bad citations in code, the rest by an LLM judge that lists the claims and checks each one against the cited chunks. The script prints a verdict per question and a faithfulness rate; set `JUDGE_MODEL` to a stronger model when you have a key, and read a few verdicts yourself before you trust the number. Expect a few minutes on a laptop with the default local judge.

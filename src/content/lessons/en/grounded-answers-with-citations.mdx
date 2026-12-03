@@ -1,0 +1,153 @@
+---
+module: 2
+order: 5
+title: "Grounded Answers with Citations"
+summary: "Make the model answer only from retrieved sources, cite them by number, refuse with a token you can detect, and validate every citation in code."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/05-grounded-answers"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Retrieval puts the right text in front of the model. It does not make the model use it. Without clear instructions, a model mixes the sources with what it learned in training, cites nothing, or apologises its way out of a question the sources answer. A grounded answer is one you can check: every claim points at a source, and "I don't know" is a signal your code can detect.
+
+## Number the sources
+
+Give each retrieved chunk a number and a label in the prompt:
+
+```text
+Sources:
+
+[1] (What an LLM Is > Temperature: how much randomness you allow)
+Temperature reshapes the distribution before a token is picked. ...
+
+[2] (Tool Calling Basics > Writing good tools)
+...
+```
+
+Numbers are the cheapest citation format there is. The model writes `[1]` instead of repeating a title, and your code maps the number back to the chunk, its lesson, and its heading. Keep the numbering in the same order you pass the chunks, and keep that list around: you need it to check the answer.
+
+## Put the instructions after the sources
+
+Where the instructions sit matters more than you might expect, especially with small models. In the course's tests with `llama3.2` at temperature 0, on the same retrieved chunks:
+
+| Prompt layout | Clean answers |
+|---------------|--------------:|
+| A refusal sentence in the system prompt, telling the model to say when the sources do not contain the answer | 1 of 5 |
+| Instructions after the sources, with a `NOT_IN_SOURCES` token | 9 of 9 |
+
+With the refusal in the system prompt, the model refused questions the sources answered, and mixed answers with refusals. With the instructions placed last, right before the model starts writing, the format held every time, including the question the corpus cannot answer.
+
+The layout that worked:
+
+```text
+Sources:
+
+[1] ...
+[2] ...
+
+Question: Which temperature should I use for extraction or classification?
+
+Answer the question in one to three sentences using only the sources above.
+End each sentence with the number of the source it comes from, like [2].
+If no source answers the question, reply with only NOT_IN_SOURCES.
+```
+
+Treat these numbers as one model on one small test set, not a law. The point is that prompt layout is something you measure, the same way you tested prompts in Module 1.
+
+## Refuse with a token, not a sentence
+
+"I'm sorry, but the provided sources don't seem to cover that" is hard to detect in code. Every model phrases it differently. A fixed token such as `NOT_IN_SOURCES` is easy:
+
+```python
+NOT_IN_SOURCES = "NOT_IN_SOURCES"
+
+def is_refusal(answer: str) -> bool:
+    return NOT_IN_SOURCES in answer
+```
+
+Once you can detect a refusal, you can act on it: show a friendly message, log the question as a gap in your documents, or retry with a larger k. Also watch for answers that contain the token and an answer. That is a mixed response, and it usually means the instructions are ambiguous.
+
+## Parse and validate the citations
+
+A citation the model wrote is a claim, not a fact. Parse the numbers out of the answer and check each one against the sources you actually sent:
+
+```python
+import re
+
+def cited_numbers(answer: str) -> list[int]:
+    """Source numbers in order of first appearance. Handles [1] and [1, 3]."""
+    seen: list[int] = []
+    for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", answer):
+        for number in (int(n) for n in group.split(",")):
+            if number not in seen:
+                seen.append(number)
+    return seen
+
+cited = cited_numbers(answer)
+missing = [n for n in cited if not 1 <= n <= len(chunks)]
+```
+
+Three outcomes deserve different handling:
+
+- **Valid citations**: every number is between 1 and k. Show the answer with links to the cited sections.
+- **No citations**: the answer has no `[n]` markers. Do not present it as grounded.
+- **Bad citations**: the model cited `[7]` when you sent four sources. It invented a source; treat the answer as unreliable.
+
+## The structured-output variant
+
+Instead of parsing markers out of free text, you can ask for JSON with a schema, as in the Module 1 lesson on structured output:
+
+```json
+{"answer": "Use temperature 0 for extraction and classification.", "citations": [1]}
+```
+
+With Pydantic, the schema and the range check live in one place. The number of sources is only known at call time, so it arrives through the validation context:
+
+```python
+from pydantic import BaseModel, ValidationInfo, field_validator
+
+class GroundedAnswer(BaseModel):
+    answer: str
+    citations: list[int]
+
+    @field_validator("citations")
+    @classmethod
+    def citations_exist(cls, citations: list[int], info: ValidationInfo) -> list[int]:
+        k = (info.context or {}).get("k", 0)
+        missing = [n for n in citations if not 1 <= n <= k]
+        if missing:
+            raise ValueError(f"cites sources {missing}, but only [1]..[{k}] were given")
+        return citations
+
+parsed = GroundedAnswer.model_validate_json(raw, context={"k": len(chunks)})
+```
+
+The refusal works the same way: `answer` is `NOT_IN_SOURCES` and `citations` is empty.
+
+| | Inline `[n]` markers | Structured output |
+|---|---|---|
+| Parsing | A regex over the text | The schema does it |
+| Citations per sentence | Yes, next to the claim | No, one list for the whole answer |
+| Small local models | Follow it more reliably | More likely to break the schema |
+| Hosted models | Works | Works, and saves you the parsing |
+
+## See it in the playground
+
+The retrieval playground in [A Retrieval Pipeline by Hand](/lessons/retrieval-pipeline-by-hand) does exactly this: it numbers the retrieved chunks, puts the instructions after them, detects `NOT_IN_SOURCES`, parses the `[n]` markers, and highlights which chunks the answer cites. It uses inline markers rather than JSON because they hold up better with small local models, and when the answer cites nothing it says so, instead of hiding the miss.
+
+## A valid citation is not a true answer
+
+Everything in this lesson checks the format. A citation can point at a real source and still misstate it: the answer says one thing, cites `[1]`, and `[1]` says something else. Checking that the cited source supports the claim is called faithfulness, and it is what the next lesson measures.
+
+## Key takeaways
+
+- Number the sources in the prompt and put the instructions after them; measure layout choices on your own model.
+- Ask for a fixed refusal token such as `NOT_IN_SOURCES` so your code can detect "not in the sources" reliably.
+- Parse every citation and check it against the sources you sent; treat missing and out-of-range citations as failures.
+- Structured output (`{"answer": ..., "citations": [...]}`) replaces parsing with a schema; inline markers are more robust with small models.
+- Valid citations prove the format, not the content.
+
+In the exercise you answer two questions the corpus covers and one it does not, each in two ways. First with inline markers, where the script parses the `[n]` numbers and reports whether they all exist, are missing, or the model refused. Then with structured output, where a Pydantic `GroundedAnswer` schema is sent as the response format and its validator rejects citation numbers outside the sources passed in. Compare how reliably your model follows each format.

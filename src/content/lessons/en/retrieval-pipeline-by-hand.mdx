@@ -1,0 +1,107 @@
+---
+module: 2
+order: 3
+title: "A Retrieval Pipeline by Hand"
+summary: "Build the whole RAG loop yourself: embed and store chunks, retrieve the nearest ones for a question, and put them in a prompt the model can cite."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/03-retrieval-by-hand"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+import RagPlayground from '@components/RagPlayground';
+
+You now have chunks with stable ids and metadata. A RAG system needs three more steps to turn them into answers: index them, retrieve the right ones for a question, and build a prompt the model can answer from. Each step is a few lines of code. This lesson writes all three by hand, so you know exactly what a framework is doing when you use one later.
+
+## Why by hand first
+
+Frameworks such as LangChain and LlamaIndex, covered in Module 3, wrap this loop in a single call. That is convenient until something goes wrong: the wrong chunk comes back, the model ignores its sources, or the index silently uses a different embedding model than the query. Then you need to know which step failed.
+
+Built by hand, the pipeline has no hidden parts:
+
+| Step | When it runs | What it does |
+|------|--------------|--------------|
+| Index | Once, and again when documents change | Embed every chunk and store the vector with the chunk's text and metadata |
+| Retrieve | On every question | Embed the question with the same model and find the k nearest chunks |
+| Generate | On every question | Put the numbered chunks and the question in a prompt and ask for a cited answer |
+
+## Step 1: index
+
+Embed the text of every chunk, then store each vector together with the chunk it came from. The vector is what you search; the text and metadata are what you return.
+
+```python
+vectors = embed([chunk.text for chunk in chunks])  # one vector per chunk, same order
+store.upsert(chunks, vectors)                      # id, vector, text, lesson, heading
+```
+
+Two details matter here:
+
+- **Use the chunk id as the record id.** Because the ids are stable, re-running the indexer replaces records instead of duplicating them. That is why the method is called `upsert`, not `insert`.
+- **Embed in batches.** Embedding APIs accept a list of inputs. Sending all 79 chunks of this course's corpus to `nomic-embed-text` through local Ollama took about 1.2 seconds in our test run, and produced 79 vectors of 768 numbers each.
+
+Indexing is the expensive, offline part. You pay it once per document version, not once per question.
+
+## Step 2: retrieve
+
+At question time, embed the question with the same embedding model you used for the chunks, then ask the store for the k chunks whose vectors are closest by cosine similarity.
+
+```python
+hits = store.query(embed_one(question), k=4)  # [(chunk, score), ...], best first
+```
+
+The model must match. Vectors from different embedding models live in different spaces, and comparing them returns confident-looking nonsense rather than an error. If you change the embedding model, re-embed the whole corpus.
+
+Picking k is a tradeoff you will measure in the last lesson of this module. A small k keeps the prompt short but risks missing the chunk that holds the answer. A large k raises the chance the answer is in there and also fills the prompt with near misses the model has to ignore. This course uses 4 for answering.
+
+Look at the scores, but do not over-read them. Cosine similarity ranks chunks against each other; it does not tell you whether any of them is relevant. A question the corpus cannot answer still gets a top 4, with scores that look similar to those of a good match.
+
+## Step 3: build the prompt
+
+Number the retrieved chunks, label each with its source, then add the question and the instructions:
+
+```text
+Sources:
+
+[1] (What an LLM Is > Temperature: how much randomness you allow)
+Temperature reshapes the distribution before a token is picked. ...
+
+[2] (Tool Calling Basics > Writing good tools)
+...
+
+Question: Which temperature should I use for extraction or classification?
+
+Answer the question in one to three sentences using only the sources above.
+End each sentence with the number of the source it comes from, like [2].
+If no source answers the question, reply with only NOT_IN_SOURCES.
+```
+
+The numbers let the model cite a source in two characters, and let your code map `[1]` back to a lesson and heading. Why the instructions sit after the sources, and how to check the citations, is the subject of the lesson on grounded answers.
+
+## Chroma: a vector store in your process
+
+You need somewhere to keep the vectors. For learning and for small corpora, Chroma is the least friction: it is a Python library that runs inside your process, in memory or on disk, with no server and no Docker. It stores the vector, the text, and a metadata dictionary per record, and answers nearest-neighbour queries.
+
+The exercise does not call Chroma directly from the pipeline. It talks to a small `VectorStore` protocol with three methods, `upsert`, `query`, and `close`, and Chroma is one adapter behind it. That one indirection is what lets the next lesson swap in pgvector, Weaviate, or Pinecone without touching the pipeline.
+
+## Try it in the browser
+
+The playground below runs the same three steps on this course's Module 0 and Module 1 lessons. It indexes the 79 chunks in your browser, retrieves the top results for your question, shows their similarity scores, and highlights which ones the answer cites. It uses local Ollama by default (run `ollama pull nomic-embed-text` first), or OpenAI or Gemini with your own key.
+
+<RagPlayground
+  client:visible
+  locale="en"
+  initialQuestion="Which temperature should I use for extraction or classification?"
+/>
+
+Try a question the lessons answer, then one they do not, such as "What is the capital of Australia?". Compare the scores of the two top 4 lists: the difference is smaller than you might expect, which is why the prompt needs a way to refuse.
+
+## Key takeaways
+
+- A RAG pipeline is three steps: index (embed and store chunks with metadata), retrieve (embed the question, take the cosine top k), and generate (numbered sources plus the question in one prompt).
+- Use the same embedding model for chunks and questions, and re-embed everything when you change it.
+- Similarity scores rank chunks; they do not prove relevance.
+- Keep the pipeline behind a small store interface so the database is a replaceable detail.
+
+In the exercise you run the whole pipeline in one Python script with no framework: it embeds the 79 chunks with `nomic-embed-text`, stores them in Chroma through the `VectorStore` protocol, retrieves the top 4 for a question (your own, or the default one about temperature for extraction), and prints the answer from `llama3.2` with its cited sources. Notice that the best chunk is not always ranked first, and that the model still finds it because it reads all four.
