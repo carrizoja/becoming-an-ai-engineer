@@ -1,27 +1,12 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
 const pageTitle = 'AI Engineer Course';
 ---
 
-<!DOCTYPE html>
-<html lang="en-US">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{pageTitle}</title>
-  </head>
-  <body>
-    <header>
-      <a href="#main-content">Skip to main content</a>
-      <nav aria-label="Primary">
-        <a href="/" aria-current="page">Course Home</a>
-      </nav>
-    </header>
-    <main id="main-content">
-      <h1>{pageTitle}</h1>
-      <p>Hands-on foundations for fullstack engineers learning AI engineering in public.</p>
-    </main>
-    <footer>
-      <p>Open-source AI engineering curriculum.</p>
-    </footer>
-  </body>
-</html>
+<BaseLayout title={pageTitle}>
+  <h1 class="font-display text-3xl font-bold text-ink">{pageTitle}</h1>
+  <p class="mt-4 max-w-2xl text-lg text-muted">
+    Hands-on foundations for fullstack engineers learning AI engineering in public.
+  </p>
+</BaseLayout>

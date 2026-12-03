@@ -1,0 +1,55 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  lang?: string;
+}
+
+const { title, lang = 'en-US' } = Astro.props;
+const currentPath = Astro.url.pathname;
+---
+
+<!DOCTYPE html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+  </head>
+  <body class="min-h-screen bg-canvas text-ink antialiased">
+    <header class="border-b border-line bg-surface">
+      <a href="#main-content" class="skip-link">Skip to main content</a>
+      <nav aria-label="Primary" class="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+        <a
+          href="/"
+          aria-current={currentPath === '/' ? 'page' : undefined}
+          class="inline-flex min-h-6 min-w-6 items-center py-1 font-display text-lg font-semibold text-ink"
+        >
+          AI Engineer Course
+        </a>
+        <ul class="flex items-center gap-6">
+          <li>
+            <a
+              href="/sample"
+              aria-current={currentPath === '/sample' || currentPath === '/sample/' ? 'page' : undefined}
+              class="inline-flex min-h-6 min-w-6 items-center py-1 text-muted hover:text-ink"
+            >
+              Sample Lesson
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main-content" class="mx-auto max-w-4xl px-6 py-10">
+      <slot />
+    </main>
+
+    <footer class="border-t border-line bg-surface">
+      <div class="mx-auto max-w-4xl px-6 py-6 text-sm text-muted">
+        <p>Open-source AI engineering curriculum built while learning in public.</p>
+      </div>
+    </footer>
+  </body>
+</html>
