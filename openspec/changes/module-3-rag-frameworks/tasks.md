@@ -17,7 +17,7 @@
 ## 3. Labs: Module 3 exercises (labs repository)
 
 - [x] 3.1 Add `module-03-rag-frameworks` with the bootstrap module that imports Module 2's `rag` package, and exercise `01-what-frameworks-replace`, which maps the by-hand pipeline onto both frameworks' abstractions; verify it runs with `uv run` and exits 0.
-- [ ] 3.2 Add exercise `02-rag-with-langchain`: the 79 chunks as Documents in Chroma (cosine), a retrieve-then-answer chain with Module 2's citation prompt, and scoring with Module 2's evaluation; verify it exits 0 and prints recall@5, hit@5, and faithfulness next to the Module 2 baseline.
+- [x] 3.2 Add exercise `02-rag-with-langchain`: the 79 chunks as Documents in Chroma (cosine), a retrieve-then-answer chain with Module 2's citation prompt, and scoring with Module 2's evaluation; verify it exits 0 and prints recall@5, hit@5, and faithfulness next to the Module 2 baseline.
 - [ ] 3.3 Add exercise `03-rag-with-llamaindex`: the 79 chunks as TextNodes in Chroma, a query engine with the built-in citation prompt and with Module 2's prompt, and the same scoring; verify it exits 0 and prints both prompt variants next to the baseline.
 - [ ] 3.4 Add exercise `04-framework-defaults`: raw section text through each framework's default splitter and default prompt, scored at section level, with the baseline at section level; verify it exits 0 and prints one table with all three.
 - [ ] 3.5 Add exercise `05-typescript-bridge` (LangChain.js, PGVectorStore on Module 2's Docker Compose pgvector); verify it exits 0 against the running service and prints recall@5 and hit@5 that match the Python LangChain run.
