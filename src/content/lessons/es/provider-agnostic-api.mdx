@@ -1,0 +1,114 @@
+---
+module: 0
+order: 4
+title: "Llamar a modelos mediante una API independiente del proveedor"
+summary: "Llama a modelos locales y alojados mediante una sola interfaz con LiteLLM en Python y el AI SDK en TypeScript, para que cambiar de proveedor sea un cambio de configuración."
+published: true
+sourceHash: "86eec220efda870a"
+readingTime: 6
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-foundations/04-provider-agnostic-api"
+  accessPaths: "both"
+---
+
+Cada proveedor de modelos ofrece su propio SDK, su formato de solicitud y sus tipos de error. Si tu aplicación llama directamente a uno de ellos, cambiar de proveedor implica reescribir código. Una biblioteca independiente del proveedor pone una sola interfaz delante de todos ellos, de modo que el proveedor se convierte en un valor de configuración.
+
+## El problema: cada proveedor habla un dialecto distinto
+
+Así es, a grandes rasgos, "enviar un mensaje de usuario" en tres proveedores:
+
+| Proveedor | Dónde va el system prompt | Dónde vuelve la respuesta |
+|-----------|---------------------------|---------------------------|
+| OpenAI | un mensaje con rol `system` | `choices[0].message.content` |
+| Anthropic | un campo `system` aparte | `content[0].text` |
+| Google Gemini | `systemInstruction` | `candidates[0].content.parts[0].text` |
+
+Nada de esto es difícil, pero se extiende por tu código: en los constructores de solicitudes, los analizadores de respuestas, la lógica de reintentos y las pruebas. Quieres probar un modelo más barato, o uno local, y de repente es una refactorización.
+
+## La solución: una interfaz, muchos proveedores
+
+Este curso usa dos bibliotecas, una por lenguaje:
+
+- **Python: [LiteLLM](https://docs.litellm.ai/).** Una función `completion()` con solicitud y respuesta al estilo de OpenAI, para más de 100 proveedores.
+- **TypeScript: el [AI SDK](https://ai-sdk.dev/).** Funciones como `generateText` y `streamText`, más un pequeño paquete de proveedor por cada proveedor.
+
+Ambas identifican un modelo mediante un prefijo de proveedor y un nombre de modelo:
+
+| Proveedor | Python (LiteLLM) | TypeScript (AI SDK, tal como se usa en los laboratorios) |
+|-----------|------------------|----------------------------------------------------------|
+| Ollama (local, gratis) | `ollama_chat/llama3.2` | `ollama:llama3.2` |
+| OpenAI | `openai/gpt-4.1-mini` | `openai:gpt-4.1-mini` |
+| Anthropic | `anthropic/claude-haiku-5-5` | `anthropic:claude-haiku-5-5` |
+| Google Gemini | `gemini/gemini-2.5-flash` | `google:gemini-2.5-flash` |
+
+## Python: LiteLLM
+
+El nombre del modelo es lo único que cambia entre proveedores. LiteLLM lee las claves de API de variables de entorno estándar como `OPENAI_API_KEY`.
+
+```python
+import os
+from litellm import completion
+
+MODEL = os.getenv("MODEL", "ollama_chat/llama3.2")
+extra = {"api_base": "http://localhost:11434"} if MODEL.startswith("ollama") else {}
+
+stream = completion(
+    model=MODEL,
+    messages=[{"role": "user", "content": "In one sentence, what is a token?"}],
+    stream=True,
+    **extra,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="", flush=True)
+```
+
+## TypeScript: el AI SDK
+
+El AI SDK mantiene un paquete de proveedor por cada proveedor. Ollama expone un endpoint compatible con OpenAI en `/v1`, así que el paquete genérico `@ai-sdk/openai-compatible` llega a él. Una pequeña función convierte la cadena `MODEL` en un objeto de modelo:
+
+```ts
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createOpenAI } from '@ai-sdk/openai';
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { streamText, type LanguageModel } from 'ai';
+
+const [provider, ...rest] = (process.env.MODEL ?? 'ollama:llama3.2').split(':');
+const modelId = rest.join(':');
+
+function pickModel(): LanguageModel {
+  if (provider === 'ollama') {
+    return createOpenAICompatible({ name: 'ollama', baseURL: 'http://localhost:11434/v1' })(modelId);
+  }
+  if (provider === 'openai') return createOpenAI()(modelId); // reads OPENAI_API_KEY
+  if (provider === 'anthropic') return createAnthropic()(modelId); // reads ANTHROPIC_API_KEY
+  throw new Error(`Unknown provider "${provider}"`);
+}
+
+const result = streamText({ model: pickModel(), prompt: 'In one sentence, what is a token?' });
+for await (const text of result.textStream) process.stdout.write(text);
+```
+
+El repositorio de laboratorios añade Google Gemini a la misma función. El resto de tu código llama a `streamText` y nunca sabe qué proveedor respondió.
+
+## Mantén las claves fuera de tu código
+
+Cuando usas un proveedor alojado con tu propia clave:
+
+1. Pon la clave en un archivo `.env` en la raíz del proyecto, por ejemplo `OPENAI_API_KEY=...`.
+2. Asegúrate de que `.env` figure en `.gitignore`. Nunca hagas commit de una clave y nunca la pegues en un prompt.
+3. Cárgala al arrancar: `load_dotenv()` en Python, `node --env-file=.env` en Node.js.
+
+Ollama no necesita ninguna clave, por eso es la opción predeterminada en todos los ejercicios.
+
+## Lo que la abstracción no oculta
+
+Una interfaz compartida no es una promesa de que todos los modelos se comporten igual. Sé honesto contigo mismo sobre las diferencias:
+
+- **La calidad varía.** El mismo prompt puede funcionar en un modelo y fallar en otro. Cambiar es barato; aun así tienes que volver a probar.
+- **Las funciones varían.** El prompt caching, los ajustes de razonamiento y algunas opciones de herramientas solo existen en ciertos proveedores. Accedes a ellas mediante opciones específicas del proveedor, y ese código ya no se traslada libremente.
+- **Los límites varían.** Las ventanas de contexto, los límites de tasa (*rate limits*), el máximo de tokens de salida y los rangos de temperatura permitidos cambian de uno a otro.
+- **Los errores siguen filtrándose.** Una clave no válida o un nombre de modelo desconocido vuelven como el mensaje propio del proveedor, envuelto por la biblioteca. Léelo; normalmente dice exactamente qué está mal.
+
+El objetivo no es fingir que los proveedores son idénticos. Es hacer que el cambio sea una modificación pequeña y comprobable en lugar de una reescritura.
+
+En el ejercicio transmites en streaming una respuesta desde Ollama y luego cambias solo la variable `MODEL` para transmitir la misma respuesta desde un proveedor alojado.

@@ -1,0 +1,84 @@
+---
+module: 0
+order: 3
+title: "Embeddings de un vistazo"
+summary: "Convierte texto en vectores que capturan su significado, compáralos con la similitud coseno y descubre por qué los embeddings impulsan la búsqueda semántica y la recuperación."
+published: true
+sourceHash: "34db52dd47ddb5fd"
+readingTime: 5
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-foundations/03-embeddings-at-a-glance"
+  accessPaths: "both"
+---
+
+Un embedding es una lista de números que representa el significado de un fragmento de texto. Los textos con significado parecido obtienen listas parecidas, aunque no compartan ninguna palabra. Esa única propiedad es la que hace posibles la búsqueda semántica, la generación aumentada por recuperación (RAG, *retrieval-augmented generation*), la deduplicación y el agrupamiento.
+
+## El problema que resuelven los embeddings
+
+Imagina que un cliente escribe "How do I get my money back?" (¿cómo recupero mi dinero?) en tu centro de ayuda. Tu artículo de ayuda dice "Refunds are issued to the original payment method within 5 business days." (los reembolsos se emiten al método de pago original en un plazo de 5 días hábiles).
+
+Una búsqueda por palabras clave falla aquí: la consulta y el artículo casi no comparten palabras. Peor aún, podría clasificar más arriba "Money can't buy happiness, but it can buy coffee." (el dinero no compra la felicidad, pero sí café), porque contiene la palabra *money*.
+
+Quieres coincidir por significado, no por ortografía. Los embeddings te dan un número que indica "qué tan cerca en significado están estos dos textos".
+
+## Cómo se ve un embedding
+
+Un modelo de embeddings lee texto y devuelve un vector de longitud fija. La longitud depende del modelo: `nomic-embed-text` devuelve 768 números, y los modelos alojados suelen devolver entre 768 y 3,072.
+
+```text
+"How do I get my money back?"  ->  [0.039, 0.003, -0.165, 0.056, 0.072, ... 768 values]
+```
+
+Ningún número por sí solo significa algo que puedas leer. El significado reside en la posición del vector completo respecto a otros vectores. Piénsalo como un punto en un espacio con cientos de dimensiones, donde los puntos cercanos significan cosas parecidas.
+
+Los modelos de embeddings son un tipo de modelo distinto de los modelos de chat. No generan texto; solo producen vectores. También son mucho más pequeños y baratos: `nomic-embed-text` ocupa unos 270 MB, mientras que un modelo de chat pequeño ocupa unos 2 GB.
+
+## Comparar vectores con la similitud coseno
+
+Para comparar dos embeddings, mide el ángulo entre ellos. La similitud coseno devuelve un valor cercano a `1` cuando dos vectores apuntan en la misma dirección y valores más bajos a medida que divergen.
+
+```python
+import math
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+```
+
+En TypeScript, el AI SDK incluye la misma función, así que no tienes que escribirla:
+
+```ts
+import { cosineSimilarity, embedMany } from 'ai';
+
+const { embeddings } = await embedMany({ model: embeddingModel, values: [query, ...documents] });
+const [queryVector, ...documentVectors] = embeddings;
+const scores = documentVectors.map((vector) => cosineSimilarity(queryVector, vector));
+```
+
+Esto es lo que imprime el ejercicio para la pregunta sobre el reembolso con `nomic-embed-text`:
+
+| Puntuación | Frase |
+|------------|-------|
+| 0.676 | You can return an item for a full reimbursement if it arrives damaged. |
+| 0.597 | Refunds are issued to the original payment method within 5 business days. |
+| 0.512 | Money can't buy happiness, but it can buy coffee. |
+| 0.475 | Reset your password from the account settings page. |
+| 0.467 | Our office is closed on public holidays. |
+
+Las dos frases sobre reembolsos superan a la que comparte la palabra *money*. Esa es toda la idea.
+
+## Dónde usarás los embeddings
+
+- **Búsqueda semántica**: genera el embedding de tus documentos una vez, el de cada consulta, y devuelve los documentos más cercanos.
+- **Generación aumentada por recuperación**: la misma búsqueda, pero los resultados van al prompt del modelo para que pueda responder a partir de tus datos. Un módulo posterior construye esto de principio a fin.
+- **Deduplicación y agrupamiento**: agrupa tickets de soporte o reseñas que dicen lo mismo con otras palabras.
+- **Enrutamiento**: elige la más cercana entre unas pocas intenciones conocidas antes de llamar a un modelo más grande.
+
+## Compromisos y trampas
+
+- **Las puntuaciones son relativas.** `0.6` no significa "60 % parecido". Compara puntuaciones dentro de una misma consulta y un mismo modelo; elige los umbrales probando con tus propios datos.
+- **Nunca mezcles modelos.** Los vectores de dos modelos de embeddings viven en espacios distintos. Si cambias de modelo, vuelve a generar todos los embeddings.
+- **El significado es aproximado.** Los embeddings pueden pasar por alto la negación ("refund" y "no refund" pueden quedar muy cerca) y los identificadores exactos, como los números de pedido. Los sistemas reales suelen combinarlos con la búsqueda por palabras clave.
+- **El texto largo se difumina.** Un solo vector para un documento de 20 páginas promedia y pierde los detalles. Dividirás los documentos en fragmentos (*chunks*) antes de generar sus embeddings.
+
+En el ejercicio generas los embeddings de una pregunta y cinco frases con un modelo local, las ordenas por similitud coseno y luego pruebas tus propias preguntas.

@@ -1,0 +1,109 @@
+---
+module: 1
+order: 2
+title: "Prompting con few-shot"
+summary: "Muestra los casos límite y el tono que buscas con pares de entrada y salida seleccionados, en lugar de acumular reglas abstractas."
+published: true
+sourceHash: "85c64683c14229a4"
+readingTime: 6
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-01-prompt-engineering/02-few-shot-prompting"
+  accessPaths: "both"
+---
+
+import Playground from '@components/Playground';
+
+Cuando las instrucciones en prosa dejan margen de interpretación, dos o tres ejemplos concretos de entrada y salida fijan la estructura exacta, el tono y el manejo de casos límite que esperas del modelo.
+
+"Zero-shot" significa que describes la tarea sin dar ejemplos. "Few-shot" (con pocos ejemplos) significa que además muestras un puñado de casos resueltos. Los ejemplos suelen ser la forma más barata de convertir un prompt que casi siempre funciona en uno en el que tu código puede confiar.
+
+## El problema: reglas que dejan margen
+
+Supón que enrutas tickets de soporte a cuatro colas. Un primer borrador del prompt:
+
+```text
+Classify the support ticket as billing, bug, feature request, or other.
+```
+
+Para ti es claro. Para el modelo, deja tres preguntas abiertas: ¿la respuesta debe ser una palabra o una frase? ¿Es "feature request", "Feature Request" o `feature_request`? ¿"Do you have a partner program?" es una petición de funcionalidad u "other"?
+
+Cuando ejecutamos este prompt sobre seis tickets con `llama3.2`, cada respuesta fue una frase completa, como "I would classify this support ticket as a billing issue." Correcta en espíritu, inútil para un programa que espera una etiqueta.
+
+Podrías seguir añadiendo reglas: "Responde con una sola palabra. Usa snake_case. Sin puntuación. Las preguntas sobre la empresa son other." Cada regla ayuda un poco, y el prompt se vuelve más largo y más difícil de mantener. Los ejemplos suelen llegar antes.
+
+## Mostrar en lugar de explicar
+
+La forma más fiable de enviar ejemplos en una API de chat es como turnos anteriores de la conversación: cada entrada de ejemplo como un mensaje `user` y cada salida esperada como un mensaje `assistant`. El modelo continúa entonces el patrón.
+
+```python
+messages = [{"role": "system", "content": "Classify the support ticket as billing, bug, feature request, or other."}]
+
+examples = [
+    ("I was charged twice for my March invoice.", "billing"),
+    ("The export button does nothing when I click it.", "bug"),
+    ("Could you add a dark mode to the dashboard?", "feature_request"),
+    ("The app crashes when I try to update my credit card.", "bug"),
+    ("Do you offer discounts for nonprofits?", "other"),
+]
+for ticket, label in examples:
+    messages.append({"role": "user", "content": ticket})
+    messages.append({"role": "assistant", "content": label})
+
+messages.append({"role": "user", "content": new_ticket})
+```
+
+Con la misma instrucción más estos cinco pares, `llama3.2` respondió siempre con una etiqueta sola y bien escrita, y acertó cinco de seis tickets. Nadie escribió una regla de formato: los ejemplos eran la regla de formato.
+
+También puedes poner los ejemplos dentro de un único prompt, algo práctico en el playground o con APIs de estilo completion:
+
+<Playground
+  client:visible
+  locale="es"
+  initialPrompt={`Clasifica el último ticket de soporte. Responde solo con su etiqueta.
+
+Ticket: Me cobraron dos veces la factura de marzo.
+Etiqueta: billing
+
+Ticket: El botón de exportar no hace nada cuando hago clic.
+Etiqueta: bug
+
+Ticket: ¿Podrían añadir un modo oscuro al panel?
+Etiqueta: feature_request
+
+Ticket: ¿Ofrecen descuentos para organizaciones sin fines de lucro?
+Etiqueta: other
+
+Ticket: Mi suscripción se renovó aunque la cancelé la semana pasada.
+Etiqueta:`}
+/>
+
+Ejecútalo y después reemplaza el último ticket por uno tuyo para comprobar que el formato se mantiene.
+
+## Elegir ejemplos con mucha señal
+
+Elige ejemplos que abarquen entradas normales, casos ambiguos y casos de negativa o de resultado vacío. Mantén cada ejemplo coherente con el contrato de salida que declaraste: los ejemplos contradictorios degradan la precisión más rápido que no tener ningún ejemplo.
+
+| Elige | Evita |
+|-------|-------|
+| Al menos un ejemplo por etiqueta | Cinco ejemplos de la misma etiqueta fácil |
+| El caso que generaría discusión ("The app crashes when I update my card": bug, no billing) | Solo casos obvios |
+| Entradas que se parecen al tráfico real: con erratas, cortas, largas | Frases pulidas que ningún usuario escribe |
+| Salidas exactamente como las espera tu parser | Salidas con palabras de más, mayúsculas mezcladas o puntos finales |
+
+El orden también importa un poco. Los modelos se inclinan hacia las etiquetas que vieron más recientemente y con más frecuencia, así que mezcla el orden y mantén el número de ejemplos por etiqueta más o menos equilibrado.
+
+## Compromisos
+
+- **Tokens.** Cada ejemplo se envía en cada llamada. Cinco pares cortos cuestan poco; veinte largos añaden latencia y dinero a cada petición.
+- **Copia.** Los modelos pueden copiar rasgos superficiales de los ejemplos, como la longitud o la redacción, en respuestas donde no corresponden. Varía los ejemplos para que lo único que compartan sea el patrón que buscas.
+- **Cobertura.** Los ejemplos enseñan lo que muestran y nada más. En nuestra ejecución, "Do you have a partner program for agencies?" siguió devolviendo `feature_request`. La solución es un ejemplo mejor (una pregunta de negocio que no sea una petición), no más mayúsculas.
+- **Mantenimiento.** Los ejemplos son datos de prueba disfrazados. Cuando tus etiquetas cambien, actualízalos, o seguirán enseñando las reglas antiguas sin que nadie lo note.
+
+## Puntos clave
+
+- Usa ejemplos cuando el formato o los casos límite sean difíciles de describir con palabras.
+- Envíalos como turnos alternos de usuario y asistente, con las salidas exactamente como las espera tu código.
+- Cubre cada etiqueta y al menos un caso ambiguo; mantén los ejemplos coherentes.
+- Mide: ejecuta zero-shot y few-shot sobre las mismas entradas y compáralos, en lugar de suponer que los ejemplos ayudaron.
+
+El ejercicio hace exactamente esa comparación con seis tickets e imprime la puntuación de cada versión.
