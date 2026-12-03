@@ -1,16 +1,10 @@
-import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   lessonFrontmatterSchema,
   moduleFrontmatterSchema,
   parseEntryId,
 } from '../../src/lib/catalog';
-
-const execFileAsync = promisify(execFile);
+import { runIsolatedAstroBuildExpectingFailure } from '../helpers/astro-build';
 
 describe('moduleFrontmatterSchema', () => {
   it('accepts valid module frontmatter including module 0 and optional sourceHash', () => {
@@ -145,33 +139,13 @@ describe('astro build frontmatter enforcement', () => {
   it(
     'fails the build when a lesson is missing required frontmatter',
     async () => {
-      const tempRoot = await mkdtemp(path.join(tmpdir(), 'course-invalid-build-'));
-      const outDir = path.join(tempRoot, 'dist');
-      const cacheDir = path.join(tempRoot, '.astro');
-      const fixtureDir = path.resolve('tests/fixtures/invalid-missing-frontmatter');
+      const failure = await runIsolatedAstroBuildExpectingFailure(
+        'tests/fixtures/invalid-missing-frontmatter'
+      );
 
-      try {
-        let buildError: (Error & { code?: number; stdout?: string; stderr?: string }) | undefined;
-        try {
-          await execFileAsync('npx', ['astro', 'build', '--force', '--outDir', outDir], {
-            cwd: process.cwd(),
-            env: {
-              ...process.env,
-              COURSE_CONTENT_DIR: fixtureDir,
-              ASTRO_CACHE_DIR: cacheDir,
-            },
-          });
-        } catch (err) {
-          buildError = err as Error & { code?: number; stdout?: string; stderr?: string };
-        }
-
-        expect(buildError).toBeDefined();
-        expect(buildError?.code).not.toBe(0);
-        const combinedOutput = `${buildError?.stdout ?? ''}\n${buildError?.stderr ?? ''}`;
-        expect(combinedOutput).toMatch(/summary|readingTime|InvalidContentEntryDataError/i);
-      } finally {
-        await rm(tempRoot, { recursive: true, force: true });
-      }
+      expect(failure.code).not.toBe(0);
+      const combinedOutput = `${failure.stdout}\n${failure.stderr}`;
+      expect(combinedOutput).toMatch(/summary|readingTime|InvalidContentEntryDataError/i);
     },
     30_000
   );

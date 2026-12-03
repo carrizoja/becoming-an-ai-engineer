@@ -1,0 +1,118 @@
+# Contributing Modules and Lessons
+
+Add modules and lessons by creating MDX files in `src/content/`. Astro content collections validate frontmatter at build time and automatically generate the course home list, module lesson lists, and cross-module previous/next lesson navigation without route or component code changes.
+
+## Quick path
+
+### Add a module
+
+1. Create `src/content/modules/en/<module-slug>.mdx` using a lowercase kebab-case slug (for example, `evaluation-basics.mdx` serves `/modules/evaluation-basics`).
+2. Add the required module frontmatter (`number`, `title`, `summary`, `published`) and a short overview paragraph below the `---` fence.
+3. Run `npm run build` to verify schema validation and static route generation.
+
+### Add a lesson
+
+1. Create `src/content/lessons/en/<lesson-slug>.mdx` using a lowercase kebab-case slug (for example, `measuring-faithfulness.mdx` serves `/lessons/measuring-faithfulness`).
+2. Set `module` to the target module's `number`, set `order` to a unique `1`-based integer within that module, fill out `title`, `summary`, `published`, and `readingTime`, and include `exercise` when the lesson has a companion lab.
+3. Write the lesson body in Markdown/MDX starting at `##` headings (the layout renders `title` as the page's single `<h1>`).
+4. Run `npm run build && npm test` to confirm frontmatter types, ordering, and links pass.
+
+## Directory layout
+
+| Content type | English source path (source of truth) | Generated English URL |
+|--------------|----------------------------------------|-----------------------|
+| Module | `src/content/modules/en/<module-slug>.mdx` | `/modules/<module-slug>` |
+| Lesson | `src/content/lessons/en/<lesson-slug>.mdx` | `/lessons/<lesson-slug>` |
+
+> **Drafts:** Setting `published: false` on a module hides the module from the course home, skips building `/modules/<module-slug>`, and skips building every lesson assigned to that module. Setting `published: false` on an individual lesson hides it from its module list, skips its static page, and removes it from previous/next pagination.
+
+## Frontmatter reference
+
+### Module frontmatter (`src/content/modules/en/<module-slug>.mdx`)
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| `number` | integer (`>= 0`) | Yes | Unique per language (`0`, `1`, `2`, ...). Controls curriculum order on the course home and cross-module lesson sequence. |
+| `title` | non-empty string | Yes | Module title without a `"Module N:"` prefix (the UI adds the number automatically). |
+| `summary` | non-empty string | Yes | One-sentence description shown on the course home and module header. |
+| `published` | boolean | Yes | `true` to publish; `false` to keep in source without building pages. |
+| `sourceHash` | non-empty string | No | Used by Spanish translations under `es/` to record the English source revision. Omit on English files. |
+
+### Lesson frontmatter (`src/content/lessons/en/<lesson-slug>.mdx`)
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| `module` | integer (`>= 0`) | Yes | Must match an existing module's `number` in the same language. |
+| `order` | integer (`>= 1`) | Yes | Unique within its `module` and language (`1`, `2`, `3`, ...). Controls lesson sequence regardless of filename. |
+| `title` | non-empty string | Yes | Lesson title rendered as the page `<h1>` and in pagination links. |
+| `summary` | non-empty string | Yes | Short summary shown on the module page and beneath the lesson title. |
+| `published` | boolean | Yes | `true` to publish; `false` to keep as a draft without building a page. |
+| `readingTime` | positive integer | Yes | Estimated reading time in minutes (for example, `8` renders `8 min read`). |
+| `exercise` | object | No | Omit completely when the lesson has no hands-on lab. When present, both `exercise.url` and `exercise.accessPaths` are required. |
+| `exercise.url` | `http://` or `https://` URL | When `exercise` is set | Direct link to the lesson folder in the public labs repository. |
+| `exercise.accessPaths` | `'ollama' \| 'api-key' \| 'both'` | When `exercise` is set | Declares whether the lab supports local Ollama (`'ollama'`), a learner-supplied provider key (`'api-key'`), or both (`'both'`). |
+| `sourceHash` | non-empty string | No | Used by Spanish translations under `es/` to record the English source revision. Omit on English files. |
+
+## Copy-paste templates
+
+### Module template
+
+```mdx
+---
+number: 0
+title: "Evaluation Basics"
+summary: "Measure output quality systematically before changing prompts, models, or retrieval pipelines."
+published: true
+---
+
+Introduce why repeatable evaluation datasets prevent regressions as your AI application evolves.
+```
+
+### Lesson template (with hands-on exercise)
+
+```mdx
+---
+module: 0
+order: 1
+title: "Measuring Faithfulness"
+summary: "Check whether generated answers stay grounded in the supplied context instead of hallucinating unsupported claims."
+published: true
+readingTime: 10
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-evals/01-measuring-faithfulness"
+  accessPaths: "both"
+---
+
+Define what faithfulness means for your task before picking an automated metric.
+
+## Build a small labeled check set
+
+Start with twenty representative inputs and verify each failure mode by hand before automating checks.
+```
+
+### Lesson template (conceptual lesson without an exercise)
+
+```mdx
+---
+module: 0
+order: 2
+title: "Choosing Evaluation Datasets"
+summary: "Curate representative inputs and edge cases from real user workflows."
+published: true
+readingTime: 6
+---
+
+Explain how to sample production-like inputs without leaking sensitive user data.
+```
+
+## Checklist
+
+- [ ] File lives at `src/content/modules/en/<module-slug>.mdx` or `src/content/lessons/en/<lesson-slug>.mdx` with a kebab-case filename.
+- [ ] Module `number` is unique across published English modules, and lesson `order` is unique within its `module`.
+- [ ] Lesson body headings start at `##` (`<h2>`) and step sequentially without skipping levels.
+- [ ] If the lesson includes `exercise`, both `exercise.url` (`https://...`) and `exercise.accessPaths` (`'ollama'`, `'api-key'`, or `'both'`) are set; otherwise `exercise` is omitted completely.
+- [ ] `npm run build` and `npm test` complete with zero errors.
+
+## Next step
+
+Run `npm run dev` and open `http://localhost:4321` to preview your new module or lesson in the browser, or run `npm run test:e2e` to verify end-to-end navigation across module boundaries.

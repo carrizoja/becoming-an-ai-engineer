@@ -1,8 +1,5 @@
-import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   formatReadingTime,
@@ -10,8 +7,7 @@ import {
   type LessonFrontmatter,
   type RawCollectionEntry,
 } from '../../src/lib/catalog';
-
-const execFileAsync = promisify(execFile);
+import { withIsolatedAstroBuild } from '../helpers/astro-build';
 
 describe('getPublishedLessonsForModule', () => {
   const sampleLessons: RawCollectionEntry<LessonFrontmatter>[] = [
@@ -124,29 +120,13 @@ describe('fixture module page build', () => {
   it(
     'builds a fixture module page with lessons strictly ordered and showing reading times',
     async () => {
-      const tempRoot = await mkdtemp(path.join(tmpdir(), 'course-module-fixture-'));
-      const outDir = path.join(tempRoot, 'dist');
-      const cacheDir = path.join(tempRoot, '.astro');
-      const fixtureDir = path.resolve('tests/fixtures/module-ordering');
-
-      try {
-        await execFileAsync('npx', ['astro', 'build', '--force', '--outDir', outDir], {
-          cwd: process.cwd(),
-          env: {
-            ...process.env,
-            COURSE_CONTENT_DIR: fixtureDir,
-            ASTRO_CACHE_DIR: cacheDir,
-          },
-        });
-
+      await withIsolatedAstroBuild('tests/fixtures/module-ordering', async ({ outDir }) => {
         const html = await readFile(
           path.join(outDir, 'modules', 'testing-module', 'index.html'),
           'utf-8'
         );
         const doc = new DOMParser().parseFromString(html, 'text/html');
-        const listItems = Array.from(
-          doc.querySelectorAll('[data-testid="lesson-list"] > li')
-        );
+        const listItems = Array.from(doc.querySelectorAll('[data-testid="lesson-list"] > li'));
 
         expect(listItems).toHaveLength(3);
 
@@ -169,9 +149,7 @@ describe('fixture module page build', () => {
         expect(rendered[2]?.text).toContain('12 min read');
 
         expect(html).not.toContain('Hidden Draft Lesson');
-      } finally {
-        await rm(tempRoot, { recursive: true, force: true });
-      }
+      });
     },
     30_000
   );

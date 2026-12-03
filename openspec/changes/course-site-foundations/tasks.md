@@ -13,7 +13,7 @@
 - [x] 2.3 Build the module page listing its lessons in order with reading time; verify with a test against a fixture module
 - [x] 2.4 Build the lesson page with previous/next links across module boundaries and a link to its module; verify the first-lesson and last-lesson-of-module scenarios with tests
 - [x] 2.5 Render the exercise section (repository link and supported access paths) only when a lesson declares an exercise; verify both scenarios with tests
-- [ ] 2.6 Document how to add a module and a lesson in `CONTRIBUTING.md`; verify by adding a fixture lesson following only that document
+- [x] 2.6 Document how to add a module and a lesson in `CONTRIBUTING.md`; verify by adding a fixture lesson following only that document
 
 ## 3. Localization
 
