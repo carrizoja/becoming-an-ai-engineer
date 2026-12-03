@@ -38,7 +38,7 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run the full Vitest and Playwright suites against the production build with the GitHub Pages base path; verify all pass
+- [x] 6.1 Run the full Vitest and Playwright suites against the production build with the GitHub Pages base path; verify all pass
 - [ ] 6.2 After merge and deploy, run the RAG playground on the live site against local Ollama and confirm indexed chunks, retrieved chunks, and a cited answer appear
 
 ## Workflow follow-up

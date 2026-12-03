@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { withBase } from '../../src/lib/catalog';
@@ -43,6 +44,36 @@ describe('build under a GitHub Pages project path', () => {
         });
       } finally {
         delete process.env.BASE_PATH;
+      }
+    },
+    60_000
+  );
+
+  it(
+    'prefixes root-relative markdown links in lesson bodies with BASE_PATH',
+    async () => {
+      const contentDir = await mkdtemp(path.join(tmpdir(), 'course-base-links-'));
+      await cp('tests/fixtures/translation-fallback', contentDir, { recursive: true });
+      const lessonFile = path.join(contentDir, 'lessons', 'en', 'untranslated-lesson.mdx');
+      await writeFile(
+        lessonFile,
+        `${await readFile(lessonFile, 'utf-8')}\nSee [the other lesson](/lessons/translated-lesson), [the docs](https://example.com/x), and [a section](#top).\n`
+      );
+      process.env.BASE_PATH = '/becoming-an-ai-engineer';
+      try {
+        await withIsolatedAstroBuild(contentDir, async ({ outDir }) => {
+          const page = await readFile(
+            path.join(outDir, 'lessons', 'untranslated-lesson', 'index.html'),
+            'utf-8'
+          );
+          expect(page).toContain('href="/becoming-an-ai-engineer/lessons/translated-lesson"');
+          expect(page).not.toContain('href="/lessons/translated-lesson"');
+          expect(page).toContain('href="https://example.com/x"');
+          expect(page).toContain('href="#top"');
+        });
+      } finally {
+        delete process.env.BASE_PATH;
+        await rm(contentDir, { recursive: true, force: true });
       }
     },
     60_000

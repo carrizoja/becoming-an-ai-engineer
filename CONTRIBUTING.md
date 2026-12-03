@@ -192,6 +192,7 @@ To update an outdated translation, compare the English file with its previous ve
 - [ ] Module `number` is unique across published English modules, and lesson `order` is unique within its `module`.
 - [ ] Lesson body headings start at `##` (`<h2>`) and step sequentially without skipping levels.
 - [ ] If the lesson includes `exercise`, both `exercise.url` (`https://...`) and `exercise.accessPaths` (`'ollama'`, `'api-key'`, or `'both'`) are set; otherwise `exercise` is omitted completely.
+- [ ] Links to other lessons use root-relative paths such as `[Embeddings at a Glance](/lessons/embeddings-at-a-glance)` (`/es/lessons/...` in Spanish). The build adds the GitHub Pages base path, so never write `/becoming-an-ai-engineer/` yourself.
 - [ ] Spanish translations keep the English filename, frontmatter numbers, and code blocks, and record the current `sourceHash`.
 - [ ] `npm run build` and `npm test` complete with zero errors.
 
