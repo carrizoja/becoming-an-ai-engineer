@@ -113,6 +113,63 @@ samp {
   }
 }
 
+.lesson-prose h2 {
+  margin-block-start: 2rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  color: var(--token-ink);
+}
+
+.lesson-prose h3 {
+  margin-block-start: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  color: var(--token-ink);
+}
+
+.lesson-prose ul,
+.lesson-prose ol {
+  padding-inline-start: 1.5rem;
+}
+
+.lesson-prose ul {
+  list-style-type: disc;
+}
+
+.lesson-prose ol {
+  list-style-type: decimal;
+}
+
+.lesson-prose li + li {
+  margin-block-start: 0.5rem;
+}
+
+.lesson-prose pre {
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--token-line);
+  background-color: var(--token-surface);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.lesson-prose :not(pre) > code {
+  padding-block: 0.125rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.25rem;
+  background-color: var(--token-surface);
+  font-size: 0.875em;
+}
+
+.lesson-prose a {
+  color: var(--token-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

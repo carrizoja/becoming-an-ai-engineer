@@ -190,3 +190,58 @@ export function getPublishedLessonsForModule<
 
   return lessons.sort((a, b) => a.order - b.order);
 }
+
+export interface LessonNavigationItem<TModuleEntry = unknown, TLessonEntry = unknown> {
+  lesson: CatalogLesson<TLessonEntry>;
+  module: CatalogModule<TModuleEntry>;
+  previous: CatalogLesson<TLessonEntry> | null;
+  next: CatalogLesson<TLessonEntry> | null;
+}
+
+export function getCurriculumLessonSequence<
+  TModuleEntry extends RawCollectionEntry<ModuleFrontmatter>,
+  TLessonEntry extends RawCollectionEntry<LessonFrontmatter>,
+>(
+  moduleEntries: readonly TModuleEntry[],
+  lessonEntries: readonly TLessonEntry[],
+  locale: Locale = 'en'
+): LessonNavigationItem<TModuleEntry, TLessonEntry>[] {
+  const knownModuleNumbers = new Set<number>();
+  for (const modEntry of moduleEntries) {
+    const parsed = parseEntryId(modEntry.id);
+    if (parsed.locale === locale) {
+      knownModuleNumbers.add(modEntry.data.number);
+    }
+  }
+
+  for (const lessonEntry of lessonEntries) {
+    const parsed = parseEntryId(lessonEntry.id);
+    if (parsed.locale === locale && lessonEntry.data.published) {
+      if (!knownModuleNumbers.has(lessonEntry.data.module)) {
+        throw new Error(
+          `Lesson "${parsed.slug}" in locale "${locale}" references unknown module ${lessonEntry.data.module}.`
+        );
+      }
+    }
+  }
+
+  const publishedModules = getPublishedModules(moduleEntries, locale);
+  const orderedPairs: Array<{
+    lesson: CatalogLesson<TLessonEntry>;
+    module: CatalogModule<TModuleEntry>;
+  }> = [];
+
+  for (const mod of publishedModules) {
+    const moduleLessons = getPublishedLessonsForModule(lessonEntries, mod.number, locale);
+    for (const lesson of moduleLessons) {
+      orderedPairs.push({ lesson, module: mod });
+    }
+  }
+
+  return orderedPairs.map((pair, index) => ({
+    lesson: pair.lesson,
+    module: pair.module,
+    previous: orderedPairs[index - 1]?.lesson ?? null,
+    next: orderedPairs[index + 1]?.lesson ?? null,
+  }));
+}
