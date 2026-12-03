@@ -14,6 +14,7 @@ const en = {
   skipToContent: 'Skip to main content',
   primaryNavLabel: 'Primary',
   curriculumNavLink: 'Curriculum',
+  otherLanguageName: 'Español',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
@@ -39,6 +40,7 @@ const es: UiStrings = {
   skipToContent: 'Saltar al contenido principal',
   primaryNavLabel: 'Principal',
   curriculumNavLink: 'Plan de estudios',
+  otherLanguageName: 'English',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:
