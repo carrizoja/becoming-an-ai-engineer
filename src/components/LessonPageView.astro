@@ -1,0 +1,122 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import ExerciseSection from './ExerciseSection.astro';
+import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
+import {
+  formatReadingTime,
+  getCourseHomePath,
+  getLessonPath,
+  getModulePath,
+  type CatalogLesson,
+  type CatalogModule,
+  type Locale,
+} from '../lib/catalog';
+
+interface Props {
+  locale: Locale;
+  lesson: CatalogLesson<CollectionEntry<'lessons'>>;
+  module: CatalogModule<CollectionEntry<'modules'>>;
+  previous: CatalogLesson<CollectionEntry<'lessons'>> | null;
+  next: CatalogLesson<CollectionEntry<'lessons'>> | null;
+  alternateLinks?: readonly AlternateLink[];
+}
+
+const { locale, lesson, module, previous, next, alternateLinks = [] } = Astro.props;
+const { Content } = await render(lesson.entry);
+const siteTitle = locale === 'es' ? 'Curso de Ingeniería de IA' : 'AI Engineer Course';
+const modulePrefix = locale === 'es' ? 'Módulo' : 'Module';
+const breadcrumbsLabel = locale === 'es' ? 'Ruta de navegación' : 'Breadcrumbs';
+const courseHomeLabel = locale === 'es' ? 'Inicio del curso' : 'Course Home';
+const sequenceLabel = locale === 'es' ? 'Secuencia de lecciones' : 'Lesson sequence';
+const previousLabel = locale === 'es' ? 'Lección anterior' : 'Previous lesson';
+const nextLabel = locale === 'es' ? 'Siguiente lección' : 'Next lesson';
+const pageTitle = `${lesson.title} | ${modulePrefix} ${module.number}: ${module.title} | ${siteTitle}`;
+---
+
+<BaseLayout title={pageTitle} locale={locale} alternateLinks={alternateLinks}>
+  <nav aria-label={breadcrumbsLabel} class="breadcrumb mb-6 text-sm text-muted">
+    <ol class="flex flex-wrap items-center gap-2">
+      <li>
+        <a
+          href={getCourseHomePath(locale)}
+          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
+        >
+          {courseHomeLabel}
+        </a>
+      </li>
+      <li>
+        <a
+          href={getModulePath(module.slug, locale)}
+          data-testid="lesson-module-link"
+          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
+        >
+          {modulePrefix} {module.number}: {module.title}
+        </a>
+      </li>
+      <li>
+        <a
+          href={getLessonPath(lesson.slug, locale)}
+          aria-current="page"
+          class="inline-flex min-h-6 min-w-6 items-center py-1 font-semibold text-ink"
+        >
+          {lesson.title}
+        </a>
+      </li>
+    </ol>
+  </nav>
+
+  <article>
+    <div class="border-b border-line pb-6">
+      <h1 class="font-display text-3xl font-bold text-ink">{lesson.title}</h1>
+      <p class="mt-3 max-w-2xl text-lg text-muted">{lesson.summary}</p>
+      <p class="mt-3 text-sm text-muted">{formatReadingTime(lesson.readingTime, locale)}</p>
+    </div>
+
+    <div
+      data-testid="lesson-content"
+      class="lesson-prose mt-8 max-w-2xl space-y-6 text-base leading-relaxed text-ink"
+    >
+      <Content />
+    </div>
+
+    <ExerciseSection exercise={lesson.exercise} locale={locale} />
+  </article>
+
+  <nav
+    aria-label={sequenceLabel}
+    data-testid="lesson-pagination"
+    class="mt-12 grid gap-4 border-t border-line pt-8 sm:grid-cols-2"
+  >
+    {
+      previous ? (
+        <a
+          href={getLessonPath(previous.slug, locale)}
+          data-testid="lesson-prev-link"
+          class="block rounded-md border border-line bg-surface p-4 hover:border-accent"
+        >
+          <span class="block text-sm text-muted">{previousLabel}</span>
+          <span class="mt-1 block font-display text-lg font-semibold text-ink underline decoration-line underline-offset-4">
+            {previous.title}
+          </span>
+        </a>
+      ) : (
+        <div aria-hidden="true" />
+      )
+    }
+
+    {
+      next && (
+        <a
+          href={getLessonPath(next.slug, locale)}
+          data-testid="lesson-next-link"
+          class="block rounded-md border border-line bg-surface p-4 sm:text-right hover:border-accent"
+        >
+          <span class="block text-sm text-muted">{nextLabel}</span>
+          <span class="mt-1 block font-display text-lg font-semibold text-ink underline decoration-line underline-offset-4">
+            {next.title}
+          </span>
+        </a>
+      )
+    }
+  </nav>
+</BaseLayout>

@@ -1,10 +1,7 @@
 ---
-import { getCollection, render } from 'astro:content';
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import ModulePageView from '../../components/ModulePageView.astro';
 import {
-  formatReadingTime,
-  getCourseHomePath,
-  getLessonPath,
   getModulePath,
   getPublishedLessonsForModule,
   getPublishedModules,
@@ -16,79 +13,32 @@ export async function getStaticPaths() {
     getCollection('lessons'),
   ]);
   const publishedModules = getPublishedModules(allModules, 'en');
+  const publishedSpanishModuleSlugs = new Set(
+    getPublishedModules(allModules, 'es').map((mod) => mod.slug)
+  );
 
   return publishedModules.map((mod) => ({
     params: { slug: mod.slug },
     props: {
       module: mod,
       lessons: getPublishedLessonsForModule(allLessons, mod.number, 'en'),
+      hasSpanishTranslation: publishedSpanishModuleSlugs.has(mod.slug),
     },
   }));
 }
 
-const { module, lessons } = Astro.props;
-const { Content } = await render(module.entry);
-const pageTitle = `Module ${module.number}: ${module.title} | AI Engineer Course`;
+const { module, lessons, hasSpanishTranslation } = Astro.props;
+const alternateLinks = [
+  { hreflang: 'en-US', href: getModulePath(module.slug, 'en') },
+  ...(hasSpanishTranslation
+    ? [{ hreflang: 'es', href: getModulePath(module.slug, 'es') }]
+    : []),
+];
 ---
 
-<BaseLayout title={pageTitle}>
-  <nav aria-label="Breadcrumbs" class="breadcrumb mb-6 text-sm text-muted">
-    <ol class="flex flex-wrap items-center gap-2">
-      <li>
-        <a
-          href={getCourseHomePath('en')}
-          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
-        >
-          Course Home
-        </a>
-      </li>
-      <li>
-        <a
-          href={getModulePath(module.slug, 'en')}
-          aria-current="page"
-          class="inline-flex min-h-6 min-w-6 items-center py-1 font-semibold text-ink"
-        >
-          Module {module.number}: {module.title}
-        </a>
-      </li>
-    </ol>
-  </nav>
-
-  <h1 class="font-display text-3xl font-bold text-ink">
-    Module {module.number}: {module.title}
-  </h1>
-  <p class="mt-4 max-w-2xl text-lg text-muted">{module.summary}</p>
-
-  <div class="mt-6 max-w-2xl space-y-4 text-base text-ink">
-    <Content />
-  </div>
-
-  <section aria-labelledby="module-lessons-heading" class="mt-10">
-    <h2 id="module-lessons-heading" class="font-display text-2xl font-semibold text-ink">
-      Lessons
-    </h2>
-
-    <ol
-      role="list"
-      data-testid="lesson-list"
-      class="mt-6 divide-y divide-line border-y border-line"
-    >
-      {
-        lessons.map((lesson) => (
-          <li class="py-6">
-            <h3 class="font-display text-xl font-semibold text-ink">
-              <a
-                href={getLessonPath(lesson.slug, 'en')}
-                class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-accent hover:decoration-accent"
-              >
-                {lesson.order}. {lesson.title}
-              </a>
-            </h3>
-            <p class="mt-1 text-sm text-muted">{formatReadingTime(lesson.readingTime, 'en')}</p>
-            <p class="mt-2 max-w-2xl text-base text-muted">{lesson.summary}</p>
-          </li>
-        ))
-      }
-    </ol>
-  </section>
-</BaseLayout>
+<ModulePageView
+  locale="en"
+  module={module}
+  lessons={lessons}
+  alternateLinks={alternateLinks}
+/>

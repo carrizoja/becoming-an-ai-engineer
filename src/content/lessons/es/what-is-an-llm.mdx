@@ -1,0 +1,22 @@
+---
+module: 0
+order: 1
+title: "Qué es un LLM"
+summary: "Comprende la predicción del siguiente token, el preentrenamiento frente al postentrenamiento y por qué los modelos de lenguaje se comportan de forma probabilística y no determinista."
+published: true
+readingTime: 6
+---
+
+Un gran modelo de lenguaje transforma una secuencia de tokens en una distribución de probabilidad sobre el siguiente token. Cada capacidad que construyes como ingeniero de IA (resumen, extracción, generación de código y selección de herramientas) surge de muestrear repetidamente de esa distribución.
+
+## Por qué la intuición fullstack necesita un ajuste
+
+Los endpoints de backend tradicionales son funciones deterministas: ante la misma entrada JSON, un servicio sano devuelve la misma salida. Los modelos de lenguaje muestrean de distribuciones aprendidas, por lo que la arquitectura de tu aplicación debe validar las salidas, acotar el tamaño del contexto y medir la calidad con casos de prueba representativos en lugar de aserciones aisladas.
+
+```ts
+// Trata las llamadas al modelo como fronteras probabilísticas tipadas, no como funciones puras deterministas.
+export interface CompletionCandidate {
+  text: string;
+  finishReason: 'stop' | 'length' | 'error';
+}
+```

@@ -19,7 +19,15 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   output: 'static',
+  outDir: process.env.ASTRO_OUT_DIR ?? './dist',
   cacheDir: './.astro-cache',
+  i18n: {
+    defaultLocale: 'en',
+    locales: ['en', 'es'],
+    routing: {
+      prefixDefaultLocale: false,
+    },
+  },
   integrations: [mdx(), react()],
   vite: {
     cacheDir: './.vite',

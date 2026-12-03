@@ -1,13 +1,10 @@
 ---
-import { getCollection, render } from 'astro:content';
-import ExerciseSection from '../../components/ExerciseSection.astro';
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import LessonPageView from '../../components/LessonPageView.astro';
 import {
-  formatReadingTime,
-  getCourseHomePath,
   getCurriculumLessonSequence,
   getLessonPath,
-  getModulePath,
+  parseEntryId,
 } from '../../lib/catalog';
 
 export async function getStaticPaths() {
@@ -16,102 +13,38 @@ export async function getStaticPaths() {
     getCollection('lessons'),
   ]);
   const sequence = getCurriculumLessonSequence(allModules, allLessons, 'en');
+  const publishedSpanishLessonSlugs = new Set(
+    allLessons
+      .filter((entry) => {
+        const parsed = parseEntryId(entry.id);
+        return parsed.locale === 'es' && entry.data.published;
+      })
+      .map((entry) => parseEntryId(entry.id).slug)
+  );
 
   return sequence.map((item) => ({
     params: { slug: item.lesson.slug },
-    props: item,
+    props: {
+      ...item,
+      hasSpanishTranslation: publishedSpanishLessonSlugs.has(item.lesson.slug),
+    },
   }));
 }
 
-const { lesson, module, previous, next } = Astro.props;
-const { Content } = await render(lesson.entry);
-const pageTitle = `${lesson.title} | Module ${module.number}: ${module.title} | AI Engineer Course`;
+const { lesson, module, previous, next, hasSpanishTranslation } = Astro.props;
+const alternateLinks = [
+  { hreflang: 'en-US', href: getLessonPath(lesson.slug, 'en') },
+  ...(hasSpanishTranslation
+    ? [{ hreflang: 'es', href: getLessonPath(lesson.slug, 'es') }]
+    : []),
+];
 ---
 
-<BaseLayout title={pageTitle}>
-  <nav aria-label="Breadcrumbs" class="breadcrumb mb-6 text-sm text-muted">
-    <ol class="flex flex-wrap items-center gap-2">
-      <li>
-        <a
-          href={getCourseHomePath('en')}
-          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
-        >
-          Course Home
-        </a>
-      </li>
-      <li>
-        <a
-          href={getModulePath(module.slug, 'en')}
-          data-testid="lesson-module-link"
-          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
-        >
-          Module {module.number}: {module.title}
-        </a>
-      </li>
-      <li>
-        <a
-          href={getLessonPath(lesson.slug, 'en')}
-          aria-current="page"
-          class="inline-flex min-h-6 min-w-6 items-center py-1 font-semibold text-ink"
-        >
-          {lesson.title}
-        </a>
-      </li>
-    </ol>
-  </nav>
-
-  <article>
-    <div class="border-b border-line pb-6">
-      <h1 class="font-display text-3xl font-bold text-ink">{lesson.title}</h1>
-      <p class="mt-3 max-w-2xl text-lg text-muted">{lesson.summary}</p>
-      <p class="mt-3 text-sm text-muted">{formatReadingTime(lesson.readingTime, 'en')}</p>
-    </div>
-
-    <div
-      data-testid="lesson-content"
-      class="lesson-prose mt-8 max-w-2xl space-y-6 text-base leading-relaxed text-ink"
-    >
-      <Content />
-    </div>
-
-    <ExerciseSection exercise={lesson.exercise} locale="en" />
-  </article>
-
-  <nav
-    aria-label="Lesson sequence"
-    data-testid="lesson-pagination"
-    class="mt-12 grid gap-4 border-t border-line pt-8 sm:grid-cols-2"
-  >
-    {
-      previous ? (
-        <a
-          href={getLessonPath(previous.slug, 'en')}
-          data-testid="lesson-prev-link"
-          class="block rounded-md border border-line bg-surface p-4 hover:border-accent"
-        >
-          <span class="block text-sm text-muted">Previous lesson</span>
-          <span class="mt-1 block font-display text-lg font-semibold text-ink underline decoration-line underline-offset-4">
-            {previous.title}
-          </span>
-        </a>
-      ) : (
-        <div aria-hidden="true" />
-      )
-    }
-
-    {
-      next && (
-        <a
-          href={getLessonPath(next.slug, 'en')}
-          data-testid="lesson-next-link"
-          class="block rounded-md border border-line bg-surface p-4 sm:text-right hover:border-accent"
-        >
-          <span class="block text-sm text-muted">Next lesson</span>
-          <span class="mt-1 block font-display text-lg font-semibold text-ink underline decoration-line underline-offset-4">
-            {next.title}
-          </span>
-        </a>
-      )
-    }
-  </nav>
-</BaseLayout>
+<LessonPageView
+  locale="en"
+  lesson={lesson}
+  module={module}
+  previous={previous}
+  next={next}
+  alternateLinks={alternateLinks}
+/>

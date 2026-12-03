@@ -1,0 +1,53 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
+import { getModulePath, type CatalogModule, type Locale } from '../lib/catalog';
+
+interface Props {
+  locale: Locale;
+  modules: readonly CatalogModule<CollectionEntry<'modules'>>[];
+  alternateLinks?: readonly AlternateLink[];
+}
+
+const { locale, modules, alternateLinks = [] } = Astro.props;
+const pageTitle = locale === 'es' ? 'Curso de Ingeniería de IA' : 'AI Engineer Course';
+const introText =
+  locale === 'es'
+    ? 'Fundamentos prácticos para ingenieros fullstack que aprenden ingeniería de IA en público.'
+    : 'Hands-on foundations for fullstack engineers learning AI engineering in public.';
+const sectionHeading = locale === 'es' ? 'Módulos del curso' : 'Course Modules';
+const modulePrefix = locale === 'es' ? 'Módulo' : 'Module';
+---
+
+<BaseLayout title={pageTitle} locale={locale} alternateLinks={alternateLinks}>
+  <h1 class="font-display text-3xl font-bold text-ink">{pageTitle}</h1>
+  <p class="mt-4 max-w-2xl text-lg text-muted">{introText}</p>
+
+  <section aria-labelledby="curriculum-heading" class="mt-10">
+    <h2 id="curriculum-heading" class="font-display text-2xl font-semibold text-ink">
+      {sectionHeading}
+    </h2>
+
+    <ol
+      role="list"
+      data-testid="module-list"
+      class="mt-6 divide-y divide-line border-y border-line"
+    >
+      {
+        modules.map((mod) => (
+          <li class="py-6">
+            <h3 class="font-display text-xl font-semibold text-ink">
+              <a
+                href={getModulePath(mod.slug, locale)}
+                class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-accent hover:decoration-accent"
+              >
+                {modulePrefix} {mod.number}: {mod.title}
+              </a>
+            </h3>
+            <p class="mt-2 max-w-2xl text-base text-muted">{mod.summary}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</BaseLayout>

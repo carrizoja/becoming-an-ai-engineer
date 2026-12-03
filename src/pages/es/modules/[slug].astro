@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import ModulePageView from '../../../components/ModulePageView.astro';
+import {
+  getModulePath,
+  getPublishedLessonsForModule,
+  getPublishedModules,
+} from '../../../lib/catalog';
+
+export async function getStaticPaths() {
+  const [allModules, allLessons] = await Promise.all([
+    getCollection('modules'),
+    getCollection('lessons'),
+  ]);
+  const publishedModules = getPublishedModules(allModules, 'es');
+
+  return publishedModules.map((mod) => ({
+    params: { slug: mod.slug },
+    props: {
+      module: mod,
+      lessons: getPublishedLessonsForModule(allLessons, mod.number, 'es'),
+    },
+  }));
+}
+
+const { module, lessons } = Astro.props;
+const alternateLinks = [
+  { hreflang: 'en-US', href: getModulePath(module.slug, 'en') },
+  { hreflang: 'es', href: getModulePath(module.slug, 'es') },
+];
+---
+
+<ModulePageView
+  locale="es"
+  module={module}
+  lessons={lessons}
+  alternateLinks={alternateLinks}
+/>
