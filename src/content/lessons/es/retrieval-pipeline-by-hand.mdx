@@ -4,7 +4,7 @@ order: 3
 title: "Un pipeline de recuperación a mano"
 summary: "Construye tú mismo el ciclo RAG completo: genera los embeddings de los fragmentos y guárdalos, recupera los más cercanos para una pregunta y ponlos en un prompt que el modelo pueda citar."
 published: true
-sourceHash: "3fe68e3cf27da8c4"
+sourceHash: "ed60f209b745c33b"
 readingTime: 6
 exercise:
   url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/03-retrieval-by-hand"
@@ -95,6 +95,8 @@ El playground de abajo ejecuta los mismos tres pasos sobre las lecciones del Mó
   locale="es"
   initialQuestion="¿Qué temperatura debería usar para extracción o clasificación?"
 />
+
+Antes de confiar en la respuesta, lee el fragmento que cita. La recuperación y la generación fallan por separado: cuando ejecutamos esta pregunta en el sitio publicado, el fragmento correcto quedó primero y fue citado, pero `llama3.2` respondió "alrededor de 1" mientras ese fragmento dice 0. Una cita te dice dónde comprobar, no que la respuesta sea correcta. [Evaluar RAG](/es/lessons/evaluating-rag) muestra cómo medirlo.
 
 El corpus está en inglés, así que los fragmentos recuperados aparecen en inglés aunque preguntes en español. Prueba una pregunta que las lecciones responden y luego otra que no, como "¿Cuál es la capital de Australia?". Compara las puntuaciones de las dos listas top 4: la diferencia es menor de lo que esperarías, y por eso el prompt necesita una forma de negarse a responder.
 
