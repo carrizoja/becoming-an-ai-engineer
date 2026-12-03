@@ -31,7 +31,7 @@
 
 ## 5. Module 2 lessons
 
-- [ ] 5.1 Write the Module 2 module page and lessons 1-2 (Why RAG; Chunking strategies) in English with exercises declared; verify `npm run build` and the content-collection tests pass
+- [x] 5.1 Write the Module 2 module page and lessons 1-2 (Why RAG; Chunking strategies) in English with exercises declared; verify `npm run build` and the content-collection tests pass
 - [ ] 5.2 Write lessons 3-4 (Retrieval pipeline by hand, with the RAG playground; Vector databases compared, with `services: [docker]`) in English; verify build and that the playground renders on lesson 3
 - [ ] 5.3 Write lessons 5-6 (Grounded answers with citations; Evaluating RAG) in English; verify build and every exercise link resolves in the labs repository
 - [ ] 5.4 Translate the module page and six lessons to Spanish with `sourceHash` recorded; verify the translation workflow test and the published-curriculum check pass

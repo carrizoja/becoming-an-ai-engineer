@@ -1,0 +1,84 @@
+---
+module: 2
+order: 1
+title: "Why RAG (and When Not to Use It)"
+summary: "See what a model cannot know, how retrieve-then-generate fills that gap, and when retrieval is the wrong tool for the problem in front of you."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/01-why-rag"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Ask a model about your company's refund policy and it answers with confidence. The answer sounds right, is formatted well, and is made up. The model has never seen your policy. Retrieval-augmented generation (RAG) fixes this by finding the relevant text first and handing it to the model with the question.
+
+RAG is also one of the most over-applied patterns in AI engineering. This lesson covers both: what it solves, and when you should reach for something else.
+
+## What a model does not know
+
+A model only knows what was in its training data, frozen at a point in time. Two kinds of knowledge are always missing:
+
+- **Anything after the training cutoff.** A release from last month, a price change from last week, today's incident.
+- **Your private data.** Internal docs, support tickets, contracts, product specs, a customer's order history. None of it was public, so none of it was in training.
+
+When you ask about either, the model does not say "I don't know" by default. It predicts plausible text, which is how you get a confident, wrong refund policy. You saw in [What Is an LLM?](/lessons/what-is-an-llm) that the model generates the next token from patterns, not from a lookup.
+
+You could paste the right document into the prompt yourself. RAG automates exactly that: it decides which text to paste, for every question.
+
+## The retrieve-then-generate loop
+
+A RAG system has two phases. One runs ahead of time, the other runs per question.
+
+| Phase | When | What happens |
+|-------|------|--------------|
+| Index | Offline, when documents change | Split documents into chunks, embed each chunk, store vectors with their text and source |
+| Retrieve | Per question | Embed the question, find the closest chunks |
+| Generate | Per question | Put the retrieved chunks in the prompt, ask the model to answer only from them and cite which ones it used |
+
+The retrieval step is the semantic search from [Embeddings at a Glance](/lessons/embeddings-at-a-glance): embed once, compare by similarity, return the nearest. The generation step is ordinary prompting with the sources as context.
+
+In code, the per-question part is short:
+
+```python
+def answer(question: str) -> str:
+    chunks = store.search(embed(question), k=4)
+    sources = "\n\n".join(f"[{c.id}] {c.text}" for c in chunks)
+    return generate(
+        system="Answer only from the sources. Cite source ids in brackets.",
+        user=f"Sources:\n{sources}\n\nQuestion: {question}",
+    )
+```
+
+Every later lesson in this module improves one piece of that function: how documents become chunks, where the vectors live, how the model cites, and how you measure whether `search` found the right chunks.
+
+The citations matter as much as the answer. They let a user check the claim, and they let you debug: when an answer is wrong, the cited chunks tell you whether retrieval failed (wrong chunks) or generation failed (right chunks, wrong reading).
+
+## When RAG is the wrong tool
+
+Retrieval adds moving parts. Before you build it, check whether the problem is really "the model lacks this knowledge".
+
+- **The knowledge is stable and small.** If your whole style guide or product FAQ fits comfortably in the context window, put it in the system prompt. No index, no retrieval misses, and the model sees everything every time. [Tokens and Context Windows](/lessons/tokens-and-context-windows) shows how to check the size.
+- **The problem is behavior, not knowledge.** Wrong tone, wrong format, ignoring instructions, inconsistent JSON: retrieval does not help with any of these. Fix them with prompting, few-shot examples, and structured output, and consider fine-tuning only when those run out.
+- **The question needs the whole dataset.** "How many tickets mentioned billing last quarter?" or "What is the most common complaint?" need aggregation over every record. Retrieval returns a handful of the closest chunks, so the model would count or summarize from a sample and present it as the total. Use a database query, or a tool call that runs one, as in [Tool Calling Basics](/lessons/tool-calling-basics).
+- **The answer must be exact.** Order numbers, SKUs, and error codes are often handled poorly by embeddings alone. A keyword or database lookup is simpler and correct.
+
+A useful test: if you could answer the question by reading two or three paragraphs of your documents, RAG fits. If you would need a spreadsheet, a query, or a better prompt, it does not.
+
+## What RAG costs
+
+RAG is not free, even when it fits:
+
+- **Latency.** Every question now includes an embedding call and a search before generation starts, and a longer prompt to process.
+- **An index to maintain.** Documents change. You need to re-chunk and re-embed what changed, delete what was removed, and re-embed everything if you switch embedding models.
+- **Retrieval misses.** If the right chunk is not in the top results, the model cannot use it, no matter how good the model is. Then it either refuses, which is the good outcome, or answers from the wrong chunks. Measuring this is the subject of the last lesson in this module.
+- **More context, more tokens.** Four retrieved chunks can be larger than the question itself, on every request.
+
+## Key takeaways
+
+- Models do not know recent events or your private data, and they will not reliably say so.
+- RAG indexes documents offline, then retrieves the closest chunks per question and asks the model to answer from them with citations.
+- Do not use RAG for knowledge that fits in the prompt, for behavior and format problems, or for questions that need aggregation over all your data.
+- Budget for latency, index maintenance, and retrieval misses, and plan to measure retrieval quality from the start.
+
+In the exercise you index this course's own lessons in Chroma, running inside your Python process with no Docker, and ask three questions twice: once with no context and once with retrieved chunks. You compare the closed-book answers with the grounded ones, see which sections were retrieved, and check whether the model said `NOT_IN_SOURCES` for the question the lessons do not cover.
