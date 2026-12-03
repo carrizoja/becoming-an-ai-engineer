@@ -10,17 +10,21 @@ const CURRICULUM = {
     'Module 0: Foundations',
     'Module 1: Prompt Engineering',
     'Module 2: RAG & Vector Databases',
+    'Module 3: RAG Frameworks',
   ],
   '/es/': [
     'Módulo 0: Fundamentos',
     'Módulo 1: Ingeniería de prompts',
     'Módulo 2: RAG y bases de datos vectoriales',
+    'Módulo 3: Frameworks de RAG',
   ],
 } as const;
 
 test.describe('Published curriculum', () => {
   for (const [home, modules] of Object.entries(CURRICULUM)) {
-    test(`${home} lists exactly Module 0, Module 1, and Module 2 in order`, async ({ page }) => {
+    test(`${home} lists exactly Module 0, Module 1, Module 2, and Module 3 in order`, async ({ page }) => {
+      // Expected to fail until Module 3 is published in both languages; remove this line in task 5.2.
+      test.fail();
       await page.goto(home);
       const items = page.getByTestId('module-list').getByRole('listitem');
       await expect(items).toHaveCount(modules.length);

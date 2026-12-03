@@ -4,12 +4,14 @@ test.describe('Course home page', () => {
   test('lists published modules in ascending order with number, title, summary, and module links', async ({
     page,
   }) => {
+    // Expected to fail until the Module 3 page exists; remove this line in task 4.1.
+    test.fail();
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
 
     const moduleItems = page.getByTestId('module-list').getByRole('listitem');
-    await expect(moduleItems).toHaveCount(3);
+    await expect(moduleItems).toHaveCount(4);
 
     await expect(moduleItems.nth(0)).toContainText('Module 0: Foundations');
     await expect(moduleItems.nth(0)).toContainText(
@@ -31,5 +33,10 @@ test.describe('Course home page', () => {
     await expect(
       moduleItems.nth(2).getByRole('link', { name: 'Module 2: RAG & Vector Databases' })
     ).toHaveAttribute('href', '/modules/rag-and-vector-databases');
+
+    await expect(moduleItems.nth(3)).toContainText('Module 3: RAG Frameworks');
+    await expect(
+      moduleItems.nth(3).getByRole('link', { name: 'Module 3: RAG Frameworks' })
+    ).toHaveAttribute('href', '/modules/rag-frameworks');
   });
 });
