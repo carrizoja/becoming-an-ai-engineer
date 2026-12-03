@@ -11,19 +11,24 @@ test.describe('Module page', () => {
       page.getByRole('heading', { level: 1, name: 'Module 1: Prompt Engineering' })
     ).toBeVisible();
 
+    const expected = [
+      ['Prompt Anatomy', 'prompt-anatomy', '6 min read'],
+      ['Few-Shot Prompting', 'few-shot-prompting', '6 min read'],
+      ['Structured Output', 'structured-output', '6 min read'],
+      ['Tool Calling Basics', 'tool-calling-basics', '6 min read'],
+      ['Testing Prompts', 'testing-prompts', '6 min read'],
+    ];
     const lessonItems = page.getByTestId('lesson-list').getByRole('listitem');
-    await expect(lessonItems).toHaveCount(2);
+    await expect(lessonItems).toHaveCount(expected.length);
 
-    await expect(lessonItems.nth(0)).toContainText('Prompt Anatomy');
-    await expect(lessonItems.nth(0)).toContainText('7 min read');
-    await expect(
-      lessonItems.nth(0).getByRole('link', { name: /Prompt Anatomy/ })
-    ).toHaveAttribute('href', '/lessons/prompt-anatomy');
-
-    await expect(lessonItems.nth(1)).toContainText('Few-Shot Prompting');
-    await expect(lessonItems.nth(1)).toContainText('9 min read');
-    await expect(
-      lessonItems.nth(1).getByRole('link', { name: /Few-Shot Prompting/ })
-    ).toHaveAttribute('href', '/lessons/few-shot-prompting');
+    for (const [index, [title, slug, readingTime]] of expected.entries()) {
+      const item = lessonItems.nth(index);
+      await expect(item).toContainText(title);
+      await expect(item).toContainText(readingTime);
+      await expect(item.getByRole('link', { name: new RegExp(title) })).toHaveAttribute(
+        'href',
+        `/lessons/${slug}`
+      );
+    }
   });
 });
