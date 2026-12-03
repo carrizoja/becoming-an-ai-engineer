@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Locale } from '../lib/catalog';
 import {
   createModel,
@@ -40,6 +40,16 @@ export default function Playground({
     isOllama: boolean;
   } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // The key input is uncontrolled: React would otherwise mirror the key into the
+  // input's value attribute, where it shows up in the page HTML.
+  const keyInputRef = useRef<HTMLInputElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (keyInputRef.current) {
+      keyInputRef.current.value = apiKey;
+    }
+    // Only when the provider changes: typing must not rewrite the field.
+  }, [providerId]);
 
   const selectProvider = (next: ProviderId) => {
     setProviderId(next);
@@ -56,6 +66,9 @@ export default function Playground({
   const removeApiKey = () => {
     clearApiKey(providerId);
     setApiKey('');
+    if (keyInputRef.current) {
+      keyInputRef.current.value = '';
+    }
   };
 
   const missingKey = provider.requiresKey && apiKey.trim() === '';
@@ -132,8 +145,8 @@ export default function Playground({
             <label className="grid flex-1 gap-1 text-sm text-ink">
               {ui.playgroundApiKeyLabel}
               <input
+                ref={keyInputRef}
                 type="password"
-                value={apiKey}
                 onChange={(event) => updateApiKey(event.target.value)}
                 autoComplete="off"
                 spellCheck={false}

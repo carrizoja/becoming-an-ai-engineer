@@ -7,7 +7,7 @@ import {
   getTargetLocale,
   type AlternateLink,
 } from '../lib/i18n';
-import { getConnectSrc } from '../lib/playground/csp';
+import { getContentSecurityPolicy } from '../lib/playground/csp';
 import { getUiStrings } from '../lib/ui-strings';
 
 export type { AlternateLink } from '../lib/i18n';
@@ -22,7 +22,7 @@ interface Props {
 const { title, locale = 'en', lang, alternateLinks = [] } = Astro.props;
 const resolvedLang = lang ?? getHtmlLang(locale);
 const ui = getUiStrings(locale);
-const contentSecurityPolicy = getConnectSrc({ dev: import.meta.env.DEV });
+const contentSecurityPolicy = getContentSecurityPolicy({ dev: import.meta.env.DEV });
 const homePath = getCourseHomePath(locale);
 const switchHref = getLanguageSwitchHref(locale, alternateLinks);
 const switchLang = getHtmlLang(getTargetLocale(locale));
