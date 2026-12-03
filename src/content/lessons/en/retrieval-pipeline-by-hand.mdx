@@ -95,6 +95,8 @@ The playground below runs the same three steps on this course's Module 0 and Mod
   initialQuestion="Which temperature should I use for extraction or classification?"
 />
 
+Before you trust the answer, read the chunk it cites. Retrieval and generation fail separately: when we ran this question on the live site, the right chunk ranked first and was cited, yet `llama3.2` answered "around 1" while that chunk says 0. A citation tells you where to check, not that the answer is right. [Evaluating RAG](/lessons/evaluating-rag) shows how to measure this.
+
 Try a question the lessons answer, then one they do not, such as "What is the capital of Australia?". Compare the scores of the two top 4 lists: the difference is smaller than you might expect, which is why the prompt needs a way to refuse.
 
 ## Key takeaways
