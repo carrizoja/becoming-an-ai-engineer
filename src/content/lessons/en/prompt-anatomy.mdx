@@ -10,6 +10,8 @@ exercise:
   accessPaths: "ollama"
 ---
 
+import Playground from '../../../components/Playground';
+
 Reliable prompts separate **stable instructions** from **untrusted user data**. When instructions, examples, and input data blur together in a single paragraph, small changes in user input can override formatting or behavioral rules.
 
 ## Four building blocks
@@ -18,3 +20,17 @@ Reliable prompts separate **stable instructions** from **untrusted user data**. 
 2. **Constraints**: define explicit boundaries and fallback behavior when information is missing.
 3. **Delimited input**: wrap dynamic user or document content in clear delimiters.
 4. **Output contract**: specify the exact prose or schema expected back.
+
+## Try it
+
+Edit the prompt below and run it. Notice how the delimiters keep the review text separate from the instructions.
+
+<Playground
+  client:visible
+  locale="en"
+  initialPrompt={`You are a support assistant. Summarize the customer review between <review> tags in one sentence. If the review is empty, reply "No review provided."
+
+<review>
+The laptop arrived quickly, but the battery lasts only two hours.
+</review>`}
+/>

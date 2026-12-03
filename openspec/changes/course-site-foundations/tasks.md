@@ -29,7 +29,7 @@
 - [x] 4.1 Spike: confirm which hosted providers accept direct browser requests through the AI SDK (and any required opt-in headers) and that a browser can stream from local Ollama with `OLLAMA_ORIGINS` set; record results and the chosen provider list in `design.md`
 - [x] 4.2 Build the playground React island with prompt editing, run, and streamed output, using Ollama by default; verify with component tests against a mocked streaming provider and a manual run against local Ollama
 - [x] 4.3 Add hosted provider selection and API key entry stored in `sessionStorage` with a clear-key control and a notice of where the key is kept; verify session-only storage and clearing with tests
-- [ ] 4.4 Add a Content Security Policy whose `connect-src` allows only local Ollama and the verified provider hosts; verify with Playwright that a run sends the key only to the selected provider and that no other request carries it
+- [x] 4.4 Add a Content Security Policy whose `connect-src` allows only local Ollama and the verified provider hosts; verify with Playwright that a run sends the key only to the selected provider and that no other request carries it
 - [ ] 4.5 Implement error categories (invalid key, rate limit, model not found, network, Ollama unreachable) and the Ollama setup guidance with the switch-to-hosted option; verify each category with mocked responses and that no message contains the key
 - [ ] 4.6 Document the playground for lesson authors (how to embed it and set a starting prompt) in `CONTRIBUTING.md`; verify by embedding it in a fixture lesson following only that document
 
