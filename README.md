@@ -10,7 +10,7 @@ A bilingual (English / Spanish) course I am building while learning AI engineeri
 
 ## Stack
 
-Astro (static site) · MDX content collections · React islands · Tailwind CSS v4 · Vercel AI SDK · Vitest · Playwright. Specs and design decisions live in [`openspec/`](openspec/).
+Astro (static site, deployed to GitHub Pages: https://carrizoja.github.io/becoming-an-ai-engineer/) · MDX content collections · React islands · Tailwind CSS v4 · Vercel AI SDK · Vitest · Playwright. Specs and design decisions live in [`openspec/`](openspec/).
 
 ## Run it locally
 

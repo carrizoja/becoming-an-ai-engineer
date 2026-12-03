@@ -118,16 +118,25 @@ export function formatAccessPaths(accessPaths: AccessPaths, locale: Locale = 'en
   return ACCESS_PATH_LABELS[locale][accessPaths];
 }
 
+/** The site's base path: "/" locally, "/<repo>/" on a GitHub Pages project site. */
+const SITE_BASE: string = import.meta.env.BASE_URL ?? '/';
+
+/** Prefixes a root-relative path with the site's base path. */
+export function withBase(pathname: string, base: string = SITE_BASE): string {
+  const prefix = base.replace(/\/+$/, '');
+  return `${prefix}${pathname}`;
+}
+
 export function getCourseHomePath(locale: Locale = 'en'): string {
-  return locale === 'en' ? '/' : `/${locale}/`;
+  return withBase(locale === 'en' ? '/' : `/${locale}/`);
 }
 
 export function getModulePath(slug: string, locale: Locale = 'en'): string {
-  return locale === 'en' ? `/modules/${slug}` : `/${locale}/modules/${slug}`;
+  return withBase(locale === 'en' ? `/modules/${slug}` : `/${locale}/modules/${slug}`);
 }
 
 export function getLessonPath(slug: string, locale: Locale = 'en'): string {
-  return locale === 'en' ? `/lessons/${slug}` : `/${locale}/lessons/${slug}`;
+  return withBase(locale === 'en' ? `/lessons/${slug}` : `/${locale}/lessons/${slug}`);
 }
 
 export function getPublishedModules<TEntry extends RawCollectionEntry<ModuleFrontmatter>>(

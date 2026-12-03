@@ -19,6 +19,9 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   output: 'static',
+  // GitHub Pages project sites live under /<repo>/; local builds and tests use /.
+  site: process.env.SITE_URL,
+  base: process.env.BASE_PATH ?? '/',
   outDir: process.env.ASTRO_OUT_DIR ?? './dist',
   cacheDir: './.astro-cache',
   i18n: {
@@ -35,6 +38,18 @@ export default defineConfig({
   },
 });
 `;
+
+/**
+ * Vitest exports Vite's reserved variables (BASE_URL, MODE, DEV, PROD, SSR) into
+ * process.env; a child Astro build would inherit them and ignore its own base.
+ */
+function childEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const name of ['BASE_URL', 'MODE', 'DEV', 'PROD', 'SSR']) {
+    delete env[name];
+  }
+  return env;
+}
 
 async function createIsolatedProjectRoot(repoRoot: string): Promise<string> {
   const tempRoot = await mkdtemp(path.join(tmpdir(), 'course-astro-build-'));
@@ -65,7 +80,7 @@ export async function withIsolatedAstroBuild<T>(
     const { stdout, stderr } = await execFileAsync(astroBin, ['build', '--root', tempRoot], {
       cwd: tempRoot,
       env: {
-        ...process.env,
+        ...childEnv(),
         COURSE_CONTENT_DIR: path.resolve(repoRoot, contentDir),
       },
     });
@@ -93,7 +108,7 @@ export async function runIsolatedAstroBuildExpectingFailure(contentDir: string):
     await execFileAsync(astroBin, ['build', '--root', tempRoot], {
       cwd: tempRoot,
       env: {
-        ...process.env,
+        ...childEnv(),
         COURSE_CONTENT_DIR: path.resolve(repoRoot, contentDir),
       },
     });
