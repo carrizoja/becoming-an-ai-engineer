@@ -8,6 +8,7 @@ import {
   type ModelFactory,
   type ProviderId,
 } from '../lib/playground/providers';
+import { clearApiKey, loadApiKey, saveApiKey } from '../lib/playground/key-store';
 import { runPrompt } from '../lib/playground/run-prompt';
 import { getUiStrings } from '../lib/ui-strings';
 
@@ -27,7 +28,9 @@ export default function Playground({
   const id = useId();
   const [providerId, setProviderId] = useState<ProviderId>(DEFAULT_PROVIDER_ID);
   const [modelId, setModelId] = useState(getProvider(DEFAULT_PROVIDER_ID).defaultModel);
+  const [apiKey, setApiKey] = useState('');
   const [prompt, setPrompt] = useState(initialPrompt);
+  const provider = getProvider(providerId);
   const [response, setResponse] = useState('');
   const [running, setRunning] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -35,7 +38,20 @@ export default function Playground({
   const selectProvider = (next: ProviderId) => {
     setProviderId(next);
     setModelId(getProvider(next).defaultModel);
+    setApiKey(getProvider(next).requiresKey ? loadApiKey(next) : '');
   };
+
+  const updateApiKey = (value: string) => {
+    setApiKey(value);
+    saveApiKey(providerId, value);
+  };
+
+  const removeApiKey = () => {
+    clearApiKey(providerId);
+    setApiKey('');
+  };
+
+  const missingKey = provider.requiresKey && apiKey.trim() === '';
 
   const run = async () => {
     const controller = new AbortController();
@@ -44,7 +60,11 @@ export default function Playground({
     setRunning(true);
     try {
       await runPrompt({
-        model: modelFactory({ providerId, modelId, apiKey: undefined }),
+        model: modelFactory({
+          providerId,
+          modelId,
+          apiKey: provider.requiresKey ? apiKey.trim() : undefined,
+        }),
         prompt,
         abortSignal: controller.signal,
         onText: (text) => setResponse((current) => current + text),
@@ -74,9 +94,9 @@ export default function Playground({
             disabled={running}
             className="rounded-md border border-line bg-canvas p-2"
           >
-            {PROVIDERS.filter((provider) => !provider.requiresKey).map((provider) => (
-              <option key={provider.id} value={provider.id}>
-                {provider.label}
+            {PROVIDERS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -93,6 +113,36 @@ export default function Playground({
         </label>
       </div>
 
+      {provider.requiresKey && (
+        <div className="mt-4">
+          <div className="flex items-end gap-3">
+            <label className="grid flex-1 gap-1 text-sm text-ink">
+              {ui.playgroundApiKeyLabel}
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(event) => updateApiKey(event.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={running}
+                className="rounded-md border border-line bg-canvas p-2 font-mono"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={removeApiKey}
+              disabled={running || apiKey === ''}
+              className="rounded-md border border-line px-3 py-2 text-sm text-ink disabled:opacity-50"
+            >
+              {ui.playgroundClearKey}
+            </button>
+          </div>
+          <p data-testid="playground-key-notice" className="mt-2 text-sm text-muted">
+            {ui.playgroundKeyNotice.replace('{provider}', provider.label)}
+          </p>
+        </div>
+      )}
+
       <label className="mt-4 grid gap-1 text-sm text-ink">
         {ui.playgroundPromptLabel}
         <textarea
@@ -107,7 +157,7 @@ export default function Playground({
         <button
           type="button"
           onClick={run}
-          disabled={running || prompt.trim() === '' || modelId.trim() === ''}
+          disabled={running || missingKey || prompt.trim() === '' || modelId.trim() === ''}
           className="rounded-md bg-accent px-4 py-2 font-semibold text-canvas disabled:opacity-50"
         >
           {running ? ui.playgroundRunning : ui.playgroundRun}

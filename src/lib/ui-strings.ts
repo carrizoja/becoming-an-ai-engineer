@@ -27,6 +27,10 @@ const en = {
   playgroundRunning: 'Running…',
   playgroundStop: 'Stop',
   playgroundResponseLabel: 'Response',
+  playgroundApiKeyLabel: 'API key',
+  playgroundClearKey: 'Clear key',
+  playgroundKeyNotice:
+    'Your key is kept only in this browser tab (sessionStorage) and sent only to {provider}. It is deleted when you close the tab.',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
@@ -66,6 +70,10 @@ const es: UiStrings = {
   playgroundRunning: 'Ejecutando…',
   playgroundStop: 'Detener',
   playgroundResponseLabel: 'Respuesta',
+  playgroundApiKeyLabel: 'Clave de API',
+  playgroundClearKey: 'Borrar clave',
+  playgroundKeyNotice:
+    'Tu clave se guarda solo en esta pestaña del navegador (sessionStorage) y se envía únicamente a {provider}. Se borra al cerrar la pestaña.',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:
