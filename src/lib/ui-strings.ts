@@ -1,7 +1,7 @@
 import type { Locale } from './catalog';
 
 const en = {
-  siteTitle: 'AI Engineer Course',
+  siteTitle: 'Becoming an AI Engineer',
   homeIntro: 'Hands-on foundations for fullstack engineers learning AI engineering in public.',
   learningInPublicHeading: 'Learning in public',
   learningInPublicLead:
@@ -59,7 +59,7 @@ export type UiStringKey = keyof typeof en;
 export type UiStrings = Record<UiStringKey, string>;
 
 const es: UiStrings = {
-  siteTitle: 'Curso de Ingeniería de IA',
+  siteTitle: 'Convirtiéndome en ingeniero de IA',
   homeIntro:
     'Fundamentos prácticos para ingenieros fullstack que aprenden ingeniería de IA en público.',
   learningInPublicHeading: 'Aprendiendo en público',

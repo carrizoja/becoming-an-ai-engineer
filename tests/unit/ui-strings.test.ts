@@ -25,7 +25,7 @@ describe('UI string dictionaries', () => {
   });
 
   it('returns the dictionary for the requested locale', () => {
-    expect(getUiStrings('en').siteTitle).toBe('AI Engineer Course');
-    expect(getUiStrings('es').siteTitle).toBe('Curso de Ingeniería de IA');
+    expect(getUiStrings('en').siteTitle).toBe('Becoming an AI Engineer');
+    expect(getUiStrings('es').siteTitle).toBe('Convirtiéndome en ingeniero de IA');
   });
 });
