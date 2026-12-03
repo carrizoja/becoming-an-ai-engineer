@@ -72,6 +72,9 @@ describe('Spanish URL for an untranslated lesson', () => {
           'utf-8'
         );
         expect(english).not.toContain('translation-pending-notice');
+        // Catalog spec, "Lesson without an exercise": no exercise section at all.
+        expect(english).not.toContain('data-testid="lesson-exercise"');
+        expect(english).not.toContain('Hands-On Exercise');
       });
     },
     60_000

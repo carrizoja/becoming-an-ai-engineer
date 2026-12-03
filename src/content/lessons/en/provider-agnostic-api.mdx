@@ -1,0 +1,113 @@
+---
+module: 0
+order: 4
+title: "Calling Models Through a Provider-Agnostic API"
+summary: "Call local and hosted models through one interface with LiteLLM in Python and the AI SDK in TypeScript, so switching providers is a configuration change."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-foundations/04-provider-agnostic-api"
+  accessPaths: "both"
+---
+
+Every model provider ships its own SDK, request format, and error types. If your application calls one of them directly, switching providers means rewriting code. A provider-agnostic library puts one interface in front of all of them, so the provider becomes a configuration value.
+
+## The problem: every provider speaks a different dialect
+
+Here is roughly what "send one user message" looks like across three providers:
+
+| Provider | Where the system prompt goes | Where the answer comes back |
+|----------|------------------------------|-----------------------------|
+| OpenAI | a message with role `system` | `choices[0].message.content` |
+| Anthropic | a separate `system` field | `content[0].text` |
+| Google Gemini | `systemInstruction` | `candidates[0].content.parts[0].text` |
+
+None of this is hard, but it spreads through your codebase: in request builders, response parsers, retry logic, and tests. You want to try a cheaper model, or a local one, and suddenly it is a refactor.
+
+## The solution: one interface, many providers
+
+This course uses two libraries, one per language:
+
+- **Python: [LiteLLM](https://docs.litellm.ai/).** One `completion()` function with an OpenAI-style request and response, for more than 100 providers.
+- **TypeScript: the [AI SDK](https://ai-sdk.dev/).** Functions like `generateText` and `streamText`, plus one small provider package per vendor.
+
+Both identify a model by a provider prefix and a model name:
+
+| Provider | Python (LiteLLM) | TypeScript (AI SDK, as used in the labs) |
+|----------|------------------|------------------------------------------|
+| Ollama (local, free) | `ollama_chat/llama3.2` | `ollama:llama3.2` |
+| OpenAI | `openai/gpt-4.1-mini` | `openai:gpt-4.1-mini` |
+| Anthropic | `anthropic/claude-haiku-5-5` | `anthropic:claude-haiku-5-5` |
+| Google Gemini | `gemini/gemini-2.5-flash` | `google:gemini-2.5-flash` |
+
+## Python: LiteLLM
+
+The model name is the only thing that changes between providers. LiteLLM reads API keys from standard environment variables such as `OPENAI_API_KEY`.
+
+```python
+import os
+from litellm import completion
+
+MODEL = os.getenv("MODEL", "ollama_chat/llama3.2")
+extra = {"api_base": "http://localhost:11434"} if MODEL.startswith("ollama") else {}
+
+stream = completion(
+    model=MODEL,
+    messages=[{"role": "user", "content": "In one sentence, what is a token?"}],
+    stream=True,
+    **extra,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="", flush=True)
+```
+
+## TypeScript: the AI SDK
+
+The AI SDK keeps one provider package per vendor. Ollama exposes an OpenAI-compatible endpoint at `/v1`, so the generic `@ai-sdk/openai-compatible` package reaches it. A small function turns the `MODEL` string into a model object:
+
+```ts
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createOpenAI } from '@ai-sdk/openai';
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { streamText, type LanguageModel } from 'ai';
+
+const [provider, ...rest] = (process.env.MODEL ?? 'ollama:llama3.2').split(':');
+const modelId = rest.join(':');
+
+function pickModel(): LanguageModel {
+  if (provider === 'ollama') {
+    return createOpenAICompatible({ name: 'ollama', baseURL: 'http://localhost:11434/v1' })(modelId);
+  }
+  if (provider === 'openai') return createOpenAI()(modelId); // reads OPENAI_API_KEY
+  if (provider === 'anthropic') return createAnthropic()(modelId); // reads ANTHROPIC_API_KEY
+  throw new Error(`Unknown provider "${provider}"`);
+}
+
+const result = streamText({ model: pickModel(), prompt: 'In one sentence, what is a token?' });
+for await (const text of result.textStream) process.stdout.write(text);
+```
+
+The labs repository adds Google Gemini to the same function. The rest of your code calls `streamText` and never learns which provider answered.
+
+## Keep keys out of your code
+
+When you use a hosted provider with your own key:
+
+1. Put the key in a `.env` file at the project root, for example `OPENAI_API_KEY=...`.
+2. Make sure `.env` is listed in `.gitignore`. Never commit a key, and never paste one into a prompt.
+3. Load it at startup: `load_dotenv()` in Python, `node --env-file=.env` in Node.js.
+
+Ollama needs no key at all, which is why it is the default in every exercise.
+
+## What the abstraction does not hide
+
+A shared interface is not a promise that every model behaves the same. Be honest with yourself about the gaps:
+
+- **Quality differs.** The same prompt can work on one model and fail on another. Switching is cheap; you still need to re-test.
+- **Features differ.** Prompt caching, reasoning settings, and some tool options exist only on certain providers. You reach them through provider-specific options, and that code no longer moves freely.
+- **Limits differ.** Context windows, rate limits, maximum output tokens, and allowed temperature ranges all vary.
+- **Errors still leak.** An invalid key or an unknown model name comes back as the provider's own message, wrapped by the library. Read it; it usually says exactly what is wrong.
+
+The goal is not to pretend providers are identical. It is to make the switch a small, testable change instead of a rewrite.
+
+In the exercise you stream one answer from Ollama, then change only the `MODEL` variable to stream the same answer from a hosted provider.

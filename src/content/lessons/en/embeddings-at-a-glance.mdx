@@ -1,0 +1,83 @@
+---
+module: 0
+order: 3
+title: "Embeddings at a Glance"
+summary: "Turn text into vectors that capture meaning, compare them with cosine similarity, and see why embeddings power semantic search and retrieval."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-foundations/03-embeddings-at-a-glance"
+  accessPaths: "both"
+---
+
+An embedding is a list of numbers that represents the meaning of a piece of text. Texts with similar meaning get similar lists, even when they share no words. That one property is what makes semantic search, retrieval-augmented generation (RAG), deduplication, and clustering possible.
+
+## The problem embeddings solve
+
+Say a customer types "How do I get my money back?" into your help center. Your help article says "Refunds are issued to the original payment method within 5 business days."
+
+A keyword search fails here: the query and the article share almost no words. Worse, it might rank "Money can't buy happiness, but it can buy coffee." higher, because it contains the word *money*.
+
+You want to match on meaning, not on spelling. Embeddings give you a number for "how close in meaning are these two texts".
+
+## What an embedding looks like
+
+An embedding model reads text and returns a fixed-length vector. The length depends on the model: `nomic-embed-text` returns 768 numbers, and hosted models commonly return 768 to 3,072.
+
+```text
+"How do I get my money back?"  ->  [0.039, 0.003, -0.165, 0.056, 0.072, ... 768 values]
+```
+
+No single number means anything you can read. The meaning lives in the position of the whole vector relative to other vectors. Think of it as a point in a space with hundreds of dimensions, where nearby points mean similar things.
+
+Embedding models are a different kind of model from chat models. They do not generate text; they only produce vectors. They are also much smaller and cheaper: `nomic-embed-text` is about 270 MB, while a small chat model is about 2 GB.
+
+## Comparing vectors with cosine similarity
+
+To compare two embeddings, measure the angle between them. Cosine similarity returns a value close to `1` when two vectors point the same way and lower values as they diverge.
+
+```python
+import math
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+```
+
+In TypeScript, the AI SDK ships the same function, so you do not have to write it:
+
+```ts
+import { cosineSimilarity, embedMany } from 'ai';
+
+const { embeddings } = await embedMany({ model: embeddingModel, values: [query, ...documents] });
+const [queryVector, ...documentVectors] = embeddings;
+const scores = documentVectors.map((vector) => cosineSimilarity(queryVector, vector));
+```
+
+Here is what the exercise prints for the refund question with `nomic-embed-text`:
+
+| Score | Sentence |
+|-------|----------|
+| 0.676 | You can return an item for a full reimbursement if it arrives damaged. |
+| 0.597 | Refunds are issued to the original payment method within 5 business days. |
+| 0.512 | Money can't buy happiness, but it can buy coffee. |
+| 0.475 | Reset your password from the account settings page. |
+| 0.467 | Our office is closed on public holidays. |
+
+Both refund sentences beat the one that shares the word *money*. That is the whole idea.
+
+## Where you will use embeddings
+
+- **Semantic search**: embed your documents once, embed each query, return the closest documents.
+- **Retrieval-augmented generation**: the same search, but the results go into the model's prompt so it can answer from your data. A later module builds this end to end.
+- **Deduplication and clustering**: group support tickets or reviews that say the same thing in different words.
+- **Routing**: pick the closest of a few known intents before you call a larger model.
+
+## Tradeoffs and pitfalls
+
+- **Scores are relative.** `0.6` is not "60% similar". Compare scores within one query and one model; pick thresholds by testing on your own data.
+- **Never mix models.** Vectors from two embedding models live in different spaces. If you change the model, re-embed everything.
+- **Meaning is approximate.** Embeddings can miss negation ("refund" and "no refund" may land close together) and exact identifiers like order numbers. Real systems often combine them with keyword search.
+- **Long text gets blurred.** One vector for a 20-page document averages away the details. You will split documents into chunks before embedding them.
+
+In the exercise you embed a question and five sentences with a local model, rank them by cosine similarity, and then try your own questions.

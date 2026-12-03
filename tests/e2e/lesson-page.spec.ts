@@ -35,7 +35,7 @@ test.describe('Lesson page navigation', () => {
   test('last lesson of Module 0 points its next link to the first lesson of Module 1', async ({
     page,
   }) => {
-    await page.goto('/lessons/tokens-and-context-windows');
+    await page.goto('/lessons/local-models-with-ollama');
 
     await expect(page.getByTestId('lesson-module-link')).toHaveAttribute(
       'href',
@@ -43,7 +43,7 @@ test.describe('Lesson page navigation', () => {
     );
     await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute(
       'href',
-      '/lessons/what-is-an-llm'
+      '/lessons/provider-agnostic-api'
     );
     await expect(page.getByTestId('lesson-next-link')).toHaveAttribute(
       'href',
@@ -55,7 +55,7 @@ test.describe('Lesson page navigation', () => {
   test('last lesson of the last published module shows no next link and excludes unpublished lessons', async ({
     page,
   }) => {
-    await page.goto('/lessons/few-shot-prompting');
+    await page.goto('/lessons/testing-prompts');
 
     await expect(page.getByTestId('lesson-module-link')).toHaveAttribute(
       'href',
@@ -63,7 +63,7 @@ test.describe('Lesson page navigation', () => {
     );
     await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute(
       'href',
-      '/lessons/prompt-anatomy'
+      '/lessons/tool-calling-basics'
     );
     await expect(page.getByTestId('lesson-next-link')).toHaveCount(0);
 

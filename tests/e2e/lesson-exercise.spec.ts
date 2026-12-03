@@ -19,19 +19,8 @@ test.describe('Lesson exercise section', () => {
       'Local Ollama and own API key'
     );
 
-    await page.goto('/lessons/prompt-anatomy');
+    await page.goto('/lessons/local-models-with-ollama');
     await expect(page.getByTestId('exercise-access-paths')).toHaveText('Local Ollama');
-
-    await page.goto('/lessons/few-shot-prompting');
-    await expect(page.getByTestId('exercise-access-paths')).toHaveText('Own API key');
   });
 
-  test('omits the exercise section completely when a lesson declares no exercise', async ({
-    page,
-  }) => {
-    await page.goto('/lessons/what-is-an-llm');
-
-    await expect(page.getByTestId('lesson-exercise')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Hands-On Exercise' })).toHaveCount(0);
-  });
 });

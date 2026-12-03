@@ -40,7 +40,7 @@
 ## 6. Launch content
 
 - [ ] 6.1 Create the public labs repository with a README covering Ollama setup (including `OLLAMA_ORIGINS`) and the own-key path for Python (LiteLLM) and TypeScript (AI SDK); verify a fresh clone runs the hello-world exercise against Ollama
-- [ ] 6.2 Write Module 0 (Foundations) lessons in English: what an LLM is, tokens and context windows, embeddings at a glance, calling a model through a provider-agnostic API, and local models with Ollama; verify each lesson builds and links a working exercise
+- [x] 6.2 Write Module 0 (Foundations) lessons in English: what an LLM is, tokens and context windows, embeddings at a glance, calling a model through a provider-agnostic API, and local models with Ollama; verify each lesson builds and links a working exercise
 - [ ] 6.3 Write Module 1 (Prompt Engineering) lessons in English: prompt anatomy, few-shot prompting, structured output, tool calling basics, and testing prompts; verify each lesson builds, embeds a playground where useful, and links a working exercise
 - [ ] 6.4 Translate all M0 and M1 lessons to Spanish with recorded `sourceHash`; verify no outdated or pending notices appear in the launch build
 - [x] 6.5 Add the "learning in public" introduction to the course home in both languages; verify it renders on `/` and `/es/`
