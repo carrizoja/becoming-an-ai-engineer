@@ -1,0 +1,17 @@
+---
+module: 1
+order: 2
+title: "Few-Shot Prompting"
+summary: "Demonstrate edge cases and target tone with curated input-output pairs instead of piling on abstract rules."
+published: true
+readingTime: 9
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-01-prompt-engineering/02-few-shot-prompting"
+  accessPaths: "api-key"
+---
+
+When prose instructions leave room for interpretation, two or three concrete input-output examples anchor the exact structure, tone, and edge-case handling you expect from the model.
+
+## Choosing high-signal examples
+
+Pick examples that span normal inputs, ambiguous cases, and refusal or empty-result cases. Keep every example consistent with your declared output contract—contradictory examples degrade accuracy faster than having no examples at all.

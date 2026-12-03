@@ -1,0 +1,22 @@
+---
+module: 0
+order: 1
+title: "What an LLM Is"
+summary: "Understand next-token prediction, pretraining versus post-training, and why language models behave probabilistically rather than deterministically."
+published: true
+readingTime: 6
+---
+
+A large language model maps a sequence of tokens to a probability distribution over the next token. Every capability you build as an AI engineer—summarization, extraction, code generation, and tool selection—emerges from sampling repeatedly from that distribution.
+
+## Why fullstack intuition needs an adjustment
+
+Traditional backend endpoints are deterministic functions: given identical JSON input, a healthy service returns the same output. Language models sample from learned distributions, which means your application architecture must validate outputs, bound context size, and measure quality across representative test cases rather than single assertions.
+
+```ts
+// Treat model calls as typed probabilistic boundaries, not deterministic pure functions.
+export interface CompletionCandidate {
+  text: string;
+  finishReason: 'stop' | 'length' | 'error';
+}
+```

@@ -1,0 +1,23 @@
+---
+module: 0
+order: 2
+title: "Tokens and Context Windows"
+summary: "Inspect how text turns into subword tokens and calculate real context budgets for prompts, retrieved documents, and model completions."
+published: true
+readingTime: 8
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-00-foundations/02-tokens-and-context-windows"
+  accessPaths: "both"
+---
+
+Models never read raw characters or words directly. A tokenizer splits input text into subword units—common words stay whole while rare identifiers, code symbols, and multilingual phrases break into multiple tokens.
+
+## Budgeting the context window
+
+Every request shares one fixed context window across system instructions, conversation history, retrieved reference material, and the generated reply. Tracking token counts early prevents silent truncation and runaway latency.
+
+```python
+# Estimate whether a request fits comfortably inside the target model's context budget.
+def fits_context_budget(prompt_tokens: int, max_output_tokens: int, context_limit: int) -> bool:
+    return (prompt_tokens + max_output_tokens) <= context_limit
+```

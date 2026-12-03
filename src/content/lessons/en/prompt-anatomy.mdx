@@ -1,0 +1,20 @@
+---
+module: 1
+order: 1
+title: "Prompt Anatomy"
+summary: "Separate role instructions, task constraints, reference context, and output format into clear sections that models follow reliably."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/ai-engineer-course/labs/tree/main/module-01-prompt-engineering/01-prompt-anatomy"
+  accessPaths: "ollama"
+---
+
+Reliable prompts separate **stable instructions** from **untrusted user data**. When instructions, examples, and input data blur together in a single paragraph, small changes in user input can override formatting or behavioral rules.
+
+## Four building blocks
+
+1. **Role and objective**: state the job to perform and what success looks like.
+2. **Constraints**: define explicit boundaries and fallback behavior when information is missing.
+3. **Delimited input**: wrap dynamic user or document content in clear delimiters.
+4. **Output contract**: specify the exact prose or schema expected back.
