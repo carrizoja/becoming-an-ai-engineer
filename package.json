@@ -12,9 +12,14 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.113",
+    "@ai-sdk/google": "^4.0.130",
+    "@ai-sdk/openai": "^4.0.128",
+    "@ai-sdk/openai-compatible": "^3.0.98",
     "@astrojs/mdx": "^4.3.14",
     "@astrojs/react": "^4.4.2",
     "@tailwindcss/vite": "^4.3.5",
+    "ai": "^7.0.188",
     "astro": "^5.16.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
