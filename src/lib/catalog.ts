@@ -83,6 +83,24 @@ export interface CatalogModule<TEntry = unknown> {
   entry: TEntry;
 }
 
+export interface CatalogLesson<TEntry = unknown> {
+  locale: Locale;
+  slug: string;
+  module: number;
+  order: number;
+  title: string;
+  summary: string;
+  published: boolean;
+  readingTime: number;
+  exercise?: Exercise;
+  sourceHash?: string;
+  entry: TEntry;
+}
+
+export function formatReadingTime(minutes: number, locale: Locale = 'en'): string {
+  return locale === 'es' ? `${minutes} min de lectura` : `${minutes} min read`;
+}
+
 export function getCourseHomePath(locale: Locale = 'en'): string {
   return locale === 'en' ? '/' : `/${locale}/`;
 }
@@ -129,4 +147,46 @@ export function getPublishedModules<TEntry extends RawCollectionEntry<ModuleFron
   }
 
   return modules.sort((a, b) => a.number - b.number);
+}
+
+export function getPublishedLessonsForModule<
+  TEntry extends RawCollectionEntry<LessonFrontmatter>,
+>(
+  entries: readonly TEntry[],
+  moduleNumber: number,
+  locale: Locale = 'en'
+): CatalogLesson<TEntry>[] {
+  const seenOrders = new Map<number, string>();
+  const lessons: CatalogLesson<TEntry>[] = [];
+
+  for (const entry of entries) {
+    const parsed = parseEntryId(entry.id);
+    if (parsed.locale !== locale || !entry.data.published || entry.data.module !== moduleNumber) {
+      continue;
+    }
+
+    const existingSlug = seenOrders.get(entry.data.order);
+    if (existingSlug !== undefined) {
+      throw new Error(
+        `Duplicate lesson order ${entry.data.order} in module ${moduleNumber} for locale "${locale}" between "${existingSlug}" and "${parsed.slug}".`
+      );
+    }
+
+    seenOrders.set(entry.data.order, parsed.slug);
+    lessons.push({
+      locale: parsed.locale,
+      slug: parsed.slug,
+      module: entry.data.module,
+      order: entry.data.order,
+      title: entry.data.title,
+      summary: entry.data.summary,
+      published: entry.data.published,
+      readingTime: entry.data.readingTime,
+      exercise: entry.data.exercise,
+      sourceHash: entry.data.sourceHash,
+      entry,
+    });
+  }
+
+  return lessons.sort((a, b) => a.order - b.order);
 }

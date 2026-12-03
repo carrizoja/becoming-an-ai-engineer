@@ -10,7 +10,7 @@
 
 - [x] 2.1 Define the modules and lessons content collections with typed frontmatter (number, order, title, summary, published, reading time, exercise link, access paths); verify a lesson with missing required frontmatter fails the build
 - [x] 2.2 Build the course home page listing published modules in order; verify with tests that modules are ordered and an unpublished module is absent and has no built page
-- [ ] 2.3 Build the module page listing its lessons in order with reading time; verify with a test against a fixture module
+- [x] 2.3 Build the module page listing its lessons in order with reading time; verify with a test against a fixture module
 - [ ] 2.4 Build the lesson page with previous/next links across module boundaries and a link to its module; verify the first-lesson and last-lesson-of-module scenarios with tests
 - [ ] 2.5 Render the exercise section (repository link and supported access paths) only when a lesson declares an exercise; verify both scenarios with tests
 - [ ] 2.6 Document how to add a module and a lesson in `CONTRIBUTING.md`; verify by adding a fixture lesson following only that document
