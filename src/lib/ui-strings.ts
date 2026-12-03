@@ -31,6 +31,18 @@ const en = {
   playgroundClearKey: 'Clear key',
   playgroundKeyNotice:
     'Your key is kept only in this browser tab (sessionStorage) and sent only to {provider}. It is deleted when you close the tab.',
+  errorInvalidKey: 'The provider rejected your API key. Check that it is correct and active.',
+  errorRateLimit:
+    'The provider is rate limiting your requests. Wait a moment and try again, or check your plan limits.',
+  errorModelNotFound: 'The provider does not know model "{model}". Check the model name.',
+  errorOllamaModelNotFound: 'Ollama does not have model "{model}" yet. Download it with:',
+  errorNetwork: 'Could not reach the provider. Check your internet connection and try again.',
+  errorProvider: 'The provider returned an error. Try again in a moment.',
+  ollamaUnreachable: 'Could not reach Ollama on this computer.',
+  ollamaStepStart: 'Install Ollama from ollama.com and start it:',
+  ollamaStepPull: 'Download the model:',
+  ollamaStepOrigin: 'Allow this site to call Ollama, then restart it:',
+  useHostedProvider: 'Use a hosted provider with my own key',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
@@ -74,6 +86,18 @@ const es: UiStrings = {
   playgroundClearKey: 'Borrar clave',
   playgroundKeyNotice:
     'Tu clave se guarda solo en esta pestaña del navegador (sessionStorage) y se envía únicamente a {provider}. Se borra al cerrar la pestaña.',
+  errorInvalidKey: 'El proveedor rechazó tu clave de API. Comprueba que sea correcta y esté activa.',
+  errorRateLimit:
+    'El proveedor está limitando tus solicitudes. Espera un momento y vuelve a intentarlo, o revisa los límites de tu plan.',
+  errorModelNotFound: 'El proveedor no conoce el modelo "{model}". Revisa el nombre del modelo.',
+  errorOllamaModelNotFound: 'Ollama aún no tiene el modelo "{model}". Descárgalo con:',
+  errorNetwork: 'No se pudo conectar con el proveedor. Revisa tu conexión a internet y vuelve a intentarlo.',
+  errorProvider: 'El proveedor devolvió un error. Vuelve a intentarlo en un momento.',
+  ollamaUnreachable: 'No se pudo conectar con Ollama en este equipo.',
+  ollamaStepStart: 'Instala Ollama desde ollama.com e inícialo:',
+  ollamaStepPull: 'Descarga el modelo:',
+  ollamaStepOrigin: 'Permite que este sitio llame a Ollama y luego reinícialo:',
+  useHostedProvider: 'Usar un proveedor alojado con mi propia clave',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:
