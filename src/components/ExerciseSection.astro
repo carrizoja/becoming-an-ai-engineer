@@ -1,0 +1,47 @@
+---
+import { formatAccessPaths, type Exercise, type Locale } from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
+
+interface Props {
+  exercise?: Exercise;
+  locale?: Locale;
+}
+
+const { exercise, locale = 'en' } = Astro.props;
+
+const ui = getUiStrings(locale);
+const copy = {
+  heading: ui.exerciseHeading,
+  description: ui.exerciseDescription,
+  accessLabel: ui.exerciseAccessLabel,
+  repoLinkText: ui.exerciseRepoLinkText,
+};
+---
+
+{
+  exercise && (
+    <section
+      data-testid="lesson-exercise"
+      class="mt-10 max-w-2xl rounded-md border border-line bg-surface p-6"
+    >
+      <h2 class="font-display text-xl font-semibold text-ink">{copy.heading}</h2>
+      <p class="mt-2 text-base text-muted">{copy.description}</p>
+      <p class="mt-4 text-sm text-ink">
+        <span class="font-semibold">{copy.accessLabel}</span>{' '}
+        <span data-testid="exercise-access-paths">
+          {formatAccessPaths(exercise.accessPaths, locale)}
+        </span>
+      </p>
+      <p class="mt-4">
+        <a
+          href={exercise.url}
+          data-testid="exercise-repo-link"
+          rel="noopener noreferrer"
+          class="inline-flex min-h-6 min-w-6 items-center py-1 font-semibold text-accent underline decoration-accent underline-offset-4 hover:text-ink"
+        >
+          {copy.repoLinkText}
+        </a>
+      </p>
+    </section>
+  )
+}

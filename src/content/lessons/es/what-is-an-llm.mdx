@@ -1,0 +1,98 @@
+---
+module: 0
+order: 1
+title: "Qué es un LLM"
+summary: "Comprende la predicción del siguiente token, el preentrenamiento frente al postentrenamiento y por qué los modelos de lenguaje se comportan de forma probabilística y no determinista."
+published: true
+sourceHash: "ca866d9ee7e9f197"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/01-what-is-an-llm"
+  accessPaths: "both"
+---
+
+import Playground from '@components/Playground';
+
+Un gran modelo de lenguaje (LLM, *large language model*) transforma una secuencia de tokens en una distribución de probabilidad sobre el siguiente token. Cada capacidad que construyes como ingeniero de IA (resumen, extracción, generación de código y selección de herramientas) surge de muestrear repetidamente de esa distribución.
+
+Esa sola frase explica la mayoría de las sorpresas que encontrarás más adelante: por qué el mismo prompt devuelve respuestas distintas, por qué los modelos suenan seguros cuando se equivocan y por qué las respuestas largas tardan más que las cortas.
+
+## Predicción del siguiente token, paso a paso
+
+La generación es un bucle. El modelo lee todos los tokens que hay hasta el momento, puntúa cada token de su vocabulario, elige uno, lo añade y vuelve a empezar.
+
+| Paso | Texto hasta el momento | Siguientes tokens más probables |
+|------|------------------------|---------------------------------|
+| 1 | `The capital of France is` | ` Paris` 0.92, ` a` 0.03, ` the` 0.02 |
+| 2 | `The capital of France is Paris` | `.` 0.71, `,` 0.20, ` and` 0.04 |
+| 3 | `The capital of France is Paris.` | fin de la respuesta 0.88, ` It` 0.07 |
+
+Los números son ilustrativos, pero la forma es real. De ello se derivan tres consecuencias:
+
+- **El modelo no tiene un paso separado para "responder".** Un dato, un objeto JSON y una llamada a función son simplemente secuencias de tokens probables.
+- **La longitud de la salida determina la latencia.** Cada token nuevo necesita otra pasada por la red, así que una respuesta de 500 tokens tarda mucho más que una de 20.
+- **Fluido no es lo mismo que correcto.** El modelo elige tokens que son probables según sus datos de entrenamiento. Una afirmación falsa pero que suena común puede ser muy probable.
+
+## Preentrenamiento y postentrenamiento
+
+Un modelo aprende en dos grandes fases.
+
+1. **Preentrenamiento (*pretraining*).** El modelo lee una enorme cantidad de texto y aprende a predecir el siguiente token. Aquí adquiere gramática, datos, patrones de código y hábitos de razonamiento. El resultado es un *modelo base*: continúa texto, pero no sigue bien las instrucciones.
+2. **Postentrenamiento (*post-training*).** El modelo base se ajusta con conversaciones seleccionadas y retroalimentación humana o automatizada. Esto lo convierte en el modelo de *chat* o *instruct* al que llamas a través de una API: responde preguntas, respeta formatos y rechaza algunas solicitudes.
+
+Como ingeniero de aplicaciones, casi siempre llamas a un modelo postentrenado. Aun así, debes recordar la primera fase: el modelo solo sabe lo que había en sus datos de entrenamiento hasta una fecha de corte, y no sabe nada de tus documentos privados a menos que los incluyas en el prompt.
+
+## Por qué la intuición fullstack necesita un ajuste
+
+Los endpoints de backend tradicionales son funciones deterministas: ante la misma entrada JSON, un servicio sano devuelve la misma salida. Los modelos de lenguaje muestrean de distribuciones aprendidas, por lo que la arquitectura de tu aplicación debe validar las salidas, acotar el tamaño del contexto y medir la calidad con casos de prueba representativos en lugar de aserciones aisladas.
+
+```ts
+// Trata las llamadas al modelo como fronteras probabilísticas tipadas, no como funciones puras deterministas.
+export interface CompletionCandidate {
+  text: string;
+  finishReason: 'stop' | 'length' | 'error';
+}
+```
+
+`finishReason` importa tanto como `text`. Un final `length` significa que el modelo agotó su presupuesto de salida a mitad de la respuesta, así que el texto puede quedar cortado en medio de una frase o de un objeto JSON.
+
+## Temperatura: cuánta aleatoriedad permites
+
+La temperatura modifica la forma de la distribución antes de elegir un token.
+
+- **Baja (`0`)**: el token más probable gana casi siempre. Úsala para extracción, clasificación y cualquier salida que vayas a analizar.
+- **Más alta (alrededor de `1`)**: los tokens menos probables se eligen con más frecuencia. Úsala para lluvia de ideas y redacción variada.
+
+```python
+from litellm import completion
+
+# Mismo prompt, dos configuraciones. Solo la segunda debería sorprenderte.
+for temperature in (0.0, 1.0):
+    response = completion(
+        model="ollama_chat/llama3.2",
+        messages=[{"role": "user", "content": "Name a coffee shop run by robots."}],
+        temperature=temperature,
+        api_base="http://localhost:11434",
+    )
+    print(temperature, response.choices[0].message.content)
+```
+
+Ten cuidado con la promesa de la temperatura `0`. Hace que la salida sea mucho más repetible, no que sea idéntica con garantía. Los proveedores alojados agrupan solicitudes en hardware compartido, y diferencias numéricas mínimas pueden cambiar un token. Diseña para la variación incluso cuando la reduces.
+
+## Pruébalo
+
+Ejecuta este prompt dos o tres veces. Observa cómo cambian los nombres entre ejecuciones, aunque nada en la entrada haya cambiado.
+
+<Playground
+  client:visible
+  locale="es"
+  initialPrompt={`Inventa un nombre para una cafetería atendida por robots. Responde solo con el nombre.`}
+/>
+
+## Qué significa esto para tu código
+
+- **Valida cada salida** antes de confiar en ella: analízala, compárala con un esquema y gestiona el camino de error.
+- **Prueba con conjuntos de ejemplos**, no con una sola aserción. Un prompt que funciona una vez puede fallar en la quinta ejecución.
+- **Presupuesta tokens en ambos lados**: lo que envías y lo que permites que el modelo escriba.
+
+En el ejercicio envías el mismo prompt varias veces con dos temperaturas y cuentas cuántas respuestas distintas vuelven.

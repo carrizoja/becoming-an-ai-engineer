@@ -1,0 +1,70 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
+import { getModulePath, type CatalogModule, type Locale } from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
+
+interface Props {
+  locale: Locale;
+  modules: readonly CatalogModule<CollectionEntry<'modules'>>[];
+  alternateLinks?: readonly AlternateLink[];
+}
+
+const { locale, modules, alternateLinks = [] } = Astro.props;
+const ui = getUiStrings(locale);
+const pageTitle = ui.siteTitle;
+const introText = ui.homeIntro;
+const sectionHeading = ui.courseModulesHeading;
+const modulePrefix = ui.modulePrefix;
+---
+
+<BaseLayout title={pageTitle} locale={locale} alternateLinks={alternateLinks}>
+  <h1 class="font-display text-title font-semibold text-ink sm:text-display">{pageTitle}</h1>
+  <p class="mt-4 max-w-2xl text-lg text-muted">{introText}</p>
+
+  <section
+    aria-labelledby="learning-in-public-heading"
+    data-testid="learning-in-public"
+    class="mt-block max-w-2xl border-l-4 border-accent pl-5"
+  >
+    <h2 id="learning-in-public-heading" class="font-display text-heading font-semibold text-ink">
+      {ui.learningInPublicHeading}
+    </h2>
+    <p class="mt-3 text-base text-ink">{ui.learningInPublicLead}</p>
+    <p class="mt-3 text-base text-muted">{ui.learningInPublicProof}</p>
+  </section>
+
+  <section aria-labelledby="curriculum-heading" class="mt-section">
+    <h2 id="curriculum-heading" class="font-display text-heading font-semibold text-ink">
+      {sectionHeading}
+    </h2>
+
+    <ol
+      role="list"
+      data-testid="module-list"
+      class="mt-6 divide-y divide-line border-y border-line"
+    >
+      {
+        modules.map((mod) => (
+          <li class="grid grid-cols-[3.5rem_1fr] gap-x-4 py-6 sm:grid-cols-[5rem_1fr]">
+            <span
+              aria-hidden="true"
+              class="row-span-2 font-mono text-3xl leading-none font-semibold text-accent sm:text-4xl"
+            >
+              {String(mod.number).padStart(2, '0')}
+            </span>
+            <h3 class="font-display text-xl font-semibold text-ink">
+              <a
+                href={getModulePath(mod.slug, locale)}
+                class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-accent hover:decoration-accent"
+              >
+                {modulePrefix} {mod.number}: {mod.title}
+              </a>
+            </h3>
+            <p class="mt-2 max-w-2xl text-base text-muted">{mod.summary}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</BaseLayout>

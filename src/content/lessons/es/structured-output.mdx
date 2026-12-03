@@ -1,0 +1,123 @@
+---
+module: 1
+order: 3
+title: "Salida estructurada"
+summary: "Obtén JSON en el que tu código pueda confiar: envía un schema al modelo y valida cada respuesta antes de usarla."
+published: true
+sourceHash: "bf2c632c88777899"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-01-prompt-engineering/03-structured-output"
+  accessPaths: "both"
+---
+
+import Playground from '@components/Playground';
+
+En cuanto la respuesta de un modelo alimenta tu código (una fila de base de datos, una llamada a una API, un componente de la interfaz), la prosa es el formato equivocado. Necesitas datos con una forma conocida. La **salida estructurada** (structured output) son tres cosas a la vez: describir la forma con un schema (esquema), pedir al modelo que lo siga y validar la respuesta antes de que tu código la toque.
+
+## El problema: "responde en JSON" es un deseo
+
+El primer intento obvio es pedir JSON en el prompt. Pruébalo:
+
+<Playground
+  client:visible
+  locale="es"
+  initialPrompt={`Extrae la solicitud de soporte del correo que está entre etiquetas <email>. Responde solo con JSON, usando las claves customer_name, company, product, urgency (low, medium o high), issues (una lista) y wants_refund (true o false).
+
+<email>
+Hola, equipo: les escribe Dana Ortiz, de Brightline Logistics. Desde el lunes, nuestro panel de Route Planner tarda más de un minuto en cargar, y ayer dos conductores perdieron sus rutas guardadas. Necesitamos que esto se solucione hoy. No estamos pidiendo un reembolso.
+</email>`}
+/>
+
+A menudo parece correcto. Mira con más atención: cuando lo ejecutamos con `llama3.2`, la respuesta usó la clave `want_refund` en lugar de `wants_refund`, y su valor fue la cadena `"false"` en lugar del booleano `false`. Ejecútalo varias veces, o con otro modelo, y verás las formas habituales en que falla:
+
+- El JSON viene envuelto en un bloque de código o sigue a una frase como "Aquí tienes el JSON:".
+- Una clave cambia de nombre (`name` en lugar de `customer_name`) o falta.
+- Un valor rompe las reglas: `"urgency": "very high"` o `"wants_refund": "no"`.
+
+Cada fallo hace que `JSON.parse` lance un error o, peor aún, supera el parseo y mete datos incorrectos en tu sistema. Pedirlo con educación no es un contrato.
+
+## Un schema, dos funciones
+
+Escribe la forma una sola vez, en código, y deja que cumpla dos funciones: decirle al modelo qué producir y comprobar lo que vuelve.
+
+En TypeScript, el AI SDK recibe un schema de Zod, se lo envía al modelo como JSON Schema y valida la respuesta:
+
+```ts
+import { generateText, Output } from 'ai';
+import { z } from 'zod';
+
+const supportRequest = z.object({
+  customerName: z.string(),
+  company: z.string().nullable().describe('Company name, or null if not mentioned'),
+  product: z.string(),
+  urgency: z.enum(['low', 'medium', 'high']),
+  issues: z.array(z.string()).describe('Each distinct problem, in a few words'),
+  wantsRefund: z.boolean(),
+});
+
+const { output } = await generateText({
+  model,
+  output: Output.object({ schema: supportRequest }),
+  instructions: 'Extract the support request from the email. Use only facts in the email.',
+  prompt: `<email>\n${email}\n</email>`,
+});
+
+output.urgency; // typed as 'low' | 'medium' | 'high'
+```
+
+En Python, un modelo de Pydantic cumple el mismo papel. LiteLLM pasa su JSON Schema mediante `response_format`, y Pydantic valida la respuesta:
+
+```python
+class SupportRequest(BaseModel):
+    customer_name: str
+    company: str | None = Field(description="Company name, or null if not mentioned")
+    product: str
+    urgency: Literal["low", "medium", "high"]
+    issues: list[str] = Field(description="Each distinct problem, in a few words")
+    wants_refund: bool
+
+response = completion(
+    model=MODEL,
+    messages=messages,
+    response_format={
+        "type": "json_schema",
+        "json_schema": {"name": "support_request", "schema": SupportRequest.model_json_schema()},
+    },
+)
+request = SupportRequest.model_validate_json(response.choices[0].message.content)
+```
+
+Con `llama3.2` en Ollama, ambas versiones devuelven `urgency: "high"`, dos problemas y `wantsRefund: false`, y el correo nunca dice "high". El modelo lo dedujo de "we need this fixed today".
+
+## Cómo funciona realmente la imposición del schema
+
+"El modelo sigue el schema" puede significar dos cosas distintas, y debes saber cuál tienes:
+
+| Nivel | Qué ocurre | Garantía |
+|-------|------------|----------|
+| Solo prompt | El schema se pega en el prompt como texto. | Ninguna. El modelo puede ignorarlo. |
+| Modo JSON | El proveedor fuerza JSON sintácticamente válido. | JSON válido, con cualquier forma. |
+| Decodificación restringida por schema | El proveedor solo permite tokens que mantienen la salida dentro de tu schema. | Claves y tipos correctos, si está soportado. |
+
+La mayoría de los grandes proveedores alojados y Ollama ofrecen salida restringida por schema, pero el soporte y los límites (qué funciones de JSON Schema, qué modelos) varían según el proveedor y el modelo. Los detalles también dependen de tu librería cliente. En el ejercicio, el proveedor compatible con OpenAI del AI SDK solo envía el schema completo a Ollama cuando se crea con `supportsStructuredOutputs: true`. Sin esa opción, `llama3.2` devolvió JSON con claves inventadas y la validación falló.
+
+Por eso **siempre validas**, incluso con decodificación restringida. La validación es la frontera entre "el modelo lo dijo" y "mi código puede confiar en ello".
+
+## Los schemas restringen la forma, no la verdad
+
+Un objeto perfectamente válido puede seguir siendo incorrecto. El modelo puede elegir urgencia `"low"` para una caída del servicio o rellenar `company` con una suposición. Algunos hábitos ayudan:
+
+- **Permite "desconocido".** Haz que los campos admitan null o añade una opción `"unknown"`. Un campo obligatorio sin salida de escape invita a inventar.
+- **Describe los campos.** `.describe()` y `Field(description=...)` llegan al modelo; úsalos para las reglas que el nombre de un campo no puede transmitir.
+- **Mantén los schemas pequeños.** Los schemas muy anidados con decenas de campos fallan más a menudo. Divide las extracciones grandes en pasos.
+- **Decide qué pasa cuando algo falla.** Reintenta una vez, deriva a una persona o rechaza la entrada, pero nunca pases un objeto parseado a medias a las siguientes etapas.
+
+## Puntos clave
+
+- Define la forma de la salida una sola vez, como schema de Zod o de Pydantic.
+- Envía el schema al modelo y usa el soporte de salida estructurada del proveedor cuando exista.
+- Valida cada respuesta y falla de forma visible cuando la validación no pase.
+- Una forma válida no es una respuesta correcta: comprueba los valores que importan.
+
+El ejercicio extrae la solicitud de soporte del correo anterior en Python y TypeScript, imprime el objeto validado y termina con un error si la respuesta del modelo no coincide con el schema.

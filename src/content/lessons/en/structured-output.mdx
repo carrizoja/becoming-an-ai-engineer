@@ -1,0 +1,122 @@
+---
+module: 1
+order: 3
+title: "Structured Output"
+summary: "Get JSON your code can trust by sending a schema to the model and validating every answer before you use it."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-01-prompt-engineering/03-structured-output"
+  accessPaths: "both"
+---
+
+import Playground from '@components/Playground';
+
+As soon as a model's answer feeds into code (a database row, an API call, a UI component), prose is the wrong format. You need data with a known shape. **Structured output** means three things together: describe the shape with a schema, ask the model to follow it, and validate the answer before your code touches it.
+
+## The problem: "reply in JSON" is a wish
+
+The obvious first attempt is to ask for JSON in the prompt. Try it:
+
+<Playground
+  client:visible
+  locale="en"
+  initialPrompt={`Extract the support request from the email between <email> tags. Reply with JSON only, using the keys customer_name, company, product, urgency (low, medium, or high), issues (a list), and wants_refund (true or false).
+
+<email>
+Hi team, this is Dana Ortiz from Brightline Logistics. Since Monday our Route Planner dashboard takes over a minute to load, and yesterday two drivers lost their saved routes. We need this fixed today. We are not asking for money back.
+</email>`}
+/>
+
+Often this looks fine. Look closer: when we ran it on `llama3.2`, the answer used the key `want_refund` instead of `wants_refund`, and its value was the string `"false"` instead of the boolean `false`. Run it a few times, or with another model, and you will see the usual ways it fails:
+
+- The JSON is wrapped in a code fence or follows a sentence like "Here is the JSON:".
+- A key is renamed (`name` instead of `customer_name`) or missing.
+- A value breaks the rules: `"urgency": "very high"` or `"wants_refund": "no"`.
+
+Each failure crashes `JSON.parse` or, worse, passes parsing and puts wrong data in your system. Asking politely is not a contract.
+
+## One schema, two jobs
+
+Write the shape once, in code, and let it do two jobs: tell the model what to produce, and check what came back.
+
+In TypeScript, the AI SDK takes a Zod schema, sends it to the model as JSON Schema, and validates the answer:
+
+```ts
+import { generateText, Output } from 'ai';
+import { z } from 'zod';
+
+const supportRequest = z.object({
+  customerName: z.string(),
+  company: z.string().nullable().describe('Company name, or null if not mentioned'),
+  product: z.string(),
+  urgency: z.enum(['low', 'medium', 'high']),
+  issues: z.array(z.string()).describe('Each distinct problem, in a few words'),
+  wantsRefund: z.boolean(),
+});
+
+const { output } = await generateText({
+  model,
+  output: Output.object({ schema: supportRequest }),
+  instructions: 'Extract the support request from the email. Use only facts in the email.',
+  prompt: `<email>\n${email}\n</email>`,
+});
+
+output.urgency; // typed as 'low' | 'medium' | 'high'
+```
+
+In Python, a Pydantic model plays the same role. LiteLLM passes its JSON Schema through `response_format`, and Pydantic validates the reply:
+
+```python
+class SupportRequest(BaseModel):
+    customer_name: str
+    company: str | None = Field(description="Company name, or null if not mentioned")
+    product: str
+    urgency: Literal["low", "medium", "high"]
+    issues: list[str] = Field(description="Each distinct problem, in a few words")
+    wants_refund: bool
+
+response = completion(
+    model=MODEL,
+    messages=messages,
+    response_format={
+        "type": "json_schema",
+        "json_schema": {"name": "support_request", "schema": SupportRequest.model_json_schema()},
+    },
+)
+request = SupportRequest.model_validate_json(response.choices[0].message.content)
+```
+
+With `llama3.2` on Ollama, both versions return `urgency: "high"`, two issues, and `wantsRefund: false`, and the email never says "high". The model inferred it from "we need this fixed today".
+
+## How enforcement actually works
+
+"The model follows the schema" can mean two different things, and you should know which one you have:
+
+| Level | What happens | Guarantee |
+|-------|--------------|-----------|
+| Prompt only | The schema is pasted into the prompt as text. | None. The model may ignore it. |
+| JSON mode | The provider forces syntactically valid JSON. | Valid JSON, any shape. |
+| Schema-constrained decoding | The provider only allows tokens that keep the output inside your schema. | Right keys and types, if supported. |
+
+Most major hosted providers and Ollama offer schema-constrained output, but support and limits (which JSON Schema features, which models) vary by provider and model. The details also depend on your client library. In the exercise, the AI SDK's OpenAI-compatible provider only sends the full schema to Ollama when it is created with `supportsStructuredOutputs: true`. Without that flag, `llama3.2` returned JSON with invented keys, and validation failed.
+
+That is why you **always validate**, even with constrained decoding. Validation is the line between "the model said so" and "my code can rely on it".
+
+## Schemas constrain shape, not truth
+
+A perfectly valid object can still be wrong. The model can pick `"low"` urgency for an outage or fill `company` with a guess. Some habits help:
+
+- **Allow "unknown".** Make fields nullable or add an `"unknown"` option. A required field without an escape hatch invites invention.
+- **Describe fields.** `.describe()` and `Field(description=...)` reach the model; use them for the rules a field name cannot carry.
+- **Keep schemas small.** Deeply nested schemas with dozens of fields fail more often. Split big extractions into steps.
+- **Decide what happens on failure.** Retry once, fall back to a human, or reject the input, but never pass a half-parsed object downstream.
+
+## Key takeaways
+
+- Define the output shape once, as a Zod or Pydantic schema.
+- Send the schema to the model, and use the provider's structured output support when it exists.
+- Validate every answer, and fail loudly when validation fails.
+- A valid shape is not a correct answer: check the values that matter.
+
+The exercise extracts the support request from the email above in Python and TypeScript, prints the validated object, and exits with an error if the model's answer does not match the schema.

@@ -1,0 +1,92 @@
+---
+module: 0
+order: 5
+title: "Modelos locales con Ollama"
+summary: "Ejecuta modelos abiertos en tu propia máquina con Ollama: instala y descarga modelos, llámalos por HTTP y compara la inferencia local con las API alojadas."
+published: true
+sourceHash: "bf17391366edba14"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/05-local-models-with-ollama"
+  accessPaths: "ollama"
+---
+
+[Ollama](https://ollama.com) ejecuta modelos de lenguaje abiertos en tu propia computadora y los sirve mediante una API HTTP local. Es la opción gratuita predeterminada para todos los ejercicios de este curso: sin cuenta, sin clave, sin factura por token, y tus datos nunca salen de tu máquina.
+
+## Por qué ejecutar un modelo en local
+
+Las API alojadas son la forma más sencilla de acceder a los modelos más potentes. Aun así, vale la pena tener un modelo local:
+
+- **Iteración gratuita.** Puedes ejecutar un prompt mil veces mientras aprendes, y no cuesta nada más que electricidad.
+- **Privacidad.** Los prompts y los documentos se quedan en tu máquina. Eso importa con los datos de clientes y con el código interno.
+- **Trabajo sin conexión.** Sigue funcionando en un avión o detrás de un firewall estricto.
+- **Una referencia real.** Si un modelo local pequeño ya resuelve tu tarea, quizá no necesites uno alojado grande.
+
+El compromiso es la capacidad. Un modelo de 3 mil millones de parámetros en una laptop es mucho más débil que un modelo alojado de frontera en razonamiento, documentos largos y seguimiento de instrucciones complejas. Usa modelos locales para aprender y para resolver tareas sencillas; recurre a un modelo alojado cuando la tarea lo requiera.
+
+## Instalar, descargar, ejecutar
+
+1. Instala Ollama desde [ollama.com](https://ollama.com). En macOS y Windows se inicia en segundo plano; en Linux, inícialo con `ollama serve`.
+2. Descarga los modelos del curso:
+
+   ```bash
+   ollama pull llama3.2          # chat model, about 2 GB
+   ollama pull nomic-embed-text  # embedding model, about 270 MB
+   ```
+
+3. Comprueba qué está instalado y prueba un prompt desde la terminal:
+
+   ```bash
+   ollama list
+   ollama run llama3.2 "In one sentence, what is a context window?"
+   ```
+
+Necesitas unos 8 GB de RAM para modelos de 3B. Una GPU, o una Mac con Apple Silicon, hace que la generación sea mucho más rápida, pero no es imprescindible.
+
+## Dos API en un mismo puerto
+
+Ollama escucha en `http://localhost:11434` y expone dos API:
+
+| API | Ruta | Úsala para |
+|-----|------|------------|
+| Nativa | `/api/...` | Tareas propias de Ollama: listar modelos (`/api/tags`), ver los modelos cargados (`/api/ps`), cargar y descargar |
+| Compatible con OpenAI | `/v1/...` | Chat y embeddings mediante LiteLLM, el AI SDK o cualquier cliente de OpenAI |
+
+El código de tu aplicación debería usar la ruta compatible con OpenAI a través de una biblioteca independiente del proveedor, como en la lección anterior. Así, el mismo código podrá hablar más adelante con un modelo alojado. Usa la API nativa solo para la gestión local, como aquí:
+
+```python
+import json
+import urllib.request
+
+with urllib.request.urlopen("http://localhost:11434/api/tags") as response:
+    for model in json.load(response)["models"]:
+        details = model["details"]
+        print(model["name"], details["parameter_size"], details["quantization_level"])
+```
+
+## Leer el nombre de un modelo
+
+`ollama list` y `/api/tags` te dicen más que el nombre. En una instalación típica verás algo así:
+
+| Modelo | Tamaño | Parámetros | Cuantización |
+|--------|--------|------------|--------------|
+| `llama3.2:latest` | 2.0 GB | 3.2B | Q4_K_M |
+| `nomic-embed-text:latest` | 0.3 GB | 137M | F16 |
+
+- **Los parámetros** son una medida aproximada de la capacidad y de la memoria que necesita el modelo.
+- **La cuantización** guarda cada peso con menos bits. `Q4` significa unos 4 bits por peso en lugar de 16, así que el modelo es unas cuatro veces más pequeño y más rápido, con una pequeña pérdida de calidad.
+- **La etiqueta** después de los dos puntos elige una variante. `latest` es la predeterminada; etiquetas como `llama3.2:1b` eligen un tamaño menor.
+
+## Arranques en frío y la ventana de contexto
+
+Dos comportamientos de Ollama sorprenden a casi todo el mundo.
+
+**Arranques en frío.** Ollama carga un modelo en memoria con la primera solicitud y lo descarga tras unos minutos de inactividad. La primera solicitud después de una pausa espera a que termine la carga, a menudo unos segundos antes del primer token. Las solicitudes siguientes empiezan casi de inmediato. Cuando midas la latencia, mide las solicitudes en caliente por separado de las solicitudes en frío.
+
+**Una ventana de contexto más pequeña de la que admite el modelo.** Ollama asigna a cada modelo una ventana predeterminada de unos pocos miles de tokens, incluso cuando el modelo admite muchos más. Un prompt más largo se recorta sin ningún error, como viste en la lección sobre tokens. Amplía la ventana con la opción `num_ctx` cuando la necesites, y recuerda que una ventana más grande usa más memoria.
+
+## El playground de este sitio
+
+El playground del navegador que aparece en algunas lecciones también llama a tu Ollama local. Una página del navegador solo puede llamar a Ollama si Ollama permite la dirección del sitio, así que lo inicias con `OLLAMA_ORIGINS` configurado con el sitio, como explica el README de los laboratorios. Los ejercicios de terminal no necesitan este paso.
+
+En el ejercicio listas los modelos instalados en tu Ollama y cronometras el mismo prompt dos veces: justo después de descargar el modelo de la memoria y de nuevo cuando ya está cargado.

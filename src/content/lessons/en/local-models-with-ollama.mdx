@@ -1,0 +1,91 @@
+---
+module: 0
+order: 5
+title: "Local Models with Ollama"
+summary: "Run open models on your own machine with Ollama: install and pull models, call them over HTTP, and weigh local inference against hosted APIs."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/05-local-models-with-ollama"
+  accessPaths: "ollama"
+---
+
+[Ollama](https://ollama.com) runs open language models on your own computer and serves them over a local HTTP API. It is the free default for every exercise in this course: no account, no key, no per-token bill, and your data never leaves your machine.
+
+## Why run a model locally
+
+Hosted APIs are the easiest way to reach the strongest models. A local model is worth having anyway:
+
+- **Free iteration.** You can run a prompt a thousand times while you learn, and it costs nothing but electricity.
+- **Privacy.** Prompts and documents stay on your machine. That matters for client data and for internal code.
+- **Offline work.** It keeps working on a plane or behind a strict firewall.
+- **A real baseline.** If a small local model already solves your task, you may not need a large hosted one.
+
+The tradeoff is capability. A 3-billion-parameter model on a laptop is far weaker than a frontier hosted model at reasoning, long documents, and following complex instructions. Use local models to learn and to handle simple tasks; reach for a hosted model when the task needs it.
+
+## Install, pull, run
+
+1. Install Ollama from [ollama.com](https://ollama.com). On macOS and Windows it starts in the background; on Linux, start it with `ollama serve`.
+2. Download the course models:
+
+   ```bash
+   ollama pull llama3.2          # chat model, about 2 GB
+   ollama pull nomic-embed-text  # embedding model, about 270 MB
+   ```
+
+3. Check what is installed and try one prompt from the terminal:
+
+   ```bash
+   ollama list
+   ollama run llama3.2 "In one sentence, what is a context window?"
+   ```
+
+You need about 8 GB of RAM for 3B models. A GPU, or an Apple Silicon Mac, makes generation much faster, but it is not required.
+
+## Two APIs on one port
+
+Ollama listens on `http://localhost:11434` and exposes two APIs:
+
+| API | Path | Use it for |
+|-----|------|------------|
+| Native | `/api/...` | Ollama-specific tasks: list models (`/api/tags`), see loaded models (`/api/ps`), load and unload |
+| OpenAI-compatible | `/v1/...` | Chat and embeddings through LiteLLM, the AI SDK, or any OpenAI client |
+
+Your application code should use the OpenAI-compatible path through a provider-agnostic library, as in the previous lesson. That way the same code later talks to a hosted model. Use the native API only for local management, like this:
+
+```python
+import json
+import urllib.request
+
+with urllib.request.urlopen("http://localhost:11434/api/tags") as response:
+    for model in json.load(response)["models"]:
+        details = model["details"]
+        print(model["name"], details["parameter_size"], details["quantization_level"])
+```
+
+## Reading a model name
+
+`ollama list` and `/api/tags` tell you more than the name. On a typical setup you see something like this:
+
+| Model | Size | Parameters | Quantization |
+|-------|------|------------|--------------|
+| `llama3.2:latest` | 2.0 GB | 3.2B | Q4_K_M |
+| `nomic-embed-text:latest` | 0.3 GB | 137M | F16 |
+
+- **Parameters** are a rough measure of capability and of the memory the model needs.
+- **Quantization** stores each weight in fewer bits. `Q4` means about 4 bits per weight instead of 16, so the model is about four times smaller and faster, with a small loss in quality.
+- **The tag** after the colon picks a variant. `latest` is the default; tags like `llama3.2:1b` pick a smaller size.
+
+## Cold starts and the context window
+
+Two Ollama behaviors surprise almost everyone.
+
+**Cold starts.** Ollama loads a model into memory on the first request and unloads it after a few idle minutes. The first request after a pause waits for the load, often a few seconds before the first token. Later requests start almost at once. When you measure latency, measure warm requests separately from cold ones.
+
+**A smaller context window than the model supports.** Ollama gives each model a default window of a few thousand tokens, even when the model supports far more. A longer prompt is trimmed without an error, as you saw in the tokens lesson. Raise the window with the `num_ctx` option when you need it, and remember that a bigger window uses more memory.
+
+## The playground on this site
+
+The in-browser playground in some lessons also calls your local Ollama. A browser page may only call Ollama if Ollama allows the site's address, so you start it with `OLLAMA_ORIGINS` set to the site, as the labs README explains. The terminal exercises do not need this step.
+
+In the exercise you list the models installed in your Ollama and time the same prompt twice: right after unloading the model, and again once it is in memory.

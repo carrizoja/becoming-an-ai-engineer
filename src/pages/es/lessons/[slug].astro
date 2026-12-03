@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import LessonPageView from '../../../components/LessonPageView.astro';
+import { getLessonPath, getLocalizedLessonSequence } from '../../../lib/catalog';
+import { computeFileSourceHash, getTranslationStatus } from '../../../lib/source-hash';
+
+export async function getStaticPaths() {
+  const [allModules, allLessons] = await Promise.all([
+    getCollection('modules'),
+    getCollection('lessons'),
+  ]);
+
+  const englishFiles = new Map(
+    allLessons.flatMap((entry) =>
+      entry.id.startsWith('en/') && entry.filePath ? [[entry.id.slice(3), entry.filePath]] : []
+    )
+  );
+
+  return Promise.all(
+    getLocalizedLessonSequence(allModules, allLessons, 'es').map(async (item) => {
+      const englishFile = englishFiles.get(item.lesson.slug);
+      const isOutdated =
+        !item.lesson.isFallback &&
+        englishFile !== undefined &&
+        getTranslationStatus(item.lesson.sourceHash, await computeFileSourceHash(englishFile)) ===
+          'outdated';
+
+      return { params: { slug: item.lesson.slug }, props: { ...item, isOutdated } };
+    })
+  );
+}
+
+const { lesson, module, previous, next, isOutdated } = Astro.props;
+const alternateLinks = [
+  { hreflang: 'en-US', href: getLessonPath(lesson.slug, 'en') },
+  ...(lesson.isFallback ? [] : [{ hreflang: 'es', href: getLessonPath(lesson.slug, 'es') }]),
+];
+---
+
+<LessonPageView
+  locale="es"
+  lesson={lesson}
+  module={module}
+  previous={previous}
+  next={next}
+  alternateLinks={alternateLinks}
+  isFallback={lesson.isFallback}
+  isOutdated={isOutdated}
+/>

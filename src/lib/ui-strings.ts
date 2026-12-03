@@ -1,0 +1,148 @@
+import type { Locale } from './catalog';
+
+const en = {
+  siteTitle: 'Becoming an AI Engineer',
+  homeIntro: 'Hands-on foundations for fullstack engineers learning AI engineering in public.',
+  learningInPublicHeading: 'Learning in public',
+  learningInPublicLead:
+    'I am not an AI expert teaching from the summit. I am a fullstack engineer becoming an AI engineer one module at a time, and I write each lesson right after building its project.',
+  learningInPublicProof:
+    'Every lesson links to working code you can run for free with Ollama, so you can check the work instead of taking my word for it. When I get something wrong, the fix happens in the open.',
+  courseModulesHeading: 'Course Modules',
+  modulePrefix: 'Module',
+  lessonsHeading: 'Lessons',
+  breadcrumbsLabel: 'Breadcrumbs',
+  courseHomeLabel: 'Course Home',
+  lessonSequenceLabel: 'Lesson sequence',
+  previousLessonLabel: 'Previous lesson',
+  nextLessonLabel: 'Next lesson',
+  skipToContent: 'Skip to main content',
+  primaryNavLabel: 'Primary',
+  curriculumNavLink: 'Curriculum',
+  otherLanguageName: 'Español',
+  translationPendingNotice:
+    'The translation of this lesson is not available yet. Showing the original English version.',
+  translationOutdatedNotice: 'The English version of this lesson is newer than this translation.',
+  readEnglishVersion: 'Read the English version',
+  playgroundHeading: 'Try it',
+  playgroundProviderLabel: 'Provider',
+  playgroundModelLabel: 'Model',
+  playgroundPromptLabel: 'Prompt',
+  playgroundRun: 'Run',
+  playgroundRunning: 'Running…',
+  playgroundStop: 'Stop',
+  playgroundResponseLabel: 'Response',
+  playgroundApiKeyLabel: 'API key',
+  playgroundClearKey: 'Clear key',
+  playgroundKeyNotice:
+    'Your key is kept only in this browser tab (sessionStorage) and sent only to {provider}. It is deleted when you close the tab.',
+  errorInvalidKey: 'The provider rejected your API key. Check that it is correct and active.',
+  errorRateLimit:
+    'The provider is rate limiting your requests. Wait a moment and try again, or check your plan limits.',
+  errorModelNotFound: 'The provider does not know model "{model}". Check the model name.',
+  errorOllamaModelNotFound: 'Ollama does not have model "{model}" yet. Download it with:',
+  errorNetwork: 'Could not reach the provider. Check your internet connection and try again.',
+  errorProvider: 'The provider returned an error. Try again in a moment.',
+  ollamaUnreachable: 'Could not reach Ollama on this computer.',
+  ollamaStepStart: 'Install Ollama from ollama.com and start it:',
+  ollamaStepPull: 'Download the model:',
+  ollamaStepOrigin: 'Allow this site to call Ollama, then restart it:',
+  useHostedProvider: 'Use a hosted provider with my own key',
+  footerText: 'Open-source AI engineering curriculum built while learning in public.',
+  exerciseHeading: 'Hands-On Exercise',
+  exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
+  exerciseAccessLabel: 'Supported LLM access paths:',
+  exerciseRepoLinkText: 'Open exercise in public repository',
+} as const;
+
+export type UiStringKey = keyof typeof en;
+export type UiStrings = Record<UiStringKey, string>;
+
+const es: UiStrings = {
+  siteTitle: 'Convirtiéndome en ingeniero de IA',
+  homeIntro:
+    'Fundamentos prácticos para ingenieros fullstack que aprenden ingeniería de IA en público.',
+  learningInPublicHeading: 'Aprendiendo en público',
+  learningInPublicLead:
+    'No soy un experto en IA enseñando desde la cima. Soy un ingeniero fullstack que se está convirtiendo en ingeniero de IA, módulo a módulo, y escribo cada lección justo después de construir su proyecto.',
+  learningInPublicProof:
+    'Cada lección enlaza a código que funciona y que puedes ejecutar gratis con Ollama, así que puedes comprobar el trabajo en lugar de creer en mi palabra. Cuando me equivoque, la corrección se hará a la vista de todos.',
+  courseModulesHeading: 'Módulos del curso',
+  modulePrefix: 'Módulo',
+  lessonsHeading: 'Lecciones',
+  breadcrumbsLabel: 'Ruta de navegación',
+  courseHomeLabel: 'Inicio del curso',
+  lessonSequenceLabel: 'Secuencia de lecciones',
+  previousLessonLabel: 'Lección anterior',
+  nextLessonLabel: 'Siguiente lección',
+  skipToContent: 'Saltar al contenido principal',
+  primaryNavLabel: 'Principal',
+  curriculumNavLink: 'Plan de estudios',
+  otherLanguageName: 'English',
+  translationPendingNotice:
+    'La traducción al español de esta lección aún no está disponible. Se muestra la versión original en inglés.',
+  translationOutdatedNotice:
+    'La versión en inglés de esta lección es más reciente que esta traducción.',
+  readEnglishVersion: 'Leer la versión en inglés',
+  playgroundHeading: 'Pruébalo',
+  playgroundProviderLabel: 'Proveedor',
+  playgroundModelLabel: 'Modelo',
+  playgroundPromptLabel: 'Prompt',
+  playgroundRun: 'Ejecutar',
+  playgroundRunning: 'Ejecutando…',
+  playgroundStop: 'Detener',
+  playgroundResponseLabel: 'Respuesta',
+  playgroundApiKeyLabel: 'Clave de API',
+  playgroundClearKey: 'Borrar clave',
+  playgroundKeyNotice:
+    'Tu clave se guarda solo en esta pestaña del navegador (sessionStorage) y se envía únicamente a {provider}. Se borra al cerrar la pestaña.',
+  errorInvalidKey: 'El proveedor rechazó tu clave de API. Comprueba que sea correcta y esté activa.',
+  errorRateLimit:
+    'El proveedor está limitando tus solicitudes. Espera un momento y vuelve a intentarlo, o revisa los límites de tu plan.',
+  errorModelNotFound: 'El proveedor no conoce el modelo "{model}". Revisa el nombre del modelo.',
+  errorOllamaModelNotFound: 'Ollama aún no tiene el modelo "{model}". Descárgalo con:',
+  errorNetwork: 'No se pudo conectar con el proveedor. Revisa tu conexión a internet y vuelve a intentarlo.',
+  errorProvider: 'El proveedor devolvió un error. Vuelve a intentarlo en un momento.',
+  ollamaUnreachable: 'No se pudo conectar con Ollama en este equipo.',
+  ollamaStepStart: 'Instala Ollama desde ollama.com e inícialo:',
+  ollamaStepPull: 'Descarga el modelo:',
+  ollamaStepOrigin: 'Permite que este sitio llame a Ollama y luego reinícialo:',
+  useHostedProvider: 'Usar un proveedor alojado con mi propia clave',
+  footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
+  exerciseHeading: 'Ejercicio práctico',
+  exerciseDescription:
+    'Ejecuta el ejercicio complementario en tu entorno y verifica el comportamiento del modelo.',
+  exerciseAccessLabel: 'Rutas de acceso a LLM compatibles:',
+  exerciseRepoLinkText: 'Abrir ejercicio en el repositorio público',
+};
+
+export const uiStrings: Record<Locale, UiStrings> = { en, es };
+
+export function getUiStrings(locale: Locale): UiStrings {
+  return uiStrings[locale];
+}
+
+export interface MissingUiKey {
+  key: string;
+  missingIn: string;
+}
+
+/** Lists every key that is absent or empty in at least one language. */
+export function findMissingKeys(
+  dictionaries: Record<string, Record<string, string>>
+): MissingUiKey[] {
+  const languages = Object.keys(dictionaries);
+  const allKeys = new Set(languages.flatMap((lang) => Object.keys(dictionaries[lang])));
+  const missing: MissingUiKey[] = [];
+
+  for (const key of allKeys) {
+    for (const lang of languages) {
+      const value = dictionaries[lang][key];
+      if (typeof value !== 'string' || value.trim() === '') {
+        missing.push({ key, missingIn: lang });
+      }
+    }
+  }
+
+  return missing;
+}

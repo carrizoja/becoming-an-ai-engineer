@@ -1,0 +1,93 @@
+---
+module: 0
+order: 2
+title: "Tokens y ventanas de contexto"
+summary: "Observa cómo el texto se convierte en tokens de subpalabras y calcula presupuestos de contexto reales para prompts, documentos recuperados y respuestas del modelo."
+published: true
+sourceHash: "d7fa821b37706a38"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/02-tokens-and-context-windows"
+  accessPaths: "both"
+---
+
+Los modelos nunca leen directamente caracteres ni palabras sin procesar. Un tokenizador divide el texto de entrada en unidades de subpalabras: las palabras comunes se mantienen enteras, mientras que los identificadores poco frecuentes, los símbolos de código y las frases en varios idiomas se dividen en varios tokens.
+
+Los tokens son la unidad de todo lo que pagas: precio, latencia y cuánto cabe en una solicitud. Si razonas en palabras o caracteres, tus estimaciones fallarán justo donde más duele.
+
+## Cómo el texto se convierte en tokens
+
+Un tokenizador tiene un vocabulario fijo, a menudo de 100,000 a 200,000 entradas, aprendido de los datos de entrenamiento. Las cadenas frecuentes tienen su propia entrada; las cadenas poco frecuentes se construyen a partir de piezas más pequeñas.
+
+| Texto | Cómo podría dividirse | Tokens |
+|-------|-----------------------|--------|
+| `the` | `the` | 1 |
+| `tokenization` | `token` `ization` | 2 |
+| `getUserById` | `get` `User` `By` `Id` | 4 |
+| `3f2b9c1e-7d4a` | `3` `f` `2` `b` `9` `c` `1` `e` `-` `7` `d` `4` `a` | muchos |
+
+La división exacta depende del modelo. Llama, GPT, Claude y Gemini incluyen cada uno su propio tokenizador, así que el mismo texto tiene un número de tokens distinto en cada uno.
+
+Dos reglas prácticas se cumplen en todos ellos:
+
+- **La prosa en inglés tiene un promedio de unos cuatro caracteres por token.** Úsalo solo para estimaciones aproximadas.
+- **El código, el texto en otros idiomas y los identificadores aleatorios cuestan más.** El español suele necesitar bastantes más tokens que la misma idea en inglés, y un UUID puede costar casi un token por carácter.
+
+## Presupuestar la ventana de contexto
+
+La ventana de contexto (*context window*) es el número máximo de tokens que un modelo puede manejar en una solicitud: entrada y salida juntas.
+
+Cada solicitud reparte una única ventana de contexto fija entre las instrucciones del sistema, el historial de la conversación, el material de referencia recuperado y la respuesta generada. Llevar la cuenta de los tokens desde el principio evita truncamientos silenciosos y latencias descontroladas.
+
+```python
+# Estima si una solicitud cabe holgadamente en el presupuesto de contexto del modelo de destino.
+def fits_context_budget(prompt_tokens: int, max_output_tokens: int, context_limit: int) -> bool:
+    return (prompt_tokens + max_output_tokens) <= context_limit
+```
+
+Un presupuesto realista para un asistente de soporte con una ventana de 16,000 tokens podría verse así:
+
+| Parte | Tokens |
+|-------|--------|
+| Instrucciones del sistema | 800 |
+| Historial de la conversación | 3,000 |
+| Documentos recuperados | 8,000 |
+| Reservado para la respuesta | 1,000 |
+| Margen de seguridad | 3,200 |
+
+El margen no es desperdicio. Los recuentos de tokens basados en una estimación aproximada se desvían, los usuarios pegan mensajes largos y el historial no deja de crecer.
+
+## Cuenta los tokens de forma fiable
+
+El recuento más fiable viene del propio proveedor: cada respuesta informa cuántos tokens de entrada y de salida usó.
+
+```ts
+import { generateText } from 'ai';
+
+// usage.inputTokens es el recuento propio del proveedor, después de aplicar su plantilla de chat.
+const { usage } = await generateText({ model, prompt: longDocument, maxOutputTokens: 1 });
+console.log(usage.inputTokens);
+```
+
+Observa que incluso un mensaje de una sola palabra cuesta más de un token. Los modelos de chat envuelven cada mensaje en una plantilla con marcadores de rol, y esos marcadores también son tokens.
+
+## Cuando el presupuesto se desborda
+
+Lo que ocurre cuando una solicitud es demasiado grande depende de dónde se ejecuta el modelo, y la diferencia importa:
+
+- **Los proveedores alojados** suelen rechazar la solicitud con un error. Molesto, pero visible.
+- **Ollama** usa una ventana más pequeña de la que admite el modelo a menos que aumentes su ajuste `num_ctx`, y recorta un prompt que no cabe **sin lanzar ningún error**. El modelo responde entonces a partir de un prompt incompleto, y nada en tus logs lo indica.
+
+Verás el segundo caso en el ejercicio: el recuento de tokens de un prompt largo se detiene exactamente en el tamaño de la ventana.
+
+## Una ventana más grande no es gratis
+
+Los modelos modernos anuncian ventanas de 128,000 tokens o más. Es útil, pero no elimina la necesidad de presupuestar:
+
+- **El costo crece con la entrada.** Enviar 100,000 tokens en cada turno es caro, incluso con precios por token bajos.
+- **La latencia crece con la entrada.** El modelo debe procesar cada token antes de escribir el primero.
+- **La atención es desigual.** Los modelos suelen aprovechar mejor la información al principio y al final de un prompt largo que la que queda enterrada en el medio.
+
+Envía lo que la tarea necesita, mídelo y deja un margen.
+
+En el ejercicio le pides al proveedor que cuente los tokens de textos de la misma longitud y luego compruebas un prompt que crece frente a un presupuesto de contexto.

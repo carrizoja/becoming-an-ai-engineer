@@ -35,8 +35,23 @@ The playground is a React component hydrated only when visible (`client:visible`
 - Alternative: hand-written fetch per provider — duplicates streaming and error handling per provider, and teaches less of the abstraction the course recommends.
 - Alternative: a server proxy — contradicts the no-cost, keys-stay-local decision.
 
+### Spike results (task 4.1, 2026-12-03)
+CORS preflights (`OPTIONS`, `Origin: https://example.com`) against each provider's streaming endpoint:
+
+| Provider | Endpoint | Browser access | Notes |
+|----------|----------|----------------|-------|
+| OpenAI | `api.openai.com/v1/responses`, `/v1/chat/completions` | Allowed | Key sent as `Authorization: Bearer`. |
+| Anthropic | `api.anthropic.com/v1/messages` | Allowed | Requires the `anthropic-dangerous-direct-browser-access: true` header. |
+| Google Gemini | `generativelanguage.googleapis.com/v1beta/...:streamGenerateContent` | Allowed | Key sent as `x-goog-api-key`. |
+| Groq, Mistral, OpenRouter | chat completions endpoints | Allowed | Verified, not offered at launch. |
+| Ollama | `localhost:11434/v1/chat/completions` | Allowed for `localhost` origins only | A non-local origin gets `403` until the learner sets `OLLAMA_ORIGINS` to the site's origin. |
+
+**Chosen providers at launch:** Ollama (default), OpenAI, Anthropic, Google Gemini.
+
+**Ollama through its OpenAI-compatible API.** The community `ollama-ai-provider-v2` requires zod 4, which conflicts with Astro 5's zod 3. The playground uses `@ai-sdk/openai-compatible` against `http://localhost:11434/v1` instead: no extra dependency, and it shows learners that "OpenAI-compatible" is a real interoperability layer.
+
 ### API keys in sessionStorage, read only at request time
-Keys are stored in `sessionStorage` under a playground-specific key, read when a request is built, and never placed in URLs, logs, analytics events, or error messages. The site ships no analytics at launch, which keeps the "only the provider receives the key" guarantee simple to verify. A Content Security Policy `connect-src` limited to `localhost` Ollama and the supported provider API hosts enforces it at the browser level.
+Keys are stored in `sessionStorage` under a playground-specific key, read when a request is built, and never placed in URLs, logs, analytics events, or error messages. The site ships no analytics at launch, which keeps the "only the provider receives the key" guarantee simple to verify. A Content Security Policy (meta tag) sets `default-src 'self'`, `img-src 'self' data:`, `form-action 'self'`, and `object-src 'none'`, and opens `connect-src` only to `localhost` Ollama and the supported provider API hosts, so fetch, image beacons, and form posts cannot carry the key elsewhere. The key input is uncontrolled so React never mirrors the key into the page HTML, and the SDK's default error logging is disabled because provider errors can echo the key. Residual risk: inline scripts stay allowed (Astro hydrates islands inline), and CSP cannot stop a script from navigating the page to another URL; minimal client dependencies and the lockfile remain the defense there.
 - Alternative: `localStorage` — persists across sessions, which the spec forbids.
 - Alternative: memory only — lost on every navigation between lessons; poor experience.
 

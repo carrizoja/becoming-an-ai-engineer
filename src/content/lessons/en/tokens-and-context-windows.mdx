@@ -1,0 +1,92 @@
+---
+module: 0
+order: 2
+title: "Tokens and Context Windows"
+summary: "Inspect how text turns into subword tokens and calculate real context budgets for prompts, retrieved documents, and model completions."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/02-tokens-and-context-windows"
+  accessPaths: "both"
+---
+
+Models never read raw characters or words directly. A tokenizer splits input text into subword units—common words stay whole while rare identifiers, code symbols, and multilingual phrases break into multiple tokens.
+
+Tokens are the unit of everything you pay for: price, latency, and how much fits in one request. If you reason in words or characters, your estimates will be wrong in exactly the places that hurt.
+
+## How text becomes tokens
+
+A tokenizer has a fixed vocabulary, often 100,000 to 200,000 entries, learned from training data. Frequent strings get their own entry; rare strings are built from smaller pieces.
+
+| Text | How it might split | Tokens |
+|------|--------------------|--------|
+| `the` | `the` | 1 |
+| `tokenization` | `token` `ization` | 2 |
+| `getUserById` | `get` `User` `By` `Id` | 4 |
+| `3f2b9c1e-7d4a` | `3` `f` `2` `b` `9` `c` `1` `e` `-` `7` `d` `4` `a` | many |
+
+The exact split depends on the model. Llama, GPT, Claude, and Gemini each ship their own tokenizer, so the same text has a different token count on each.
+
+Two practical rules hold across all of them:
+
+- **English prose averages about four characters per token.** Use that only for rough estimates.
+- **Code, non-English text, and random IDs cost more.** Spanish usually needs noticeably more tokens than the same idea in English, and a UUID can cost close to one token per character.
+
+## Budgeting the context window
+
+The context window is the maximum number of tokens a model can handle in one request: input and output together.
+
+Every request shares one fixed context window across system instructions, conversation history, retrieved reference material, and the generated reply. Tracking token counts early prevents silent truncation and runaway latency.
+
+```python
+# Estimate whether a request fits comfortably inside the target model's context budget.
+def fits_context_budget(prompt_tokens: int, max_output_tokens: int, context_limit: int) -> bool:
+    return (prompt_tokens + max_output_tokens) <= context_limit
+```
+
+A realistic budget for a support assistant on a 16,000-token window might look like this:
+
+| Part | Tokens |
+|------|--------|
+| System instructions | 800 |
+| Conversation history | 3,000 |
+| Retrieved documents | 8,000 |
+| Reserved for the reply | 1,000 |
+| Safety margin | 3,200 |
+
+The margin is not waste. Token counts from a rough estimate drift, users paste long messages, and history keeps growing.
+
+## Count tokens the reliable way
+
+The most reliable count comes from the provider itself: every response reports how many input and output tokens it used.
+
+```ts
+import { generateText } from 'ai';
+
+// usage.inputTokens is the provider's own count, after its chat template is applied.
+const { usage } = await generateText({ model, prompt: longDocument, maxOutputTokens: 1 });
+console.log(usage.inputTokens);
+```
+
+Notice that even a one-word message costs more than one token. Chat models wrap every message in a template with role markers, and those markers are tokens too.
+
+## When the budget overflows
+
+What happens when a request is too big depends on where the model runs, and the difference matters:
+
+- **Hosted providers** usually reject the request with an error. Annoying, but visible.
+- **Ollama** uses a smaller window than the model supports unless you raise its `num_ctx` setting, and it trims a prompt that does not fit **without raising an error**. The model then answers from an incomplete prompt, and nothing in your logs says so.
+
+You will see the second case in the exercise: the token count of a long prompt stops at exactly the window size.
+
+## A bigger window is not free
+
+Modern models advertise windows of 128,000 tokens or more. That is useful, but it does not remove the need to budget:
+
+- **Cost grows with input.** Sending 100,000 tokens on every turn is expensive, even at low per-token prices.
+- **Latency grows with input.** The model must process every token before it writes the first one.
+- **Attention is uneven.** Models tend to use information at the start and end of a long prompt better than information buried in the middle.
+
+Send what the task needs, measure it, and keep a margin.
+
+In the exercise you ask the provider to count tokens for texts of the same length, then check a growing prompt against a context budget.

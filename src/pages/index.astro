@@ -1,0 +1,14 @@
+---
+import { getCollection } from 'astro:content';
+import CourseHomePage from '../components/CourseHomePage.astro';
+import { getCourseHomePath, getPublishedModules } from '../lib/catalog';
+
+const allModules = await getCollection('modules');
+const publishedModules = getPublishedModules(allModules, 'en');
+const alternateLinks = [
+  { hreflang: 'en-US', href: getCourseHomePath('en') },
+  { hreflang: 'es', href: getCourseHomePath('es') },
+];
+---
+
+<CourseHomePage locale="en" modules={publishedModules} alternateLinks={alternateLinks} />

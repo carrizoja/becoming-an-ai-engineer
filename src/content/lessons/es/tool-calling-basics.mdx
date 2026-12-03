@@ -1,0 +1,107 @@
+---
+module: 1
+order: 4
+title: "Fundamentos de tool calling"
+summary: "Deja que un modelo solicite tus funciones con argumentos tipados, ejecútalas en tu código y devuelve los resultados para obtener una respuesta fundamentada."
+published: true
+sourceHash: "d363a06321242476"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-01-prompt-engineering/04-tool-calling-basics"
+  accessPaths: "both"
+---
+
+Un modelo solo conoce lo que había en sus datos de entrenamiento y lo que pones en el prompt. No sabe el tiempo que hace hoy, el estado del pedido de tu cliente ni el resultado de `17.3 * 412`. El **tool calling** (llamada a herramientas, también conocido como function calling) permite que el modelo pida esa información a tu código de forma estructurada y después use la respuesta.
+
+La idea clave: **el modelo nunca ejecuta nada.** Devuelve una solicitud, y tu programa decide qué hacer con ella.
+
+## El problema: suposiciones con aplomo
+
+Pregúntale a un modelo "¿Debería llevar paraguas hoy en Lisboa?" sin herramientas, y tiene dos opciones: admitir que no lo sabe o adivinar. Muchos modelos adivinan, y con fluidez. La respuesta suena igual en ambos casos, y ese es exactamente el problema.
+
+Podrías obtener tú mismo el pronóstico y pegarlo en cada prompt. Eso funciona cuando sabes de antemano qué datos necesita una solicitud. Cuando el usuario puede preguntar por cualquier ciudad, cualquier pedido o cualquier cuenta, necesitas que el modelo diga qué necesita.
+
+## Cómo funciona una llamada a herramienta
+
+Una herramienta (tool) es una función que describes al modelo: un nombre, una descripción y un JSON Schema para sus argumentos. El flujo tiene cuatro pasos:
+
+1. Envías el mensaje del usuario junto con las descripciones de las herramientas.
+2. El modelo responde con una **tool call** (llamada a herramienta) en lugar de texto: `get_weather({"city": "Lisbon"})`.
+3. Tu código ejecuta la función y devuelve el resultado como un mensaje `tool`.
+4. El modelo lee el resultado y escribe la respuesta final, o pide otra herramienta.
+
+Los pasos 2 y 3 pueden repetirse. Ese bucle es la semilla de cada agente que construirás más adelante en este curso.
+
+## Herramientas en TypeScript
+
+El helper `tool()` del AI SDK recibe una descripción, un schema de Zod para la entrada y una función `execute`. `stopWhen` ejecuta el bucle por ti:
+
+```ts
+import { generateText, isStepCount, tool } from 'ai';
+import { z } from 'zod';
+
+const getWeather = tool({
+  description: "Get today's weather forecast for a city.",
+  inputSchema: z.object({ city: z.string().describe('City name, e.g. Lisbon') }),
+  execute: async ({ city }) => fetchForecast(city), // your code
+});
+
+const result = await generateText({
+  model,
+  instructions: 'You are a concise travel assistant. Use tools for facts you do not know.',
+  prompt: 'Should I bring an umbrella in Lisbon today?',
+  tools: { getWeather },
+  stopWhen: isStepCount(3), // tool call, result, answer, and a safety limit
+});
+
+console.log(result.text);
+```
+
+## Herramientas en Python
+
+Con LiteLLM pasas las definiciones de las herramientas en el formato de OpenAI y escribes el bucle tú mismo. Son unas pocas líneas más, y muestra exactamente lo que el SDK hace por ti:
+
+```python
+messages = [{"role": "user", "content": "Should I bring an umbrella in Lisbon today?"}]
+
+for _ in range(3):  # never loop forever
+    message = completion(model=MODEL, messages=messages, tools=TOOLS).choices[0].message
+    if not message.tool_calls:
+        print(message.content)
+        break
+    messages.append(message.model_dump())
+    for call in message.tool_calls:
+        args = json.loads(call.function.arguments)
+        result = REGISTRY[call.function.name](**args)
+        messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
+```
+
+Con `llama3.2` y un stub que devuelve lluvia, 16 °C y un 80 % de probabilidad de lluvia para Lisboa, ambas versiones hicieron una llamada, `get_weather({"city": "Lisbon"})`, y respondieron: "I would recommend bringing an umbrella... there is a 80% chance of rain." Esos números solo existen en el resultado de la herramienta. Así se ve una respuesta fundamentada en datos (grounding).
+
+## Escribir buenas herramientas
+
+El modelo elige las herramientas leyendo sus nombres, descripciones y schemas. Trátalos como texto del prompt:
+
+| Haz | Por qué |
+|-----|---------|
+| Usa un nombre claro de verbo y sustantivo: `get_weather`, `search_orders` | El nombre es la primera pista de lo que hace la herramienta. |
+| Indica en la descripción cuándo usarla | "Úsala para las condiciones actuales, no para promedios climáticos." |
+| Mantén pocos argumentos y tipados; usa enums cuando puedas | Menos formas de hacer mal la llamada. |
+| Devuelve JSON compacto, solo con los campos necesarios | Los resultados vuelven a la ventana de contexto y cuestan tokens. |
+| Devuelve los errores como datos: `{"error": "unknown city"}` | El modelo puede recuperarse o avisar al usuario, en lugar de que tu bucle falle. |
+
+## Compromisos y riesgos
+
+- **Latencia y coste.** Cada ida y vuelta con una herramienta es otra llamada al modelo. Un bucle de tres pasos cuesta aproximadamente tres peticiones.
+- **Los modelos pequeños llaman mal a las herramientas.** Pueden llamar a una herramienta para "¿Cuál es la capital de Portugal?", pasar argumentos de tipos incorrectos o inventar el nombre de una herramienta. Valida los argumentos (el schema ayuda) y maneja los nombres desconocidos.
+- **Las herramientas actúan con tus permisos.** Una herramienta que lee datos tiene poco riesgo. Una herramienta que envía correos, borra filas o gasta dinero necesita confirmación, límites y registro. Recuerda que los argumentos de las herramientas pueden estar moldeados por entradas de usuario no confiables: el mismo riesgo de inyección que viste en Anatomía de un prompt.
+- **Limita siempre el bucle.** Un modelo confundido puede pedir herramientas indefinidamente. `stopWhen` y `range(3)` no son opcionales.
+
+## Puntos clave
+
+- El modelo solicita una llamada a herramienta; tu código la ejecuta y devuelve el resultado.
+- Describe las herramientas con nombres claros, descripciones y schemas tipados.
+- Repite el bucle hasta que el modelo responda con texto, con un límite estricto de pasos.
+- Trata las herramientas que modifican cosas como operaciones privilegiadas.
+
+El ejercicio implementa el ejemplo del tiempo en Python (bucle manual) y TypeScript (`stopWhen`) e imprime cada llamada a herramienta antes de la respuesta final.

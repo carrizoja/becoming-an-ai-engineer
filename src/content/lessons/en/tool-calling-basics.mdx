@@ -1,0 +1,106 @@
+---
+module: 1
+order: 4
+title: "Tool Calling Basics"
+summary: "Let a model request your functions with typed arguments, run them in your code, and feed the results back for a grounded answer."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-01-prompt-engineering/04-tool-calling-basics"
+  accessPaths: "both"
+---
+
+A model only knows what was in its training data and what you put in the prompt. It does not know today's weather, your customer's order status, or the result of `17.3 * 412`. **Tool calling** (also called function calling) lets the model ask your code for that information in a structured way, then use the answer.
+
+The key idea: **the model never runs anything.** It returns a request, your program decides what to do with it.
+
+## The problem: confident guesses
+
+Ask a model "Should I bring an umbrella in Lisbon today?" with no tools, and it has two options: admit it does not know, or guess. Many models guess, fluently. The answer sounds the same either way, which is exactly the problem.
+
+You could fetch the forecast yourself and paste it into every prompt. That works when you know in advance which data a request needs. When the user can ask about any city, any order, or any account, you need the model to say what it needs.
+
+## How a tool call works
+
+A tool is a function you describe to the model: a name, a description, and a JSON Schema for its arguments. The flow has four steps:
+
+1. You send the user's message plus the tool descriptions.
+2. The model replies with a **tool call** instead of text: `get_weather({"city": "Lisbon"})`.
+3. Your code runs the function and sends the result back as a `tool` message.
+4. The model reads the result and writes the final answer, or asks for another tool.
+
+Steps 2 and 3 can repeat. That loop is the seed of every agent you will build later in this course.
+
+## Tools in TypeScript
+
+The AI SDK's `tool()` helper takes a description, a Zod schema for the input, and an `execute` function. `stopWhen` runs the loop for you:
+
+```ts
+import { generateText, isStepCount, tool } from 'ai';
+import { z } from 'zod';
+
+const getWeather = tool({
+  description: "Get today's weather forecast for a city.",
+  inputSchema: z.object({ city: z.string().describe('City name, e.g. Lisbon') }),
+  execute: async ({ city }) => fetchForecast(city), // your code
+});
+
+const result = await generateText({
+  model,
+  instructions: 'You are a concise travel assistant. Use tools for facts you do not know.',
+  prompt: 'Should I bring an umbrella in Lisbon today?',
+  tools: { getWeather },
+  stopWhen: isStepCount(3), // tool call, result, answer, and a safety limit
+});
+
+console.log(result.text);
+```
+
+## Tools in Python
+
+With LiteLLM you pass the tool definitions in OpenAI's format and write the loop yourself. It is a few more lines, and it shows exactly what the SDK does for you:
+
+```python
+messages = [{"role": "user", "content": "Should I bring an umbrella in Lisbon today?"}]
+
+for _ in range(3):  # never loop forever
+    message = completion(model=MODEL, messages=messages, tools=TOOLS).choices[0].message
+    if not message.tool_calls:
+        print(message.content)
+        break
+    messages.append(message.model_dump())
+    for call in message.tool_calls:
+        args = json.loads(call.function.arguments)
+        result = REGISTRY[call.function.name](**args)
+        messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
+```
+
+With `llama3.2` and a stub that returns rain, 16°C, and an 80% chance of rain for Lisbon, both versions made one call, `get_weather({"city": "Lisbon"})`, and answered: "I would recommend bringing an umbrella... there is a 80% chance of rain." Those numbers exist only in the tool result. That is what grounding looks like.
+
+## Writing good tools
+
+The model chooses tools by reading their names, descriptions, and schemas. Treat them as prompt text:
+
+| Do | Why |
+|----|-----|
+| Use a clear verb-noun name: `get_weather`, `search_orders` | The name is the first hint of what the tool does. |
+| Say when to use it in the description | "Use for current conditions, not climate averages." |
+| Keep arguments few and typed; use enums where you can | Fewer ways to get the call wrong. |
+| Return compact JSON with only the fields needed | Results go back into the context window and cost tokens. |
+| Return errors as data: `{"error": "unknown city"}` | The model can recover or tell the user, instead of your loop crashing. |
+
+## Tradeoffs and risks
+
+- **Latency and cost.** Every tool round trip is another model call. A three-step loop costs roughly three requests.
+- **Small models call tools poorly.** They may call a tool for "What is the capital of Portugal?", pass wrong argument types, or invent a tool name. Validate arguments (the schema helps) and handle unknown names.
+- **Tools act with your permissions.** A tool that reads data is low risk. A tool that sends email, deletes rows, or spends money needs confirmation, limits, and logging. Remember that tool arguments can be shaped by untrusted user input, the same injection risk you met in Prompt Anatomy.
+- **Always cap the loop.** A confused model can request tools forever. `stopWhen` and `range(3)` are not optional.
+
+## Key takeaways
+
+- The model requests a tool call; your code runs it and returns the result.
+- Describe tools with clear names, descriptions, and typed schemas.
+- Loop until the model answers in text, with a hard step limit.
+- Treat tools that change things as privileged operations.
+
+The exercise implements the weather example in Python (manual loop) and TypeScript (`stopWhen`) and prints each tool call before the final answer.

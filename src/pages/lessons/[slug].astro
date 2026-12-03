@@ -1,0 +1,50 @@
+---
+import { getCollection } from 'astro:content';
+import LessonPageView from '../../components/LessonPageView.astro';
+import {
+  getCurriculumLessonSequence,
+  getLessonPath,
+  parseEntryId,
+} from '../../lib/catalog';
+
+export async function getStaticPaths() {
+  const [allModules, allLessons] = await Promise.all([
+    getCollection('modules'),
+    getCollection('lessons'),
+  ]);
+  const sequence = getCurriculumLessonSequence(allModules, allLessons, 'en');
+  const publishedSpanishLessonSlugs = new Set(
+    allLessons
+      .filter((entry) => {
+        const parsed = parseEntryId(entry.id);
+        return parsed.locale === 'es' && entry.data.published;
+      })
+      .map((entry) => parseEntryId(entry.id).slug)
+  );
+
+  return sequence.map((item) => ({
+    params: { slug: item.lesson.slug },
+    props: {
+      ...item,
+      hasSpanishTranslation: publishedSpanishLessonSlugs.has(item.lesson.slug),
+    },
+  }));
+}
+
+const { lesson, module, previous, next, hasSpanishTranslation } = Astro.props;
+const alternateLinks = [
+  { hreflang: 'en-US', href: getLessonPath(lesson.slug, 'en') },
+  ...(hasSpanishTranslation
+    ? [{ hreflang: 'es', href: getLessonPath(lesson.slug, 'es') }]
+    : []),
+];
+---
+
+<LessonPageView
+  locale="en"
+  lesson={lesson}
+  module={module}
+  previous={previous}
+  next={next}
+  alternateLinks={alternateLinks}
+/>

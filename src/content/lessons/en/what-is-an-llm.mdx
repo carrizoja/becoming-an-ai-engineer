@@ -1,0 +1,97 @@
+---
+module: 0
+order: 1
+title: "What an LLM Is"
+summary: "Understand next-token prediction, pretraining versus post-training, and why language models behave probabilistically rather than deterministically."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-00-foundations/01-what-is-an-llm"
+  accessPaths: "both"
+---
+
+import Playground from '@components/Playground';
+
+A large language model maps a sequence of tokens to a probability distribution over the next token. Every capability you build as an AI engineer—summarization, extraction, code generation, and tool selection—emerges from sampling repeatedly from that distribution.
+
+That one sentence explains most of the surprises you will meet later: why the same prompt returns different answers, why models sound confident when they are wrong, and why long answers cost more time than short ones.
+
+## Next-token prediction, one step at a time
+
+Generation is a loop. The model reads every token so far, scores every token in its vocabulary, picks one, appends it, and starts again.
+
+| Step | Text so far | Most likely next tokens |
+|------|-------------|-------------------------|
+| 1 | `The capital of France is` | ` Paris` 0.92, ` a` 0.03, ` the` 0.02 |
+| 2 | `The capital of France is Paris` | `.` 0.71, `,` 0.20, ` and` 0.04 |
+| 3 | `The capital of France is Paris.` | end of answer 0.88, ` It` 0.07 |
+
+The numbers are illustrative, but the shape is real. Three consequences follow:
+
+- **The model has no separate "answer" step.** A fact, a JSON object, and a function call are all just likely token sequences.
+- **Output length drives latency.** Each new token needs another pass through the network, so a 500-token reply takes far longer than a 20-token one.
+- **Fluent is not the same as correct.** The model picks tokens that are likely given its training data. A wrong but common-sounding claim can be very likely.
+
+## Pretraining and post-training
+
+A model learns in two broad phases.
+
+1. **Pretraining.** The model reads a huge amount of text and learns to predict the next token. This is where it picks up grammar, facts, code patterns, and reasoning habits. The result is a *base model*: it continues text, but it does not follow instructions well.
+2. **Post-training.** The base model is tuned on curated conversations and human or automated feedback. This turns it into the *chat* or *instruct* model you call through an API: it answers questions, follows formats, and refuses some requests.
+
+As an application engineer you almost always call a post-trained model. You still need to remember the first phase: the model only knows what was in its training data up to a cutoff date, and it knows nothing about your private documents unless you put them in the prompt.
+
+## Why fullstack intuition needs an adjustment
+
+Traditional backend endpoints are deterministic functions: given identical JSON input, a healthy service returns the same output. Language models sample from learned distributions, which means your application architecture must validate outputs, bound context size, and measure quality across representative test cases rather than single assertions.
+
+```ts
+// Treat model calls as typed probabilistic boundaries, not deterministic pure functions.
+export interface CompletionCandidate {
+  text: string;
+  finishReason: 'stop' | 'length' | 'error';
+}
+```
+
+`finishReason` matters as much as `text`. A `length` finish means the model ran out of its output budget mid-answer, so the text may be cut off in the middle of a sentence or a JSON object.
+
+## Temperature: how much randomness you allow
+
+Temperature reshapes the distribution before a token is picked.
+
+- **Low (`0`)**: the most likely token almost always wins. Use it for extraction, classification, and anything you parse.
+- **Higher (around `1`)**: less likely tokens get picked more often. Use it for brainstorming and varied wording.
+
+```python
+from litellm import completion
+
+# Same prompt, two settings. Only the second one should surprise you.
+for temperature in (0.0, 1.0):
+    response = completion(
+        model="ollama_chat/llama3.2",
+        messages=[{"role": "user", "content": "Name a coffee shop run by robots."}],
+        temperature=temperature,
+        api_base="http://localhost:11434",
+    )
+    print(temperature, response.choices[0].message.content)
+```
+
+Be careful with the promise of temperature `0`. It makes output much more repeatable, not guaranteed identical. Hosted providers batch requests on shared hardware, and tiny numeric differences can change a token. Design for variation even when you turn it down.
+
+## Try it
+
+Run this prompt two or three times. Watch how the names change between runs, even though nothing in the input did.
+
+<Playground
+  client:visible
+  locale="en"
+  initialPrompt={`Invent a name for a coffee shop run by robots. Reply with the name only.`}
+/>
+
+## What this means for your code
+
+- **Validate every output** before you trust it: parse it, check it against a schema, and handle the failure path.
+- **Test with sets of examples**, not one assertion. A prompt that works once can fail on the fifth run.
+- **Budget tokens on both sides**: what you send and what you allow the model to write.
+
+In the exercise you send the same prompt several times at two temperatures and count how many distinct answers come back.

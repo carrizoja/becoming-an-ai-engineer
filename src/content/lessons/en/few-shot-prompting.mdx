@@ -1,0 +1,108 @@
+---
+module: 1
+order: 2
+title: "Few-Shot Prompting"
+summary: "Demonstrate edge cases and target tone with curated input-output pairs instead of piling on abstract rules."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-01-prompt-engineering/02-few-shot-prompting"
+  accessPaths: "both"
+---
+
+import Playground from '@components/Playground';
+
+When prose instructions leave room for interpretation, two or three concrete input-output examples anchor the exact structure, tone, and edge-case handling you expect from the model.
+
+"Zero-shot" means you describe the task and give no examples. "Few-shot" means you also show a handful of solved cases. Examples are often the cheapest way to turn a prompt that mostly works into one your code can rely on.
+
+## The problem: rules that leave room
+
+Say you route support tickets into four queues. A first draft of the prompt:
+
+```text
+Classify the support ticket as billing, bug, feature request, or other.
+```
+
+To you, that is clear. To the model, it leaves three questions open: Should the answer be a word or a sentence? Is it "feature request", "Feature Request", or `feature_request`? Is "Do you have a partner program?" a feature request or "other"?
+
+When we ran this prompt over six tickets with `llama3.2`, every answer was a full sentence such as "I would classify this support ticket as a billing issue." Correct in spirit, useless to a program that expects a label.
+
+You could keep adding rules: "Reply with one word. Use snake_case. No punctuation. Questions about the company are other." Each rule helps a little, and the prompt gets longer and harder to maintain. Examples usually get there faster.
+
+## Showing instead of telling
+
+The most reliable way to send examples in a chat API is as earlier turns of the conversation: each example input as a `user` message, each expected output as an `assistant` message. The model then continues the pattern.
+
+```python
+messages = [{"role": "system", "content": "Classify the support ticket as billing, bug, feature request, or other."}]
+
+examples = [
+    ("I was charged twice for my March invoice.", "billing"),
+    ("The export button does nothing when I click it.", "bug"),
+    ("Could you add a dark mode to the dashboard?", "feature_request"),
+    ("The app crashes when I try to update my credit card.", "bug"),
+    ("Do you offer discounts for nonprofits?", "other"),
+]
+for ticket, label in examples:
+    messages.append({"role": "user", "content": ticket})
+    messages.append({"role": "assistant", "content": label})
+
+messages.append({"role": "user", "content": new_ticket})
+```
+
+With the same instruction plus these five pairs, `llama3.2` answered with a bare, correctly spelled label every time and got five of six tickets right. Nobody wrote a format rule: the examples were the format rule.
+
+You can also put examples inside a single prompt, which is handy in the playground or with completion-style APIs:
+
+<Playground
+  client:visible
+  locale="en"
+  initialPrompt={`Classify the last support ticket. Answer with its label only.
+
+Ticket: I was charged twice for my March invoice.
+Label: billing
+
+Ticket: The export button does nothing when I click it.
+Label: bug
+
+Ticket: Could you add a dark mode to the dashboard?
+Label: feature_request
+
+Ticket: Do you offer discounts for nonprofits?
+Label: other
+
+Ticket: My subscription renewed even though I cancelled it last week.
+Label:`}
+/>
+
+Run it, then replace the last ticket with your own and check that the format holds.
+
+## Choosing high-signal examples
+
+Pick examples that span normal inputs, ambiguous cases, and refusal or empty-result cases. Keep every example consistent with your declared output contract—contradictory examples degrade accuracy faster than having no examples at all.
+
+| Choose | Avoid |
+|--------|-------|
+| One example per label, at least | Five examples of the same easy label |
+| The case you would argue about ("The app crashes when I update my card": bug, not billing) | Only obvious cases |
+| Inputs that look like real traffic: typos, short, long | Polished sentences no user writes |
+| Outputs exactly as your parser expects | Outputs with extra words, mixed casing, or trailing periods |
+
+Order matters a little, too. Models lean toward the labels they saw most recently and most often, so mix the order and keep the label counts roughly balanced.
+
+## Tradeoffs
+
+- **Tokens.** Every example is sent on every call. Five short pairs cost little; twenty long ones add latency and money to each request.
+- **Copying.** Models can copy surface features of examples, such as length or wording, into answers where they do not belong. Vary the examples so the only thing they share is the pattern you want.
+- **Coverage.** Examples teach what they show and nothing else. In our run, "Do you have a partner program for agencies?" still came back as `feature_request`. The fix is a better example (a business question that is not a request), not more capital letters.
+- **Maintenance.** Examples are test data in disguise. When your labels change, update them, or they will quietly teach the old rules.
+
+## Key takeaways
+
+- Use examples when the format or the edge cases are hard to describe in words.
+- Send them as alternating user and assistant turns, with outputs exactly as your code expects.
+- Cover every label and at least one ambiguous case; keep examples consistent.
+- Measure: run zero-shot and few-shot on the same inputs and compare, instead of assuming examples helped.
+
+The exercise does exactly that comparison on six tickets and prints the score for each version.

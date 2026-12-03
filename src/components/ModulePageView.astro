@@ -1,0 +1,93 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
+import {
+  formatReadingTime,
+  getCourseHomePath,
+  getLessonPath,
+  getModulePath,
+  type CatalogLesson,
+  type CatalogModule,
+  type Locale,
+} from '../lib/catalog';
+import { getUiStrings } from '../lib/ui-strings';
+
+interface Props {
+  locale: Locale;
+  module: CatalogModule<CollectionEntry<'modules'>>;
+  lessons: readonly CatalogLesson<CollectionEntry<'lessons'>>[];
+  alternateLinks?: readonly AlternateLink[];
+}
+
+const { locale, module, lessons, alternateLinks = [] } = Astro.props;
+const { Content } = await render(module.entry);
+const ui = getUiStrings(locale);
+const siteTitle = ui.siteTitle;
+const modulePrefix = ui.modulePrefix;
+const breadcrumbsLabel = ui.breadcrumbsLabel;
+const courseHomeLabel = ui.courseHomeLabel;
+const lessonsHeading = ui.lessonsHeading;
+const pageTitle = `${modulePrefix} ${module.number}: ${module.title} | ${siteTitle}`;
+---
+
+<BaseLayout title={pageTitle} locale={locale} alternateLinks={alternateLinks}>
+  <nav aria-label={breadcrumbsLabel} class="breadcrumb mb-6 text-sm text-muted">
+    <ol class="flex flex-wrap items-center gap-2">
+      <li>
+        <a
+          href={getCourseHomePath(locale)}
+          class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-ink"
+        >
+          {courseHomeLabel}
+        </a>
+      </li>
+      <li>
+        <a
+          href={getModulePath(module.slug, locale)}
+          aria-current="page"
+          class="inline-flex min-h-6 min-w-6 items-center py-1 font-semibold text-ink"
+        >
+          {modulePrefix} {module.number}: {module.title}
+        </a>
+      </li>
+    </ol>
+  </nav>
+
+  <h1 class="font-display text-title font-semibold text-ink">
+    {modulePrefix} {module.number}: {module.title}
+  </h1>
+  <p class="mt-4 max-w-2xl text-lg text-muted">{module.summary}</p>
+
+  <div class="mt-6 max-w-2xl space-y-4 text-base text-ink">
+    <Content />
+  </div>
+
+  <section aria-labelledby="module-lessons-heading" class="mt-section">
+    <h2 id="module-lessons-heading" class="font-display text-2xl font-semibold text-ink">
+      {lessonsHeading}
+    </h2>
+
+    <ol
+      role="list"
+      data-testid="lesson-list"
+      class="mt-6 divide-y divide-line border-y border-line"
+    >
+      {
+        lessons.map((lesson) => (
+          <li class="py-6">
+            <h3 class="font-display text-xl font-semibold text-ink">
+              <a
+                href={getLessonPath(lesson.slug, locale)}
+                class="inline-flex min-h-6 min-w-6 items-center py-1 underline decoration-line underline-offset-4 hover:text-accent hover:decoration-accent"
+              >
+                {lesson.order}. {lesson.title}
+              </a>
+            </h3>
+            <p class="mt-1 text-sm text-muted">{formatReadingTime(lesson.readingTime, locale)}</p>
+            <p class="mt-2 max-w-2xl text-base text-muted">{lesson.summary}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</BaseLayout>
