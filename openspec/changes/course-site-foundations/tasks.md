@@ -31,7 +31,7 @@
 - [x] 4.3 Add hosted provider selection and API key entry stored in `sessionStorage` with a clear-key control and a notice of where the key is kept; verify session-only storage and clearing with tests
 - [x] 4.4 Add a Content Security Policy whose `connect-src` allows only local Ollama and the verified provider hosts; verify with Playwright that a run sends the key only to the selected provider and that no other request carries it
 - [x] 4.5 Implement error categories (invalid key, rate limit, model not found, network, Ollama unreachable) and the Ollama setup guidance with the switch-to-hosted option; verify each category with mocked responses and that no message contains the key
-- [ ] 4.6 Document the playground for lesson authors (how to embed it and set a starting prompt) in `CONTRIBUTING.md`; verify by embedding it in a fixture lesson following only that document
+- [x] 4.6 Document the playground for lesson authors (how to embed it and set a starting prompt) in `CONTRIBUTING.md`; verify by embedding it in a fixture lesson following only that document
 
 ## 5. Visual design
 

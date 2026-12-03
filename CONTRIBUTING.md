@@ -105,6 +105,34 @@ readingTime: 6
 Explain how to sample production-like inputs without leaking sensitive user data.
 ```
 
+## Embed the LLM playground
+
+A lesson can include an interactive playground where learners edit a prompt and run it against local Ollama (the default) or a hosted provider with their own API key. Add it only where running a prompt teaches something.
+
+1. Import the component once, right after the frontmatter.
+2. Place `<Playground />` where it belongs in the lesson.
+3. Keep `client:visible`: the playground loads its JavaScript only when the learner scrolls to it.
+4. Set `locale` to the lesson's language (`"en"` or `"es"`).
+5. Set the starting prompt with `initialPrompt`. Use a template literal (backticks) for prompts with several lines.
+
+### Playground snippet
+
+```mdx
+import Playground from '@components/Playground';
+
+<Playground
+  client:visible
+  locale="en"
+  initialPrompt={`Summarize the text between <text> tags in one sentence.
+
+<text>
+Paste the text here.
+</text>`}
+/>
+```
+
+Learners need nothing else: Ollama is selected by default, and the playground explains how to start it, or how to use their own key, when it cannot connect. In a Spanish translation, keep the same snippet and change only `locale` and the prompt's prose.
+
 ## Translate a lesson to Spanish
 
 English is the source of truth. A Spanish file is a translation of one English file, never an independent lesson.
