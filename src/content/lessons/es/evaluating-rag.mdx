@@ -1,0 +1,108 @@
+---
+module: 2
+order: 6
+title: "Evaluar RAG"
+summary: "Mide la recuperación y la generación por separado: recall@k y hit@k con preguntas etiquetadas, fidelidad con un LLM como juez, y por qué revisas al juez con muestras manuales."
+published: true
+sourceHash: "aea453dc787ca5aa"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/06-evaluating-rag"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Esta es una respuesta que dio `llama3.2` mientras se probaba el pipeline RAG de este curso. Al preguntarle por la temperatura para extracción, dijo que usaras temperatura 1 y citó la fuente correcta, la sección sobre temperatura de [Qué es un LLM](/es/lessons/what-is-an-llm). Esa fuente dice que uses `0`.
+
+Todas las comprobaciones de la lección anterior pasan. La cita existe, apunta al fragmento correcto y el formato es limpio. La respuesta sigue siendo incorrecta. El formato no es fidelidad, y un sistema RAG que no mides publicará respuestas como esta.
+
+## Dos sistemas, dos mediciones
+
+Una respuesta RAG puede fallar en dos lugares, y cada uno necesita su propia medición:
+
+| Etapa | Fallo | Medición |
+|-------|-------|----------|
+| Recuperación | El fragmento con la respuesta no está en el top k | recall@k y hit@k con preguntas etiquetadas |
+| Generación | Se recuperó el fragmento correcto, y la respuesta lo tergiversa o lo ignora | Fidelidad: ¿cada afirmación coincide con la fuente citada? |
+
+Mídelas por separado. Si solo puntúas la respuesta final, no puedes saber si debes corregir el chunking y los embeddings o el prompt y el modelo. Y fallan de forma independiente: una pregunta puede tener un recall perfecto y una respuesta infiel, como el ejemplo de la temperatura, o una respuesta fiel construida sobre el fragmento equivocado.
+
+## Recuperación: preguntas etiquetadas
+
+Para medir la recuperación necesitas preguntas con respuestas conocidas: para cada pregunta, los ids de los fragmentos que contienen la respuesta. Aquí es donde compensan los ids estables de los fragmentos de la lección sobre chunking.
+
+El conjunto de este curso tiene 19 preguntas sobre los 79 fragmentos: 18 que las lecciones responden y una que no ("What is the capital of Australia?", ¿cuál es la capital de Australia?), que comprueba que el pipeline se niega a responder.
+
+```json
+{
+  "question": "Which temperature should I use for extraction or classification?",
+  "expectedChunkIds": ["what-is-an-llm--temperature-how-much-randomness-you-allow--0"]
+}
+```
+
+Dos métricas sobre las preguntas que tienen respuesta:
+
+- **hit@k**: ¿apareció al menos un fragmento esperado en el top k? Se cuenta por pregunta y se informa como un recuento o una tasa.
+- **recall@k**: ¿qué proporción de los fragmentos esperados apareció en el top k? Se promedia sobre las preguntas. Difiere de hit@k cuando una pregunta necesita más de un fragmento.
+
+```python
+def recall_at_k(retrieved_ids, expected_ids, k):
+    top = set(retrieved_ids[:k])
+    return sum(1 for e in expected_ids if e in top) / len(expected_ids)
+
+def hit_at_k(retrieved_ids, expected_ids, k):
+    return bool(set(retrieved_ids[:k]) & set(expected_ids))
+```
+
+Con `nomic-embed-text` y el top 5, el pipeline del curso obtuvo recall@5 = 0.75 y hit@5 = 14/18 en todos los almacenes en los que se ejecutó. Cuatro preguntas no reciben ningún fragmento correcto en el top 5, y ningún prompt puede arreglarlas; la corrección está en el chunking, el modelo de embeddings o la estrategia de recuperación.
+
+Las preguntas etiquetadas son baratas para empezar: escribe veinte preguntas que tus usuarios hagan de verdad y anota qué fragmentos las responden. Vuelve a ejecutar el conjunto cada vez que cambies el tamaño de los fragmentos, el modelo de embeddings o k.
+
+## Generación: fidelidad con un LLM como juez
+
+La fidelidad (*faithfulness*) pregunta una sola cosa: ¿cada afirmación de la respuesta está respaldada por las fuentes que cita? No hay una regex para eso, así que la herramienta habitual es una segunda llamada al modelo, un LLM como juez, con un veredicto estructurado:
+
+```text
+Sources:
+- <the chunks the answer cites>
+
+Answer: <the answer>
+
+List every claim in the answer. For each claim, decide whether the sources state it
+or directly imply it. A claim that contradicts the sources, or that the sources do
+not mention, is unsupported. Set `faithful` to true only when every claim is supported.
+```
+
+Algunas decisiones de diseño hacen manejable el trabajo del juez:
+
+- **Clasifica primero los casos fáciles en código.** Una negativa, una respuesta sin citas o una cita a una fuente que no existe no necesitan juez.
+- **Muéstrale al juez solo los fragmentos citados.** Una frase verdadera citada al fragmento equivocado cuenta como infiel, que es lo que quieres: la cita es la parte que un lector comprobará.
+- **Pide afirmaciones, no solo un sí o un no.** La lista por afirmación te dice qué no estaba respaldado y te permite anular un indicador global que contradice sus propias afirmaciones.
+
+## El juez también tiene límites
+
+La evaluación del curso respondió las 19 preguntas con `llama3.2` a partir de los 4 mejores fragmentos de Chroma, y usó el propio `llama3.2` como juez. El resultado:
+
+| Veredicto | Recuento |
+|-----------|---------:|
+| Fiel | 7 |
+| Infiel | 10 |
+| Error del juez (la salida no coincidía con el schema) | 1 |
+| Negativa correcta | 1 |
+
+Eso son 7 de 17 respuestas juzgadas, o un 41 por ciento de fidelidad. Antes de creerte ese número, lee algunos veredictos. El juez marcó como infiel la respuesta "nomic-embed-text produces 768 dimensions" (nomic-embed-text produce 768 dimensiones), aunque el fragmento citado dice exactamente eso. Algunas de las diez pueden ser errores reales; al menos una es un error del propio juez, y no puedes distinguir cuál es cuál solo con la tasa.
+
+Un modelo pequeño que juzga sus propias respuestas es un juez débil. Comparte los puntos ciegos del modelo que responde, lee mal las fuentes y rompe el formato de salida. Tres hábitos mantienen honesto a un LLM juez:
+
+- **Usa un juez más fuerte que el modelo que calificas** cuando puedas, por ejemplo un modelo alojado con tu propia key.
+- **Revisa veredictos a mano.** Lee los fragmentos citados de algunas respuestas "fieles" y algunas "infieles". Si discrepas a menudo, la tasa significa poco.
+- **Sigue la tasa a lo largo del tiempo, no como un valor absoluto.** Un juez con un sesgo constante igual te muestra si un cambio de prompt mejoró o empeoró las cosas.
+
+## Puntos clave
+
+- Evalúa la recuperación y la generación por separado; fallan de forma independiente y se corrigen en lugares distintos.
+- Etiqueta las preguntas con los ids de los fragmentos que las responden, y sigue recall@k y hit@k cada vez que cambien el chunking, los embeddings o k. Incluye al menos una pregunta que el corpus no pueda responder.
+- La fidelidad comprueba que cada afirmación coincide con su fuente citada; un formato de cita correcto no la implica.
+- Un LLM juez es un instrumento ruidoso. Usa un modelo más fuerte que el que calificas y revisa sus veredictos antes de confiar en la tasa.
+
+En el ejercicio ejecutas ambas mediciones sobre las 19 preguntas. Primero recall@5 y hit@5 para cada almacén disponible, la misma tabla que en la lección sobre bases de datos vectoriales. Luego cada pregunta se responde a partir de los 4 mejores fragmentos de Chroma y la respuesta se clasifica: las negativas, las respuestas sin citas y las citas incorrectas en código, y el resto con un LLM juez que enumera las afirmaciones y comprueba cada una con los fragmentos citados. El script imprime un veredicto por pregunta y una tasa de fidelidad; define `JUDGE_MODEL` con un modelo más fuerte cuando tengas una key, y lee tú mismo algunos veredictos antes de confiar en el número. Cuenta con unos minutos en un portátil con el juez local predeterminado.

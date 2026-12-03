@@ -21,8 +21,6 @@ const CURRICULUM = {
 test.describe('Published curriculum', () => {
   for (const [home, modules] of Object.entries(CURRICULUM)) {
     test(`${home} lists exactly Module 0, Module 1, and Module 2 in order`, async ({ page }) => {
-      // Expected to fail until Module 2 is published; remove this line in task 5.4.
-      test.fail();
       await page.goto(home);
       const items = page.getByTestId('module-list').getByRole('listitem');
       await expect(items).toHaveCount(modules.length);

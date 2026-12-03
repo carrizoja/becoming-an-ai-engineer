@@ -1,0 +1,154 @@
+---
+module: 2
+order: 5
+title: "Respuestas fundamentadas con citas"
+summary: "Haz que el modelo responda solo a partir de las fuentes recuperadas, que las cite por número, que se niegue con un token que puedas detectar, y valida cada cita en código."
+published: true
+sourceHash: "bfdaf6673cb70727"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/05-grounded-answers"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+La recuperación pone el texto correcto delante del modelo. No hace que el modelo lo use. Sin instrucciones claras, un modelo mezcla las fuentes con lo que aprendió en el entrenamiento, no cita nada o se escabulle con disculpas de una pregunta que las fuentes sí responden. Una respuesta fundamentada es una que puedes comprobar: cada afirmación apunta a una fuente, y "no lo sé" es una señal que tu código puede detectar.
+
+## Numera las fuentes
+
+Dale a cada fragmento recuperado un número y una etiqueta en el prompt:
+
+```text
+Sources:
+
+[1] (What an LLM Is > Temperature: how much randomness you allow)
+Temperature reshapes the distribution before a token is picked. ...
+
+[2] (Tool Calling Basics > Writing good tools)
+...
+```
+
+Los números son el formato de cita más barato que existe. El modelo escribe `[1]` en lugar de repetir un título, y tu código convierte el número de vuelta en el fragmento, su lección y su encabezado. Mantén la numeración en el mismo orden en que pasas los fragmentos, y conserva esa lista: la necesitas para comprobar la respuesta.
+
+## Pon las instrucciones después de las fuentes
+
+Dónde van las instrucciones importa más de lo que esperarías, sobre todo con modelos pequeños. En las pruebas del curso con `llama3.2` a temperatura 0, sobre los mismos fragmentos recuperados:
+
+| Disposición del prompt | Respuestas limpias |
+|------------------------|-------------------:|
+| Una frase de negativa en el system prompt, que le dice al modelo que lo indique cuando las fuentes no contienen la respuesta | 1 de 5 |
+| Instrucciones después de las fuentes, con un token `NOT_IN_SOURCES` | 9 de 9 |
+
+Con la negativa en el system prompt, el modelo se negó a responder preguntas que las fuentes respondían y mezcló respuestas con negativas. Con las instrucciones al final, justo antes de que el modelo empiece a escribir, el formato se mantuvo siempre, incluida la pregunta que el corpus no puede responder.
+
+La disposición que funcionó:
+
+```text
+Sources:
+
+[1] ...
+[2] ...
+
+Question: Which temperature should I use for extraction or classification?
+
+Answer the question in one to three sentences using only the sources above.
+End each sentence with the number of the source it comes from, like [2].
+If no source answers the question, reply with only NOT_IN_SOURCES.
+```
+
+Trata estos números como un modelo con un pequeño conjunto de pruebas, no como una ley. Lo importante es que la disposición del prompt es algo que se mide, igual que probaste los prompts en el Módulo 1.
+
+## Niégate con un token, no con una frase
+
+"Lo siento, pero las fuentes proporcionadas no parecen cubrir eso" es difícil de detectar en código. Cada modelo lo formula de forma distinta. Un token fijo como `NOT_IN_SOURCES` es fácil:
+
+```python
+NOT_IN_SOURCES = "NOT_IN_SOURCES"
+
+def is_refusal(answer: str) -> bool:
+    return NOT_IN_SOURCES in answer
+```
+
+Una vez que puedes detectar una negativa, puedes actuar en consecuencia: mostrar un mensaje amable, registrar la pregunta como un hueco en tus documentos o reintentar con un k más grande. Vigila también las respuestas que contienen el token y una respuesta. Eso es una respuesta mixta, y suele significar que las instrucciones son ambiguas.
+
+## Analiza y valida las citas
+
+Una cita que escribió el modelo es una afirmación, no un hecho. Extrae los números de la respuesta y comprueba cada uno con las fuentes que realmente enviaste:
+
+```python
+import re
+
+def cited_numbers(answer: str) -> list[int]:
+    """Source numbers in order of first appearance. Handles [1] and [1, 3]."""
+    seen: list[int] = []
+    for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", answer):
+        for number in (int(n) for n in group.split(",")):
+            if number not in seen:
+                seen.append(number)
+    return seen
+
+cited = cited_numbers(answer)
+missing = [n for n in cited if not 1 <= n <= len(chunks)]
+```
+
+Tres resultados merecen un tratamiento distinto:
+
+- **Citas válidas**: cada número está entre 1 y k. Muestra la respuesta con enlaces a las secciones citadas.
+- **Sin citas**: la respuesta no tiene marcadores `[n]`. No la presentes como fundamentada.
+- **Citas incorrectas**: el modelo citó `[7]` cuando enviaste cuatro fuentes. Se inventó una fuente; trata la respuesta como poco fiable.
+
+## La variante con salida estructurada
+
+En lugar de extraer marcadores de texto libre, puedes pedir JSON con un schema, como en la lección del Módulo 1 sobre salida estructurada:
+
+```json
+{"answer": "Use temperature 0 for extraction and classification.", "citations": [1]}
+```
+
+Con Pydantic, el schema y la comprobación de rango viven en un solo lugar. El número de fuentes solo se conoce en el momento de la llamada, así que llega a través del contexto de validación:
+
+```python
+from pydantic import BaseModel, ValidationInfo, field_validator
+
+class GroundedAnswer(BaseModel):
+    answer: str
+    citations: list[int]
+
+    @field_validator("citations")
+    @classmethod
+    def citations_exist(cls, citations: list[int], info: ValidationInfo) -> list[int]:
+        k = (info.context or {}).get("k", 0)
+        missing = [n for n in citations if not 1 <= n <= k]
+        if missing:
+            raise ValueError(f"cites sources {missing}, but only [1]..[{k}] were given")
+        return citations
+
+parsed = GroundedAnswer.model_validate_json(raw, context={"k": len(chunks)})
+```
+
+La negativa funciona igual: `answer` es `NOT_IN_SOURCES` y `citations` está vacío.
+
+| | Marcadores `[n]` en línea | Salida estructurada |
+|---|---|---|
+| Análisis | Una regex sobre el texto | Lo hace el schema |
+| Citas por frase | Sí, junto a la afirmación | No, una lista para toda la respuesta |
+| Modelos locales pequeños | Lo siguen con más fiabilidad | Es más probable que rompan el schema |
+| Modelos alojados | Funciona | Funciona, y te ahorra el análisis |
+
+## Míralo en el playground
+
+El playground de recuperación de [Un pipeline de recuperación a mano](/es/lessons/retrieval-pipeline-by-hand) hace exactamente esto: numera los fragmentos recuperados, pone las instrucciones después de ellos, detecta `NOT_IN_SOURCES`, analiza los marcadores `[n]` y resalta qué fragmentos cita la respuesta. Usa marcadores en línea en lugar de JSON porque aguantan mejor con modelos locales pequeños, y cuando la respuesta no cita nada lo dice, en lugar de ocultar el fallo.
+
+## Una cita válida no es una respuesta verdadera
+
+Todo lo de esta lección comprueba el formato. Una cita puede apuntar a una fuente real y aun así tergiversarla: la respuesta dice una cosa, cita `[1]`, y `[1]` dice otra. Comprobar que la fuente citada respalda la afirmación se llama fidelidad (*faithfulness*), y es lo que mide la siguiente lección.
+
+## Puntos clave
+
+- Numera las fuentes en el prompt y pon las instrucciones después de ellas; mide las decisiones de disposición con tu propio modelo.
+- Pide un token de negativa fijo como `NOT_IN_SOURCES` para que tu código pueda detectar de forma fiable "no está en las fuentes".
+- Analiza cada cita y compruébala con las fuentes que enviaste; trata las citas ausentes y las que están fuera de rango como fallos.
+- La salida estructurada (`{"answer": ..., "citations": [...]}`) reemplaza el análisis por un schema; los marcadores en línea son más robustos con modelos pequeños.
+- Las citas válidas demuestran el formato, no el contenido.
+
+En el ejercicio respondes dos preguntas que el corpus cubre y una que no, cada una de dos maneras. Primero con marcadores en línea, donde el script extrae los números `[n]` e informa si todos existen, si faltan o si el modelo se negó. Luego con salida estructurada, donde se envía un schema `GroundedAnswer` de Pydantic como formato de respuesta y su validador rechaza los números de cita que quedan fuera de las fuentes recibidas. Compara con qué fiabilidad sigue tu modelo cada formato.

@@ -1,0 +1,97 @@
+---
+module: 2
+order: 2
+title: "Estrategias de chunking"
+summary: "Divide los documentos en piezas que se recuperen bien: elige una estrategia, un tamaño y un solapamiento, y conserva los metadatos que necesitas para las citas."
+published: true
+sourceHash: "ad37b38de77dd699"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-02-rag-vector-databases/02-chunking-strategies"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Antes de poder recuperar algo, tienes que decidir qué es ese "algo". Un sistema RAG no busca en documentos; busca en fragmentos (*chunks*) de ellos. La forma en que cortas los documentos en fragmentos decide lo que el recuperador puede encontrar y lo que el modelo llega a leer, y ninguna base de datos vectorial ni ningún prompt puede recuperar un dato que quedó partido por la mitad.
+
+Esta lección usa las propias lecciones de este curso como ejemplo continuo, porque el playground de RAG y los laboratorios buscan exactamente en ese corpus.
+
+## Por qué dividir en fragmentos
+
+Dos razones: una sobre el significado y otra sobre los límites.
+
+- **Un vector por documento difumina el significado.** Un embedding comprime toda su entrada en un solo punto. Genera el embedding de una lección de 2,000 palabras y el vector es un promedio de todos sus temas, así que una pregunta sobre un párrafo coincide con él solo débilmente. Genera el embedding de ese párrafo por separado y la coincidencia es nítida. Viste esta trampa al final de [Embeddings de un vistazo](/es/lessons/embeddings-at-a-glance).
+- **Los modelos tienen límites de entrada.** Los modelos de embeddings aceptan un número limitado de tokens y truncan o rechazan en silencio las entradas más largas. Y al generar, quieres poner en el prompt los pocos pasajes relevantes, no documentos completos.
+
+Un fragmento debería ser el trozo de texto más pequeño que todavía responde una pregunta por sí solo.
+
+## Tres formas de dividir
+
+| Estrategia | Cómo funciona | Buena para | Débil en |
+|------------|---------------|------------|----------|
+| Tamaño fijo | Cortar cada N caracteres o tokens | Tamaños simples y predecibles | Corta a mitad de frase y a mitad de idea |
+| Por estructura | Dividir en encabezados, párrafos o elementos de lista | Sigue los propios límites temáticos del autor | Las secciones varían muchísimo de tamaño |
+| Empaquetado de frases | Añadir frases completas a un fragmento hasta que la siguiente supere el límite | Nunca corta una frase; los tamaños se mantienen acotados | Aun así puede repartir un argumento largo entre fragmentos |
+
+En la práctica, las combinas. Este curso divide primero cada lección en sus encabezados `##`, de modo que un fragmento nunca mezcla dos temas, y luego empaqueta las frases de cada sección en fragmentos de 800 caracteres como máximo. Una sección corta se convierte en un fragmento; una larga, en varios. Los bloques de código y los componentes interactivos se descartan, porque el playground y los laboratorios buscan en la prosa.
+
+Las diez lecciones del Módulo 0 y el Módulo 1 producen así 79 fragmentos. Por ejemplo, la sección "Comparing vectors with cosine similarity" de Embeddings at a Glance no cabe en 800 caracteres, así que se convierte en dos fragmentos, y el segundo empieza con el final del primero.
+
+## El solapamiento, y por qué ayuda
+
+Ese texto repetido es el solapamiento (*overlap*). Cuando un fragmento termina, el siguiente empieza con las últimas frases del fragmento anterior, hasta 150 caracteres en este curso.
+
+El solapamiento protege los datos que caen en un límite. Sin él, una frase como "Use temperature 0 for extraction." (usa temperatura 0 para la extracción) podría quedar al principio de un fragmento cuyo contexto ("When you need the same answer every time...", cuando necesitas la misma respuesta cada vez...) está al final del anterior. Con solapamiento, al menos un fragmento contiene ambas cosas.
+
+El costo es la duplicación: el texto solapado se guarda, se convierte en embedding y quizá se recupera dos veces. Mantén el solapamiento pequeño en relación con el tamaño del fragmento; una fracción del 10 al 20 por ciento es un punto de partida habitual, no una regla.
+
+## Elegir el tamaño del fragmento
+
+No existe un tamaño correcto universal, solo un compromiso que mides con tus propias preguntas.
+
+- **Demasiado pequeño** pierde contexto. Un fragmento de 100 caracteres podría contener "It returns 768 numbers." (devuelve 768 números) sin decir qué es "it". La coincidencia puede ser precisa y el fragmento seguir siendo inútil para el modelo.
+- **Demasiado grande** diluye la coincidencia. La frase relevante es una entre muchas dentro del vector, así que la similitud baja y fragmentos menos relevantes pueden quedar por encima. Cada fragmento recuperado también ocupa más de la ventana de contexto, así que caben menos en el prompt.
+
+Empieza cerca de uno o dos párrafos (de unos cientos a unos mil caracteres) y luego compara tamaños con un conjunto de preguntas de respuesta conocida. El ejercicio hace exactamente eso.
+
+## Conserva los metadatos con cada fragmento
+
+Un fragmento sin su fuente es una cita sin atribución. Guarda al menos:
+
+- **Fuente**: el documento o la lección de la que salió, para poder enlazarlo.
+- **Encabezado**: el título de la sección, para que una cita diga "Embeddings at a Glance, Tradeoffs and pitfalls" en lugar de "chunk 47".
+- **El propio texto**: el modelo necesita las palabras, no solo el vector.
+
+Los metadatos también te permiten filtrar antes o después de la búsqueda (solo los documentos de este producto, solo las políticas de este año), algo que usan lecciones posteriores.
+
+## Haz que los ids de los fragmentos sean estables
+
+Dale a cada fragmento un id que provenga de la posición de su contenido, no de un contador ni de un UUID aleatorio. Este curso usa `<lesson>--<heading>--<position>`, por ejemplo `embeddings-at-a-glance--tradeoffs-and-pitfalls--0`.
+
+Los ids estables compensan en tres lugares:
+
+- **Actualizaciones**: volver a indexar el mismo documento hace upsert de los mismos ids en lugar de crear duplicados.
+- **Citas**: el id que aparece en la respuesta del modelo seguirá apuntando mañana al texto correcto.
+- **Evaluación**: una pregunta de prueba puede decir "la respuesta está en este fragmento", y esa etiqueta sigue siendo válida mientras el chunking no cambie.
+
+La otra cara: si cambias el tamaño del fragmento o las reglas de división, los ids también cambian, así que tus etiquetas de evaluación y cualquier vector guardado deben reconstruirse.
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Chunk:
+    id: str          # "<lesson>--<heading>--<position>"
+    lesson: str
+    heading: str
+    text: str
+```
+
+## Puntos clave
+
+- La recuperación trabaja sobre fragmentos, así que el chunking fija el techo de todo lo que viene después.
+- Divide primero por estructura y luego empaqueta frases completas hasta un límite de tamaño, con un pequeño solapamiento entre fragmentos vecinos.
+- El tamaño del fragmento es un compromiso entre contexto y precisión; mídelo con tus propias preguntas en lugar de copiar un número.
+- Conserva la fuente y el encabezado con cada fragmento, y usa ids estables basados en la posición.
+
+En el ejercicio reconstruyes las secciones del curso a partir de los fragmentos de 800 caracteres, las vuelves a dividir con varios tamaños (300, 800 y 1,500 caracteres por defecto, con un 20 por ciento de solapamiento) y comparas cuántos fragmentos produce cada tamaño y con qué frecuencia aparece la sección correcta entre los 5 primeros resultados.
