@@ -39,7 +39,8 @@ The RAG playground reuses the provider factory and adds embedding models: Ollama
 - CSP needs no change: the embedding endpoints are on hosts already in `connect-src`. This must be confirmed in the spike task.
 
 ### Citations by numbered context
-Retrieved chunks are passed to the model numbered `[1]..[k]`, with instructions to answer only from them, cite the numbers it used, and reply with a fixed sentence when the sources do not contain the answer. The UI parses the markers to highlight cited chunks.
+Retrieved chunks are passed to the model numbered `[1]..[k]` in the user message, followed by the instruction: answer in one to three sentences using only the sources, end each sentence with the number of the source it comes from, and reply with only the token `NOT_IN_SOURCES` when no source answers the question. The UI parses `[n]` markers to highlight cited chunks and replaces the token with a localized message.
+- Why: in the spike (below), instructions placed after the sources and a short refusal token gave the most reliable format with `llama3.2`; a system prompt with a refusal sentence caused over-refusal and mixed answers.
 - Alternative: structured output with a `citations` array. Rejected for the playground: small local models follow structured output less reliably than inline markers; lesson 5 still shows the structured variant in the lab.
 
 ### Exercise metadata gains `languages` and `services`
@@ -55,11 +56,28 @@ Retrieval is scored with recall@k against the labelled question set, per store. 
 ### Placeholders replaced, hidden-content tests moved to fixtures
 The `rag-systems` module and `rag-architecture` draft are deleted. The "unpublished module is hidden" and "draft lesson is not built" checks move to a fixture-based isolated build, as was done for the lesson-without-exercise scenario in the previous change.
 
+### Spike results (task 1.1, 2026-12-03, localhost)
+
+Run with the AI SDK in Node against the real corpus (79 chunks from the ten published Module 0 and 1 lessons, at most 800 characters each) and `src/data/rag-questions.json`.
+
+| Check | Result |
+|---|---|
+| Ollama `nomic-embed-text` through `@ai-sdk/openai-compatible` (`/v1/embeddings`) | Works: 768 dimensions, all 79 chunks embedded in about 1.2 s |
+| OpenAI `text-embedding-3-small` request | `https://api.openai.com/v1/embeddings`, key in the `Authorization` header (captured with a stub `fetch`; no key used) |
+| Gemini `text-embedding-004` request | `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:batchEmbedContents`, key in `x-goog-api-key` (stub `fetch`) |
+| CSP | Both hosted hosts and `localhost:11434` are already in `connect-src`; no change needed |
+| Retrieval baseline, exact cosine | An expected chunk is in the top 3 for 13 of 18 answerable questions, top 5 for 14 of 18 |
+| Citation format, `llama3.2`, temperature 0, top 4 chunks | Refusal sentence in the system prompt: 1 of 5 clean (over-refusal, mixed answer and refusal). Instructions after the sources with a `NOT_IN_SOURCES` token: 9 of 9 clean, including the unanswerable question |
+
+Format compliance is not faithfulness: one well-cited answer said to use temperature 1 for extraction while its source says 0. Lesson 6 uses this as its worked example.
+
+Pending: the same embedding calls from the deployed GitHub Pages origin, checked in task 6.2.
+
 ## Risks / Trade-offs
 
 - [Embedding about a hundred chunks through Ollama on a slow laptop takes noticeable time] → show indexing progress; keep the corpus small (Modules 0 and 1 only).
 - [Hosted embedding calls cost the learner a little money] → state the approximate number of embedding calls before indexing; OpenAI and Gemini embedding prices for this size are fractions of a cent.
-- [Small local models ignore citation instructions] → test the prompt against `llama3.2` in the spike; the UI shows "no citations found" instead of hiding the problem.
+- [Small local models ignore citation instructions or cite the wrong source] → the spike-tested prompt keeps format reliable; the UI shows "no citations found" instead of hiding a miss, and lesson 6 teaches checking faithfulness.
 - [Docker is a new prerequisite] → Chroma lessons run without Docker; Docker setup is explained once in the vector databases lesson.
 - [Vector database client APIs change often] → pin versions in `pyproject.toml`; each adapter is a small file with its own test against the running service.
 - [English-focused embeddings with Spanish questions] → note it in the Spanish playground; multilingual embedding models are mentioned as an option.

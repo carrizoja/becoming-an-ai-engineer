@@ -29,7 +29,7 @@ The playground SHALL generate an answer from the question and the retrieved chun
 
 #### Scenario: Question the corpus cannot answer
 - **WHEN** no retrieved chunk contains the answer to the question
-- **THEN** the playground shows the model's statement that the sources do not contain the answer instead of an uncited answer
+- **THEN** the playground shows a message that the sources do not contain the answer instead of an uncited answer
 
 ### Requirement: Providers that support embeddings
 The RAG playground SHALL offer only providers that can create embeddings, with local Ollama as the default, and SHALL use the same provider's embedding model for indexing and for questions.

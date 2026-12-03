@@ -2,9 +2,9 @@
 
 ## 1. Spike and shared corpus
 
-- [ ] 1.1 Spike: from the deployed origin and from localhost, call embeddings for Ollama `nomic-embed-text`, OpenAI, and Gemini through the AI SDK, and run the citation prompt against `llama3.2` with 5 corpus questions; record results (CSP hosts, dimensions, citation compliance) in `design.md`
-- [ ] 1.2 Export the published Module 0 and Module 1 English lessons to a chunk file (`id`, `source`, `text`) at build time, split by heading then by size with overlap; verify with a unit test that chunk ids are stable across two builds, no chunk exceeds the size limit, and unpublished lessons are excluded
-- [ ] 1.3 Write the labelled question set (at least 15 questions with expected chunk ids); verify with a unit test that every expected id exists in the chunk file
+- [x] 1.1 Spike: from the deployed origin and from localhost, call embeddings for Ollama `nomic-embed-text`, OpenAI, and Gemini through the AI SDK, and run the citation prompt against `llama3.2` with 5 corpus questions; record results (CSP hosts, dimensions, citation compliance) in `design.md`
+- [x] 1.2 Export the published Module 0 and Module 1 English lessons to a chunk file (`id`, `source`, `text`) at build time, split by heading then by size with overlap; verify with a unit test that chunk ids are stable across two builds, no chunk exceeds the size limit, and unpublished lessons are excluded
+- [x] 1.3 Write the labelled question set (at least 15 questions with expected chunk ids); verify with a unit test that every expected id exists in the chunk file
 
 ## 2. Catalog changes
 
