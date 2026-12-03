@@ -36,19 +36,23 @@ Each lesson page SHALL link to the previous and next lessons in curriculum order
 - **THEN** no "previous" link is shown and the module link points to Module 0
 
 ### Requirement: Lessons link to runnable exercises
-A lesson that has a hands-on exercise SHALL link to the exercise's location in a public repository and SHALL state which LLM access paths the exercise supports (local Ollama, own API key, or both).
+A lesson that has a hands-on exercise SHALL link to the exercise's location in a public repository and SHALL state which LLM access paths the exercise supports (local Ollama, own API key, or both), which programming languages the exercise is available in, and which local services it needs, if any.
 
 #### Scenario: Lesson with an exercise
 - **WHEN** a learner views a lesson that declares an exercise
-- **THEN** the page shows a link to the exercise in the public repository and lists the supported LLM access paths
+- **THEN** the page shows a link to the exercise in the public repository, lists the supported LLM access paths, and lists the languages the exercise is available in
+
+#### Scenario: Exercise that needs a local service
+- **WHEN** a learner views a lesson whose exercise needs Docker
+- **THEN** the exercise section states that Docker is required
 
 #### Scenario: Lesson without an exercise
 - **WHEN** a lesson declares no exercise
 - **THEN** no exercise section is shown
 
-### Requirement: Launch curriculum
-At launch the course SHALL publish Module 0 (Foundations) and Module 1 (Prompt Engineering), each with at least one lesson, in both supported languages.
+### Requirement: Published curriculum
+The course SHALL publish Module 0 (Foundations), Module 1 (Prompt Engineering), and Module 2 (RAG & Vector Databases), each with at least one lesson, in both supported languages.
 
-#### Scenario: Launch build
-- **WHEN** the site is built for launch
-- **THEN** the course home lists exactly Module 0 and Module 1, and each has at least one lesson available in English and Spanish
+#### Scenario: Production build
+- **WHEN** the site is built for production
+- **THEN** the course home lists exactly Module 0, Module 1, and Module 2 in that order, and each has at least one lesson available in English and Spanish
