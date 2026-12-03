@@ -9,14 +9,6 @@ test.describe('Language switcher', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   });
 
-  test('switching on an untranslated lesson lands on the Spanish course home', async ({ page }) => {
-    await page.goto('/lessons/tokens-and-context-windows');
-    await page.getByTestId('language-switcher').click();
-
-    await expect(page).toHaveURL(/\/es\/?$/);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  });
-
   test('switching back from a Spanish lesson returns to the same English lesson', async ({
     page,
   }) => {

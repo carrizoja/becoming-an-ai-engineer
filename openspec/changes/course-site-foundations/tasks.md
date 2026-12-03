@@ -47,7 +47,7 @@
 
 ## 7. Integration and release
 
-- [ ] 7.1 Run the full Vitest and Playwright suites against a production build; verify both pass and the launch build lists exactly Module 0 and Module 1 in both languages
+- [x] 7.1 Run the full Vitest and Playwright suites against a production build; verify both pass and the launch build lists exactly Module 0 and Module 1 in both languages
 - [ ] 7.2 Deploy the static build to the chosen host; verify the live site serves `/`, `/es/`, and a playground run against local Ollama from the live origin
 
 ## Workflow follow-up

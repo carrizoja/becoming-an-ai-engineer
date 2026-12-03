@@ -72,6 +72,8 @@ describe('Spanish URL for an untranslated lesson', () => {
           'utf-8'
         );
         expect(english).not.toContain('translation-pending-notice');
+        // Localization spec, "Switching on an untranslated lesson": the switcher leads to the Spanish home.
+        expect(english).toMatch(/<a[^>]*href="\/es\/"[^>]*data-testid="language-switcher"/);
         // Catalog spec, "Lesson without an exercise": no exercise section at all.
         expect(english).not.toContain('data-testid="lesson-exercise"');
         expect(english).not.toContain('Hands-On Exercise');
