@@ -1,0 +1,97 @@
+---
+module: 3
+order: 2
+title: "RAG with LangChain"
+summary: "Rebuild Module 2's pipeline with LangChain Documents, a Chroma vector store, a retriever, and a retrieve-then-answer chain, then score it with Module 2's own evaluation."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/02-rag-with-langchain"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+This lesson rebuilds Module 2's pipeline with LangChain and changes nothing else: the same 79 chunks, the same embedding model (`nomic-embed-text`), the same prompt text, the same 19 labelled questions, and the same scoring code, imported from Module 2 instead of copied. If a number moves, LangChain moved it.
+
+## Documents and the vector store
+
+LangChain's unit of text is a `Document`: the text to embed in `page_content`, and anything else in `metadata`. Each Module 2 chunk becomes one `Document`, with its id, lesson, and heading as metadata:
+
+```python
+document = Document(
+    page_content=chunk.text,  # the only text that gets embedded
+    metadata={"chunk_id": chunk.id, "lesson_title": chunk.lesson_title, "heading": chunk.heading},
+)
+```
+
+The vector store wraps Chroma and owns the embedding model, so you hand it documents, not vectors:
+
+```python
+store = Chroma(
+    collection_name="module_03_langchain",
+    embedding_function=OllamaEmbeddings(model="nomic-embed-text"),
+    collection_configuration={"hnsw": {"space": "cosine"}},
+)
+store.add_documents(documents, ids=[chunk.id for chunk in chunks])
+```
+
+Two details keep the results comparable. Passing the chunk ids as record ids means retrieved documents can be scored against Module 2's labels. And setting the space to cosine matches Module 2's distance; Chroma's default is not cosine.
+
+## Read the score before you trust it
+
+Ask the store for the closest chunks with their scores, and look closely at the number:
+
+| Rank | Chroma's score | Module 2's score | Section |
+|------|---------------:|-----------------:|---------|
+| 1 | 0.374 | 0.626 | Tool Calling Basics > Writing good tools |
+| 2 | 0.388 | 0.612 | What an LLM Is > Temperature: how much randomness you allow |
+| 3 | 0.393 | 0.607 | Tokens and Context Windows |
+| 4 | 0.396 | 0.604 | Tool Calling Basics > Tools in Python |
+
+Same chunks, same order, different numbers. LangChain passes on Chroma's raw score, which is a cosine **distance**: lower is closer. Module 2 printed a cosine **similarity**: higher is closer. With cosine, similarity = 1 − distance, so 0.374 is the 0.626 you saw in Module 2.
+
+This matters the moment you add a threshold. "Drop chunks scoring below 0.5" keeps nearly everything as a similarity and drops the best matches as a distance. Each store, and each framework's integration, can report a different kind of score; check which one before you compare or filter on it.
+
+## A retriever and a retrieve-then-answer chain
+
+A retriever is the store's search behind a standard interface: give it a question, get back documents. LangChain composes steps with the `|` operator into a chain. The one in the exercise has two steps:
+
+```python
+# Number the retrieved documents into Module 2's sources block.
+to_prompt_inputs = RunnableLambda(lambda x: {"question": x["question"], "sources": format_sources(x["documents"])})
+
+chain = RunnableParallel(
+    question=RunnablePassthrough(),
+    documents=store.as_retriever(search_kwargs={"k": 4}),
+) | RunnablePassthrough.assign(
+    answer=to_prompt_inputs | PROMPT | ChatOllama(model="llama3.2", temperature=0) | StrOutputParser()
+)
+result = chain.invoke("Which temperature should I use when extracting data from text?")
+```
+
+1. **Retrieve:** the question goes to the retriever, and the top 4 documents come back, as in Module 2.
+2. **Answer:** the documents are numbered into Module 2's prompt (`PROMPT` is a `ChatPromptTemplate` with Module 2's exact text), sent to `llama3.2`, and parsed to a string.
+
+The result keeps the **documents next to the answer**. Many short tutorials return only the answer string, but without the documents you cannot map `[2]` back to a source, check the citations, or give a judge anything to compare the answer with. Keep the sources; you will need them for every evaluation.
+
+The exercise also checks that its `ChatPromptTemplate` produces exactly Module 2's prompt text, and stops if it does not. When you port a pipeline, test that the prompt you think you are sending is the one being sent.
+
+## The scores next to Module 2
+
+Scored with Module 2's own functions, on the same questions:
+
+| Metric | Module 2 | LangChain |
+|--------|---------:|----------:|
+| recall@5 | 0.75 | 0.75 |
+| hit@5 | 14/18 | 14/18 |
+| Faithfulness | 7/17 | 7/17 |
+
+Retrieval matches exactly, because the same text reached the same embedding model and the same cosine search. The framework changed the plumbing, not the results. That is the outcome you want from a port, and now you have measured it instead of assuming it.
+
+Faithfulness matched too in our run (Ollama `llama3.2`, December 2026), but treat it more loosely. It is one run, judged by the same small model that wrote the answers, and one of the 19 verdicts was a judge error. Retrieval is deterministic for a given set of embeddings; the answer and the verdict are not. To compare frameworks, lean on retrieval, and spot-check a few faithfulness verdicts against the cited chunks.
+
+## Exercise
+
+The exercise runs the whole comparison with Ollama: it indexes the 79 chunks in Chroma through LangChain, prints the top 4 chunks for the temperature question with both the distance and the similarity, scores retrieval over the 19 questions, then answers and judges every question and prints the table above. The full run takes about two minutes; set `SKIP_ANSWERS=1` to run only the retrieval part in a few seconds. To use your own key, swap `OllamaEmbeddings` and `ChatOllama` for another provider package such as `langchain-openai`. Your numbers will differ from the Ollama ones above, but stay comparable with your own Module 2 run if you use the same models there.
+
+Pinned versions: `langchain==1.5.2`, `langchain-chroma==1.2.0`, `langchain-ollama==1.2.0`.

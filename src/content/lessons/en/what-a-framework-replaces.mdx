@@ -1,0 +1,69 @@
+---
+module: 3
+order: 1
+title: "What a Framework Replaces, and What It Hides"
+summary: "Map Module 2's by-hand pipeline onto LangChain and LlamaIndex classes, then find the three decisions they make for you: the embedded text, the prompt, and your dependencies."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/01-what-frameworks-replace"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+In Module 2 you wrote every step of a RAG pipeline yourself: chunk, embed, store, retrieve, build the prompt, answer, and evaluate. LangChain and LlamaIndex, the two frameworks job posts name most often for this work, wrap those same steps in ready-made classes. Before using either, it pays to see exactly what they replace, so that when a number changes you know whether your code or the framework changed it.
+
+## The same pipeline, three ways
+
+Every step you wrote by hand has a class in each framework. The exercise imports every name in this table when it runs, so the table cannot drift from the pinned versions:
+
+| Step | By hand (Module 2) | LangChain | LlamaIndex |
+|------|--------------------|-----------|------------|
+| A chunk with metadata | `Chunk` | `Document` | `TextNode` |
+| Split text into chunks | `chunk_text` | `RecursiveCharacterTextSplitter` | `SentenceSplitter` |
+| Embed text | `embed` | `OllamaEmbeddings` | `OllamaEmbedding` |
+| Store vectors | `ChromaStore` | `Chroma` | `ChromaVectorStore` |
+| Retrieve the top k | `retrieve` | `VectorStoreRetriever` | `VectorIndexRetriever` |
+| Build the prompt | `build_messages` | `ChatPromptTemplate` | `PromptTemplate` |
+| Generate the answer | `generate` | `ChatOllama` | `Ollama` |
+| Retrieve, then answer with citations | `answer` | `RunnableSequence` | `CitationQueryEngine` |
+
+Read the table from left to right and one thing stands out: a framework does not add a step. It gives each step a name, a shared interface, and a default. That is real value. Swapping Chroma for pgvector, or Ollama for a hosted model, becomes a one-line change, and the integrations are already written. But every default is a decision someone else made, and three of them matter for RAG.
+
+## Hidden decision 1: the text that reaches the embedder
+
+Retrieval quality depends on exactly what text gets embedded. In Module 2 that was the chunk text and nothing else. Take the first chunk of [What an LLM Is](/lessons/what-is-an-llm):
+
+- **By hand:** 482 characters, the chunk text only.
+- **LangChain:** 482 characters. It embeds `page_content` and keeps the metadata beside it.
+- **LlamaIndex:** 536 characters by default, because it prepends the metadata (`lesson_title: What an LLM Is` and `heading: What an LLM Is`) to the text before embedding it.
+
+Neither choice is wrong; adding a heading can even help retrieval. The problem is that it happens silently. Load the same chunks into LlamaIndex and the vectors change, so the retrieved chunks can change, with no error and no warning. Setting `excluded_embed_metadata_keys` on each node brings it back to the same 482 characters, which is what lessons 2 and 3 do to keep the comparison with Module 2 fair.
+
+## Hidden decision 2: the instructions that reach the model
+
+In Module 2 you wrote the prompt: numbered sources first, then the question, then 215 characters of instructions, including the rule to reply `NOT_IN_SOURCES` when no source answers.
+
+- **LangChain:** the pinned packages ship no RAG prompt. You write a `ChatPromptTemplate` yourself, so you can use Module 2's prompt word for word.
+- **LlamaIndex:** `CitationQueryEngine` comes with 686 characters of instructions and a worked example, placed before the sources, that you never wrote. It opens with "Please provide an answer based solely on the provided sources."
+
+A built-in prompt saves typing, but it is still a prompt, and Module 1 showed how much wording and order change an answer. Lesson 3 measures what LlamaIndex's prompt does to citations and refusals.
+
+## Hidden decision 3: the packages that reach your lock file
+
+The by-hand pipeline installs 95 distributions: `chromadb`, `litellm`, `python-dotenv`, and what they pull in. On top of that, in the exercise's environment:
+
+- **LangChain** adds 21 more, for `langchain`, `langchain-chroma`, `langchain-ollama`, and `langchain-text-splitters`.
+- **LlamaIndex** adds 36 more, for `llama-index-core` and its Ollama and Chroma integrations.
+
+The exact counts depend on your platform and on what is already installed. Every package is one more thing to update, check for vulnerabilities, and keep compatible. Framework APIs also change fast, which is why this module pins exact versions and lists them in each exercise.
+
+## When a framework is worth it
+
+Use a framework when its integrations save you real work, for example when you need several stores or providers, loaders for many document formats, or a team that already knows its classes. Write it by hand when the pipeline is small, when you need to control every token of the prompt, or when you cannot afford a dependency that changes under you.
+
+Either way, keep the habit this module is built on: measure the framework with your own evaluation, on your own labelled questions, before you trust it. The next lesson does exactly that with LangChain.
+
+## Exercise
+
+The exercise prints the four sections above from the installed packages, not from text written in advance: the step table, the text each approach embeds for one chunk, the instructions each one sends to the model, and the package counts on your machine. It calls no model and needs no Ollama, so it runs in a few seconds. If a framework renames or moves a class, the script fails with the import error instead of printing a stale table.
