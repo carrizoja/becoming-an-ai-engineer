@@ -1,0 +1,10 @@
+---
+number: 4
+title: "AI Agents"
+summary: "Turn Module 1's tool loop into an agent that decides when to search, rebuild it with LangGraph, then measure its trajectories and put guardrails around it."
+published: true
+---
+
+An agent is a model in a loop with tools: it decides which tool to call, reads the result, and decides again until it can answer. This module builds one from Module 1's tool-calling loop, gives it Module 2's retriever as a search tool, and measures it against Module 2's fixed retrieve-then-answer pipeline on the same 79 chunks and 19 labelled questions. You then rebuild the same agent with LangGraph, score its trajectories as well as its answers, and add the guardrails that keep a model-driven loop under control.
+
+Every exercise is in Python and needs only Ollama, with `nomic-embed-text` from Module 2 and `llama3.1:8b` as the agent model. Lesson 1 explains why the agent needs a larger model than `llama3.2`.
