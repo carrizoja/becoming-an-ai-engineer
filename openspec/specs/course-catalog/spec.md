@@ -51,8 +51,8 @@ A lesson that has a hands-on exercise SHALL link to the exercise's location in a
 - **THEN** no exercise section is shown
 
 ### Requirement: Published curriculum
-The course SHALL publish Module 0 (Foundations), Module 1 (Prompt Engineering), and Module 2 (RAG & Vector Databases), each with at least one lesson, in both supported languages.
+The course SHALL publish Module 0 (Foundations), Module 1 (Prompt Engineering), Module 2 (RAG & Vector Databases), and Module 3 (RAG Frameworks), each with at least one lesson, in both supported languages.
 
 #### Scenario: Production build
 - **WHEN** the site is built for production
-- **THEN** the course home lists exactly Module 0, Module 1, and Module 2 in that order, and each has at least one lesson available in English and Spanish
+- **THEN** the course home lists exactly Module 0, Module 1, Module 2, and Module 3 in that order, and each has at least one lesson available in English and Spanish
