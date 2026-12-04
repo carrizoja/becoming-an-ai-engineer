@@ -118,4 +118,18 @@ None. This adds content and labs. To roll back, revert the site PR; the labs fol
 
 ## Spike checklist (task 1.1)
 
-To be filled in at the spike: pinned versions, the chosen chat model with the tool-call measurements, the agent's lesson 2 numbers against the fixed pipeline, and a first run of the task set.
+Run on 2026-12-04 against local Ollama, with `nomic-embed-text` for embeddings and `llama3.2` as the unchanged Module 2 faithfulness judge.
+
+- **Pinned versions:** `langchain==1.5.2`, `langchain-chroma==1.2.0`, `langchain-ollama==1.2.0`, and `langgraph==1.2.25`. The spike imported `create_agent`, `StateGraph`, `HumanInTheLoopMiddleware`, and `ModelCallLimitMiddleware` successfully. Module 2's `rag` package imported through `module-04-ai-agents/bootstrap.py` under `uv run`.
+- **Model selection (19 questions):**
+  - `llama3.2` attempted to call the tool for 2/18 answerable questions, but searched successfully for 0/18. It attempted three malformed tool calls across all 19 questions, so its valid-argument rate was 0/3. The run took 19.6 seconds.
+  - `llama3.1:8b` called the tool and searched successfully for 18/18 answerable questions; it also searched for the unanswerable question. Its valid-argument rate was 19/19. The run took 62.1 seconds.
+  - **Chosen chat model:** `llama3.1:8b`. Unlike `llama3.2`, it reliably exercised the agent loop and produced valid search arguments.
+- **Agent versus fixed pipeline with `llama3.1:8b`:**
+  - Agent: recall@5 0.72, hit@5 13/18, 19/19 questions searched, 1.00 searches/question, faithfulness 5/9 judged answers, refusal 0/1, 2.00 model calls/question, 3.27 seconds/question.
+  - Fixed pipeline: recall@5 0.72, hit@5 13/18, 19/19 questions searched, 1.00 search/question, faithfulness 3/17 judged answers, refusal 1/1, 1.00 model call/question, 2.30 seconds/question.
+  - Both time measurements cover retrieval plus answer generation and exclude the separate faithfulness-judge call.
+  - The agent produced eight uncited answers and refused two answerable questions. Those failures are retained as measured results for the evaluation lesson rather than hidden.
+- **Trajectory task set:** added and first run in task 3.4, after the three agent implementations exist.
+
+The complete per-question output is in the labs repository at `module-04-ai-agents/spike-results.json`.

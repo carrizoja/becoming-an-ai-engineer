@@ -1,0 +1,51 @@
+# Module 4: AI Agents
+
+Objective: apply the OpenSpec change `module-4-ai-agents` across the course and labs repositories. Branch: `feat/module-4-ai-agents`; labs worktree: `~/Projects/ai-engineer-course-labs-worktrees/module-4-ai-agents`. Delivery: `ask-on-risk`; test runners: the commands specified by each OpenSpec task.
+Forecast: over 400 authored changed lines across 16 tasks; local work-unit commits only, with publishing left to the user.
+
+## Specs
+
+S1. Apply the existing change exactly as requested: "Claude Code wants you to ospx:apply in this project."
+
+S2. Use the requested labs location: "the labs work goes in ~/Projects/ai-engineer-course-labs, in a new worktree under ~/Projects/ai-engineer-course-labs-worktrees/module-4-ai-agents, as Module 3 did."
+
+S3. Satisfy the model-test prerequisite: "task 1.1 needs Ollama running and the candidate models pulled (llama3.2, plus e.g. qwen3 or llama3.1:8b) before it can measure tool use."
+
+S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of truth: "Everything else it needs is in openspec/changes/module-4-ai-agents/: the design decisions and the task list."
+
+## Tasks
+
+- T1 (OpenSpec 1.1; S2-S4) — inline — complete — labs commit `136f39e`; course evidence in the task-closing commit; corrected full spike exited 0
+- T2 (OpenSpec 2.1; S1, S4) — inline — pending — commit pending
+- T3 (OpenSpec 3.1; S2, S4) — inline — pending — commit pending
+- T4 (OpenSpec 3.2; S2, S4) — inline — pending — commit pending
+- T5 (OpenSpec 3.3; S2, S4) — inline — pending — commit pending
+- T6 (OpenSpec 3.4; S2, S4) — inline — pending — commit pending
+- T7 (OpenSpec 3.5; S2, S4) — inline — pending — commit pending
+- T8 (OpenSpec 3.6; S2, S4) — inline — pending — commit pending
+- T9 (OpenSpec 4.1; S1, S4) — inline — pending — commit pending
+- T10 (OpenSpec 4.2; S1, S4) — inline — pending — commit pending
+- T11 (OpenSpec 4.3; S1, S4) — inline — pending — commit pending
+- T12 (OpenSpec 4.4; S1, S4) — inline — pending — commit pending
+- T13 (OpenSpec 5.1; S1, S4) — inline — pending — commit pending
+- T14 (OpenSpec 5.2; S1, S4) — inline — pending — commit pending
+- T15 (OpenSpec 6.1; S1, S4) — inline — pending — commit pending
+- T16 (OpenSpec 6.2; S1, S4) — inline — blocked until merge and deploy — commit n/a
+
+## Log
+
+L1 (2026-12-04):
+
+> Claude Code wants you to ospx:apply in this project. Here the prompt: Codex starts without this conversation, so two things to tell it in the same prompt:
+> - Where the labs repo is: the labs work goes in ~/Projects/ai-engineer-course-labs, in a new worktree under ~/Projects/ai-engineer-course-labs-worktrees/module-4-ai-agents, as Module 3 did.
+> - The model test: task 1.1 needs Ollama running and the candidate models pulled (llama3.2, plus e.g. qwen3 or llama3.1:8b) before it can measure tool use.
+>
+> Everything else it needs is in openspec/changes/module-4-ai-agents/: the design decisions and the task list.
+
+L2 (2026-12-04): OpenSpec reports schema `spec-driven`, state `ready`, and 0/16 complete. The labs worktree was created from the local `origin/main` ref at `f3a67fb`; Ollama is running with `llama3.2` and `nomic-embed-text`, and `llama3.1:8b` is being pulled for the spike.
+
+L3 (2026-12-04): T1/OpenSpec 1.1 complete. Pinned `langgraph==1.2.25`; imports passed. Full spike chose `llama3.1:8b`: 18/18 answerable questions searched and 19/19 valid arguments, versus `llama3.2` at 0/18 and 0/3. Agent recall@5 0.72, hit@5 13/18, faithfulness 5/9, refusal 0/1; fixed pipeline recall@5 0.72, hit@5 13/18, faithfulness 3/17, refusal 1/1.
+
+L4 (2026-12-04): Independent verification reopened T1. Root causes: `tool_call_rate` counted only calls with valid search arguments, and fixed-pipeline time included faithfulness judging while agent time excluded it. The spike now counts attempted calls for tool-call rate and stops both answer-generation timers before judging; a full correction rerun is required.
+
+L5 (2026-12-04): Corrected full spike exited 0. `llama3.2` attempted calls on 2/18 answerable questions but searched on 0/18; `llama3.1:8b` called and searched on 18/18. Comparable answer-generation time is 3.27 seconds/question for the agent and 2.30 for the fixed pipeline. T1 is complete pending its work-unit commit.

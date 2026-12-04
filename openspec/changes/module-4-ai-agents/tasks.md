@@ -2,7 +2,7 @@
 
 ## 1. Spike
 
-- [ ] 1.1 Spike in the labs repository against local Ollama. Fill in the "Spike checklist" section of `design.md`:
+- [x] 1.1 Spike in the labs repository against local Ollama. Fill in the "Spike checklist" section of `design.md`:
   - Pin `langgraph` with Module 3's LangChain pins, and confirm `create_agent`, `HumanInTheLoopMiddleware`, and `ModelCallLimitMiddleware` import.
   - Confirm Module 2's `rag` package imports from a Module 4 script with `uv run`.
   - Run a search-tool agent on the 19 questions with `llama3.2` and one or two larger local models that support tools. For each, record the tool-call rate on answerable questions, valid-argument rate, and run time. Choose the module's chat model.
