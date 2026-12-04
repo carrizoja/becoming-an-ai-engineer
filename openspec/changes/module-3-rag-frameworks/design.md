@@ -104,7 +104,7 @@ Measured on 2026-12-03 against local Ollama 0.17.7 with `nomic-embed-text:latest
 | --- | ---: | ---: | --- |
 | Module 2 baseline | 0.75 | 14/18 | cosine similarity |
 | LangChain + Chroma | 0.75 | 14/18 | Chroma cosine distance; lower is closer |
-| LlamaIndex + Chroma | 0.75 | 14/18 | cosine similarity; higher is closer |
+| LlamaIndex + Chroma | 0.75 | 14/18 | exp(-cosine distance); higher is closer, but not a cosine similarity |
 | LangChain.js + pgvector | 0.75 | 14/18 | pgvector cosine distance; lower is closer |
 
 The frameworks reproduce the baseline exactly when they embed the same text. Metadata is excluded from LlamaIndex's embedding content; otherwise that comparison would silently change the input.
@@ -117,6 +117,10 @@ The section-level baseline on the existing 79 chunks is 15/18.
 - LlamaIndex `SentenceSplitter`: 1,024-token chunks, 200-token overlap, space separator, three-newline paragraph separator, and secondary regex `[^,.;。？！]+[,.;。？！]?|[,.;。？！]`. It produced 68 chunks and scored 15/18 at section level.
 
 The equal score does not make the defaults equivalent: one limit is characters and the other is tokens. The current corpus sections are short enough that both produce one chunk per section.
+
+Default prompts are shown, not scored (decided 2026-12-04, task 3.4):
+- `langchain==1.5.2` ships no RAG prompt; the lesson says you write the `ChatPromptTemplate` yourself.
+- LlamaIndex's `as_query_engine()` selects a chat template for `llama3.2`. Its system rules say "Never directly reference the given context", and it asks for no `[n]` citations and has no refusal token, so Module 2's citation checker cannot verify its answers. Exercise `04-framework-defaults` prints the template and one unjudged sample answer.
 
 ### LlamaIndex citations
 

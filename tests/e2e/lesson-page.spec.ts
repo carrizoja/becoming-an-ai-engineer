@@ -53,16 +53,10 @@ test.describe('Lesson page navigation', () => {
   test('last lesson of the last published module shows no next link and excludes unpublished lessons', async ({
     page,
   }) => {
-    await page.goto('/lessons/evaluating-rag');
+    await page.goto('/lessons/typescript-bridge');
 
-    await expect(page.getByTestId('lesson-module-link')).toHaveAttribute(
-      'href',
-      '/modules/rag-and-vector-databases'
-    );
-    await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute(
-      'href',
-      '/lessons/grounded-answers-with-citations'
-    );
+    await expect(page.getByTestId('lesson-module-link')).toHaveAttribute('href', '/modules/rag-frameworks');
+    await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute('href', '/lessons/framework-defaults');
     await expect(page.getByTestId('lesson-next-link')).toHaveCount(0);
   });
 
@@ -70,5 +64,9 @@ test.describe('Lesson page navigation', () => {
     await page.goto('/lessons/testing-prompts');
 
     await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/why-rag');
+
+    await page.goto('/lessons/evaluating-rag');
+
+    await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/what-a-framework-replaces');
   });
 });

@@ -1,0 +1,98 @@
+---
+module: 3
+order: 3
+title: "RAG with LlamaIndex"
+summary: "Rebuild the pipeline with LlamaIndex nodes, an index, a retriever, and its citation query engine, then compare its built-in citation prompt with Module 2's."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/03-rag-with-llamaindex"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+LlamaIndex was built around retrieval, and it shows: where LangChain gives you pieces to chain together, LlamaIndex gives you an index and a query engine that answers in one call, citations included. This lesson rebuilds the same pipeline with it, on the same chunks, questions, and scoring, then tests whether its built-in citation prompt holds up against the one you wrote in Module 2.
+
+## Nodes and the index
+
+LlamaIndex's unit of text is a `TextNode`. Each Module 2 chunk becomes one node, keeping its id and its metadata:
+
+```python
+node = TextNode(
+    text=chunk.text,
+    id_=chunk.id,
+    metadata={"chunk_id": chunk.id, "lesson_title": chunk.lesson_title, "heading": chunk.heading},
+    excluded_embed_metadata_keys=["chunk_id", "lesson_title", "heading"],
+    excluded_llm_metadata_keys=["chunk_id", "lesson_title", "heading"],
+)
+```
+
+The two `excluded_` lists are the line that keeps this comparison honest. As the first lesson of this module showed, LlamaIndex embeds a node's metadata together with its text unless you exclude it: 536 characters instead of 482 for the same chunk, and therefore a different vector. With the lists set, the embedder sees exactly the text Module 2 embedded.
+
+The index ties the nodes, the embedding model, and the store together. You hand it nodes; it embeds them and writes them to Chroma:
+
+```python
+index = VectorStoreIndex(
+    nodes,
+    storage_context=StorageContext.from_defaults(vector_store=ChromaVectorStore(chroma_collection=collection)),
+    embed_model=OllamaEmbedding(model_name="nomic-embed-text"),
+)
+```
+
+## A third kind of score
+
+Ask the index for a retriever and you get the same four chunks, in the same order, as Module 2 and LangChain. The score is different again:
+
+| Rank | LlamaIndex | LangChain (distance) | Module 2 (similarity) | Section |
+|------|-----------:|---------------------:|----------------------:|---------|
+| 1 | 0.688 | 0.374 | 0.626 | Tool Calling Basics > Writing good tools |
+| 2 | 0.678 | 0.388 | 0.612 | What an LLM Is > Temperature: how much randomness you allow |
+| 3 | 0.675 | 0.393 | 0.607 | Tokens and Context Windows |
+| 4 | 0.673 | 0.396 | 0.604 | Tool Calling Basics > Tools in Python |
+
+LlamaIndex's Chroma integration turns the cosine distance into `exp(-distance)`. Higher is closer, like a similarity, so the ranking is right, but it is **not** a cosine similarity: 0.688 here is the 0.626 from Module 2, since similarity = 1 + ln(score). A threshold of 0.65 means one thing in Module 2 and another here. Three implementations, one set of chunks, three numbers: always find out what a score means before you filter on it.
+
+Retrieval quality is identical to Module 2: recall@5 of 0.75 and hit@5 of 14/18.
+
+## The citation query engine
+
+A query engine wraps retrieval and generation in one call. `CitationQueryEngine` adds citations: it retrieves the top chunks, splits each one into numbered `Source 1:`, `Source 2:` blocks (512 tokens each by default, so short chunks stay whole), and asks the model to cite them:
+
+```python
+engine = CitationQueryEngine.from_args(index, llm=Ollama(model="llama3.2", temperature=0), similarity_top_k=4)
+response = engine.query("Which temperature should I use when extracting data from text?")
+response.source_nodes  # the numbered sources, each keeping its original chunk's metadata
+```
+
+Like LangChain's chain in the previous lesson, the response keeps its sources, so the answer's citations can be checked against them.
+
+Its default prompt, which you never wrote, is 686 characters of instructions with a worked example, placed before the sources: cite sources by number, always cite at least one, and "if none of the sources are helpful, you should indicate that." The exercise runs every question twice, once with that prompt and once with Module 2's instructions put into LlamaIndex's layout.
+
+## Built-in prompt versus Module 2's
+
+Retrieval is the same in both runs, because the prompt only changes what the model is told:
+
+| Metric | Module 2 | Built-in prompt | Module 2's prompt |
+|--------|---------:|----------------:|------------------:|
+| recall@5 | 0.75 | 0.75 | 0.75 |
+| hit@5 | 14/18 | 14/18 | 14/18 |
+| Faithfulness | 7/17 | 3/11 | 5/18 |
+| Refused the unanswerable question | 1/1 | 0/1 | 1/1 |
+
+The answers are where the prompts part ways:
+
+- **Citations the checker cannot read.** With the built-in prompt, `llama3.2` often cited in prose instead of with `[n]` markers. Asked which port Ollama listens on, it answered "Source 1: Ollama listens on `http://localhost:11434`…" Module 2's checker looks for `[n]`, so 7 answers counted as uncited, and with one judge error only 11 of 19 could be judged at all.
+- **No refusal token.** The built-in prompt says to "indicate" when no source helps, but gives no token to do it with. Asked the capital of Australia, the model wrote a polite paragraph ("Based on the provided sources, I couldn't find any information…") instead of `NOT_IN_SOURCES`, which your code cannot detect reliably.
+- **Module 2's instructions bring both back.** Every answer had checkable `[n]` citations, and the unanswerable question got `NOT_IN_SOURCES`.
+
+The faithfulness numbers themselves are one run with a small, noisy judge (Ollama `llama3.2`, December 2026), and they move between runs. Do not read 5/18 against 7/17 as LlamaIndex being worse. Read the structural differences instead: whether citations can be checked and whether refusals can be detected do not depend on a lucky run.
+
+The lesson generalizes: a built-in prompt is written for every user, not for your checker. Keep the framework's engine if it helps, but bring your own instructions, and make sure the output format is something your code can verify.
+
+## Exercise
+
+The exercise indexes the 79 chunks as `TextNode`s in Chroma, prints the top 4 chunks for the temperature question with LlamaIndex's score and the cosine similarity it corresponds to, scores retrieval, then answers and judges all 19 questions with each prompt and prints the table above. The full run generates and judges 38 answers, about four minutes on a laptop; `SKIP_ANSWERS=1` runs only the retrieval part in a few seconds.
+
+One setting in it is there on purpose: `Ollama(context_window=4096)`. With LlamaIndex's default, Ollama loads `llama3.2` with its full 131,072-token context window, a 24 GB load that spills onto the CPU. In our run that took more than ten minutes before it was stopped. Another framework default worth knowing.
+
+Pinned versions: `llama-index-core==0.14.26`, `llama-index-embeddings-ollama==0.11.0`, `llama-index-llms-ollama==0.12.0`, `llama-index-vector-stores-chroma==0.7.0`.

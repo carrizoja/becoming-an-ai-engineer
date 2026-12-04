@@ -17,22 +17,22 @@
 ## 3. Labs: Module 3 exercises (labs repository)
 
 - [x] 3.1 Add `module-03-rag-frameworks` with the bootstrap module that imports Module 2's `rag` package, and exercise `01-what-frameworks-replace`, which maps the by-hand pipeline onto both frameworks' abstractions; verify it runs with `uv run` and exits 0.
-- [ ] 3.2 Add exercise `02-rag-with-langchain`: the 79 chunks as Documents in Chroma (cosine), a retrieve-then-answer chain with Module 2's citation prompt, and scoring with Module 2's evaluation; verify it exits 0 and prints recall@5, hit@5, and faithfulness next to the Module 2 baseline.
-- [ ] 3.3 Add exercise `03-rag-with-llamaindex`: the 79 chunks as TextNodes in Chroma, a query engine with the built-in citation prompt and with Module 2's prompt, and the same scoring; verify it exits 0 and prints both prompt variants next to the baseline.
-- [ ] 3.4 Add exercise `04-framework-defaults`: raw section text through each framework's default splitter and default prompt, scored at section level, with the baseline at section level; verify it exits 0 and prints one table with all three.
-- [ ] 3.5 Add exercise `05-typescript-bridge` (LangChain.js, PGVectorStore on Module 2's Docker Compose pgvector); verify it exits 0 against the running service and prints recall@5 and hit@5 that match the Python LangChain run.
-- [ ] 3.6 Update the labs README: the Module 3 setup, pinned versions, and coverage-matrix rows for LangChain, LlamaIndex, and LangChain.js; verify every link resolves to an existing folder.
+- [x] 3.2 Add exercise `02-rag-with-langchain`: the 79 chunks as Documents in Chroma (cosine), a retrieve-then-answer chain with Module 2's citation prompt, and scoring with Module 2's evaluation; verify it exits 0 and prints recall@5, hit@5, and faithfulness next to the Module 2 baseline.
+- [x] 3.3 Add exercise `03-rag-with-llamaindex`: the 79 chunks as TextNodes in Chroma, a query engine with the built-in citation prompt and with Module 2's prompt, and the same scoring; verify it exits 0 and prints both prompt variants next to the baseline.
+- [x] 3.4 Add exercise `04-framework-defaults`: raw section text through each framework's default splitter, scored at section level, with the baseline at section level; show each framework's default prompt without scoring it (LangChain 1.x ships none, and LlamaIndex's default asks for no citations, so Module 2's checker cannot verify its answers); verify it exits 0 and prints one table with all three.
+- [x] 3.5 Add exercise `05-typescript-bridge` (LangChain.js, PGVectorStore on Module 2's Docker Compose pgvector); verify it exits 0 against the running service and prints recall@5 and hit@5 that match the Python LangChain run.
+- [x] 3.6 Update the labs README: the Module 3 setup, pinned versions, and coverage-matrix rows for LangChain, LlamaIndex, and LangChain.js; verify every link resolves to an existing folder.
 
 ## 4. Module 3 lessons (English)
 
-- [ ] 4.1 Write the Module 3 module page and lessons 1-2 (What a framework replaces; RAG with LangChain), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the spike or exercise output.
-- [ ] 4.2 Write lessons 3-4 (RAG with LlamaIndex; Framework defaults versus your choices); verify the build passes and every number matches the exercise output.
+- [x] 4.1 Write the Module 3 module page and lessons 1-2 (What a framework replaces; RAG with LangChain), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the spike or exercise output.
+- [x] 4.2 Write lessons 3-4 (RAG with LlamaIndex; Framework defaults versus your choices); verify the build passes and every number matches the exercise output.
 - [ ] 4.3 Write lesson 5 (TypeScript bridge), with `languages: ["typescript"]` and `services: ["docker"]`; verify the build, that the exercise section shows TypeScript and Docker, and that every Module 3 exercise link resolves in the labs repository.
-- [ ] 4.4 Update the last-lesson navigation e2e check to Module 3's last lesson; verify `npm run test:e2e`.
+- [x] 4.4 Update the last-lesson navigation e2e check to Module 3's last lesson; verify `npm run test:e2e`.
 
 ## 5. Translation
 
-- [ ] 5.1 Translate the Module 3 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2 translations; verify the translation workflow test passes.
+- [ ] 5.1 Translate the Module 3 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2 translations; remove the expected-failure marker from the Spanish-availability check; verify the translation workflow test and that check pass.
 - [ ] 5.2 Remove the expected-failure marker from the published-curriculum check; verify it passes.
 
 ## 6. Integration
