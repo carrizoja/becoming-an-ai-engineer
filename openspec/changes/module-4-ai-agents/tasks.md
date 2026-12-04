@@ -24,7 +24,7 @@
 ## 4. Module 4 lessons (English)
 
 - [x] 4.1 Write the Module 4 module page and lessons 1-2 (From tool call to agent loop; Retrieval as a tool), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the exercise output.
-- [ ] 4.2 Write lessons 3-4 (Agents with LangGraph; Evaluating agents); verify the build passes and every number matches the exercise output.
+- [x] 4.2 Write lessons 3-4 (Agents with LangGraph; Evaluating agents); verify the build passes and every number matches the exercise output.
 - [ ] 4.3 Write lesson 5 (Guardrails for agents); verify the build passes, every number matches the exercise output, and every Module 4 exercise link resolves in the labs repository.
 - [ ] 4.4 Update the last-lesson navigation e2e check to Module 4's last lesson, and the cross-module check from Module 3's last lesson to Module 4's first; verify `npm run test:e2e`.
 
