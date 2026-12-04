@@ -1,0 +1,81 @@
+---
+module: 4
+order: 3
+title: "Agents with LangGraph"
+summary: "Rebuild the search agent with LangChain's create_agent and as an explicit LangGraph StateGraph, map each piece onto the hand-written loop, and compare all three on the same questions."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/03-agents-with-langgraph"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Module 3 rebuilt Module 2's pipeline with frameworks and checked that the numbers held. This lesson does the same for the agent. LangGraph is the agent runtime behind LangChain 1.x, and job posts name it next to RAG. You build the search agent from lesson 2 two ways with it: the shortest version, `create_agent`, and an explicit graph that makes the loop from lesson 1 visible. All three versions share the search function, the system prompt, and `llama3.1:8b`.
+
+## The short way: `create_agent`
+
+```python
+agent = create_agent(model=ChatOllama(model="llama3.1:8b", temperature=0),
+                     tools=[search_course], system_prompt=SYSTEM_PROMPT)
+result = agent.invoke({"messages": [{"role": "user", "content": question}]},
+                      config={"recursion_limit": 9})
+```
+
+That is the whole agent. The `@tool` decorator turns a Python function into the tool, using its signature for the schema and its docstring for the description. `create_agent` runs the same loop you wrote by hand: call the model, run any requested tool, call the model again, stop when it answers in text.
+
+One default matters more than the others. Without a limit, `create_agent` keeps going until LangGraph's recursion limit of 9,999 steps. Your hand-written loop stopped after 4 model calls because you wrote `range(4)`; here the cap is gone unless you add it. The exercise passes `recursion_limit` in the invoke config, and lesson 5 replaces it with a middleware that counts model calls directly.
+
+## The explicit way: a `StateGraph`
+
+A graph spells out what `create_agent` hides. Each part of lesson 1's loop gets a name:
+
+```python
+builder = StateGraph(MessagesState)               # state: the message list
+builder.add_node("model", call_model)             # one model call
+builder.add_node("tools", ToolNode([search_course]))  # the tool registry
+builder.add_edge(START, "model")
+builder.add_conditional_edges("model", tools_condition,  # stop condition
+                              {"tools": "tools", "__end__": END})
+builder.add_edge("tools", "model")                # the loop back
+graph = builder.compile()
+```
+
+| Lesson 1's loop | LangGraph |
+|-----------------|-----------|
+| `AgentState.messages` | `MessagesState` |
+| The model call | the `model` node |
+| The tool registry | `ToolNode` |
+| "No tool request, so stop" | `tools_condition` and the edge to `END` |
+| `for step in range(...)` | the edge from `tools` back to `model` |
+| The step cap | `recursion_limit` |
+
+The graph is longer than `create_agent` and you rarely need it for a single search loop. It pays off when the flow is not a plain loop: a node that checks the answer before returning it, a branch that routes some requests to a different tool, or a pause for human approval. Each of those is one more node or edge instead of a rewrite.
+
+## Same agent, three implementations
+
+All three ran on the 19 labelled questions with lesson 2's metrics:
+
+| Metric | Hand-written | `create_agent` | `StateGraph` |
+|--------|--------------|----------------|--------------|
+| recall@5 | 0.72 | 0.67 | 0.67 |
+| hit@5 | 13/18 | 12/18 | 12/18 |
+| Searches per question | 1.00 | 1.00 | 1.00 |
+| Faithfulness | 5/9 | 5/7 | 5/7 |
+| Refusal | 0/1 | 0/1 | 0/1 |
+| Model calls per question | 2.00 | 2.00 | 2.00 |
+| Seconds per question | 3.27 | 2.83 | 2.83 |
+
+The two LangGraph versions produced identical results, which is what you would expect: they send the same messages to the same model and differ only in how the loop is written. The hand-written loop differs by one hit, even though all three run the same search function. Two things change between them. The hand-written loop calls Ollama through LiteLLM while LangGraph uses `ChatOllama`, and the tool's description is written by hand in one and taken from a docstring in the other. The model sees slightly different text, so it can write a slightly different search query, and retrieval follows the query.
+
+That is Module 3's lesson again, one level up: a framework can change your results without changing your logic. Measure the framework version with your own evaluation before you switch to it.
+
+## Key takeaways
+
+- `create_agent` is the hand-written loop in two lines. Its default step limit is effectively unlimited, so always set one.
+- A `StateGraph` names every part of the loop: state, model node, tool node, conditional edge. Use it when the flow needs more than one loop.
+- Moving the same agent to a framework changed hit@5 by one question here. Treat a framework switch as a change to measure, not a refactor.
+
+## Exercise
+
+The exercise runs the hand-written loop, `create_agent`, and the `StateGraph` on the 19 questions and prints each version's progress, then the metrics in the table above. The full run takes several minutes; `MAX_QUESTIONS=3` gives a quick check that all three versions work.
