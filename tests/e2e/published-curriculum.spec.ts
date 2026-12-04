@@ -23,8 +23,6 @@ const CURRICULUM = {
 test.describe('Published curriculum', () => {
   for (const [home, modules] of Object.entries(CURRICULUM)) {
     test(`${home} lists exactly Module 0, Module 1, Module 2, and Module 3 in order`, async ({ page }) => {
-      // The Spanish home is expected to fail until Module 3 is translated; remove this line in task 5.2.
-      test.fail(home === '/es/');
       await page.goto(home);
       const items = page.getByTestId('module-list').getByRole('listitem');
       await expect(items).toHaveCount(modules.length);
