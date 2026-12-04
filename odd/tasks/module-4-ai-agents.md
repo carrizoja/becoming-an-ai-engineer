@@ -27,8 +27,8 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 - T10 (OpenSpec 4.2; S1, S4) — inline — complete — commit `cdd61d6`; build, Vitest 112/112, Playwright 40 passed
 - T11 (OpenSpec 4.3; S1, S4) — inline — complete — commit `e772c8d`; build, Vitest 112/112, Playwright 40 passed, 5/5 exercise links resolve
 - T12 (OpenSpec 4.4; S1, S4) — inline — complete — commit `cab7a6a`; Playwright 40 passed
-- T13 (OpenSpec 5.1; S1, S4) — inline — pending — commit pending
-- T14 (OpenSpec 5.2; S1, S4) — inline — pending — commit pending
+- T13 (OpenSpec 5.1; S1, S4) — inline — complete — commit `6cb6cc1`; build, Vitest 112/112, Playwright 40 passed with no expected failures
+- T14 (OpenSpec 5.2; S1, S4) — inline — complete — commit `6cb6cc1`; build, Vitest 112/112, Playwright 40 passed with no expected failures
 - T15 (OpenSpec 6.1; S1, S4) — inline — pending — commit pending
 - T16 (OpenSpec 6.2; S1, S4) — inline — blocked until merge and deploy — commit n/a
 
@@ -75,3 +75,5 @@ L16 (2026-12-04): 4.2 complete (commit `cdd61d6`). Added the English lessons "Ag
 L17 (2026-12-04): User approved presenting the scripted obedient model in lesson 5 ("Yes, continue", replying to the question about that approach). 4.3 complete (commit `e772c8d`): the English lesson "Guardrails for Agents" uses the L12 run of `05-agent-guardrails`. All 5 Module 4 exercise URLs exist on labs origin/main, and each returned HTTP 200.
 
 L18 (2026-12-04): 4.4 complete (commit `cab7a6a`). The last-lesson check now targets `agent-guardrails`: module link `/modules/ai-agents`, previous link `evaluating-agents`, no next link. The expected-failure marker added in 4.1 is removed. The cross-module check adds `typescript-bridge` → `from-tool-call-to-agent-loop`. lesson-page spec 4/4; full Playwright 40 passed, with only the two Spanish expected failures (5.1/5.2) remaining.
+
+L19 (2026-12-04): 5.1 and 5.2 complete (commit `6cb6cc1`). Translated the Module 4 page and five lessons to neutral Spanish, recording sourceHash and reusing Module 2/3 terms (herramienta, bucle, fragmentos, fidelidad, negativa, juez, presupuesto, almacén). Both Spanish expected-failure markers are removed. The translation-workflow unit test flagged translated trailing inline code comments. Following the existing convention (see retrieval-pipeline-by-hand), inline comments stay in English and only full-line comments are translated, so the English code blocks were restored. All suites green; no expected failures remain.
