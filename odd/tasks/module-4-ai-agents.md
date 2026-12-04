@@ -16,8 +16,8 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 ## Tasks
 
 - T1 (OpenSpec 1.1; S2-S4) — inline — complete — labs commit `136f39e`; course commit `3b00869`; corrected full spike exited 0
-- T2 (OpenSpec 2.1; S1, S4) — inline — complete — commit pending; focused Playwright run: 4 passed, including 3 expected failures
-- T3 (OpenSpec 3.1; S2, S4) — inline — pending — commit pending
+- T2 (OpenSpec 2.1; S1, S4) — inline — complete — commit `68ad46d`; focused Playwright run: 4 passed, including 3 expected failures
+- T3 (OpenSpec 3.1; S2, S4) — inline — complete — labs commit `4df35fd`; live run exited 0 and deterministic tests passed 2/2
 - T4 (OpenSpec 3.2; S2, S4) — inline — pending — commit pending
 - T5 (OpenSpec 3.3; S2, S4) — inline — pending — commit pending
 - T6 (OpenSpec 3.4; S2, S4) — inline — pending — commit pending
@@ -53,3 +53,5 @@ L5 (2026-12-04): Corrected full spike exited 0. `llama3.2` attempted calls on 2/
 L6 (2026-12-04): T1 committed as labs `136f39e` and course `3b00869`. Native review lineage `review-2ef69037b2ec88dc` approved and acknowledged; authority burned. Its five warnings are non-blocking follow-up candidates: prevent quick probes from overwriting the full report, label or align retrieval depths, and exclude errored models from selection.
 
 L7 (2026-12-04): T2 complete. Course-home and English/Spanish published-curriculum tests now expect Module 4 and are marked expected-fail at their task-defined boundaries. Focused Playwright result: 4 passed, with the three Module 4 assertions observed as expected failures.
+
+L8 (2026-12-04): T3 complete. `01-agent-loop` carries explicit message state, dispatches through a tool registry, stops on a text response, and enforces a model-call cap. The live `llama3.1:8b` run printed both model steps and the tool execution, exiting 0. Deterministic regression tests passed 2/2 after fixing the test-only dynamic module loader.
