@@ -1,0 +1,70 @@
+---
+module: 3
+order: 1
+title: "Qué reemplaza un framework y qué oculta"
+summary: "Relaciona el pipeline hecho a mano del Módulo 2 con las clases de LangChain y LlamaIndex, y encuentra las tres decisiones que toman por ti: el texto que se convierte en embedding, el prompt y tus dependencias."
+published: true
+sourceHash: "eff778dcfa2d1342"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/01-what-frameworks-replace"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+En el Módulo 2 escribiste tú mismo cada paso de un pipeline RAG: dividir en fragmentos, generar embeddings, almacenar, recuperar, construir el prompt, responder y evaluar. LangChain y LlamaIndex, los dos frameworks que más mencionan las ofertas de trabajo para esta tarea, envuelven esos mismos pasos en clases listas para usar. Antes de usar cualquiera de los dos, conviene ver exactamente qué reemplazan, para que cuando un número cambie sepas si lo cambió tu código o el framework.
+
+## El mismo pipeline, de tres formas
+
+Cada paso que escribiste a mano tiene una clase en cada framework. El ejercicio importa todos los nombres de esta tabla al ejecutarse, así que la tabla no puede quedar desfasada respecto a las versiones fijadas:
+
+| Paso | A mano (Módulo 2) | LangChain | LlamaIndex |
+|------|--------------------|-----------|------------|
+| Un fragmento con metadatos | `Chunk` | `Document` | `TextNode` |
+| Dividir el texto en fragmentos | `chunk_text` | `RecursiveCharacterTextSplitter` | `SentenceSplitter` |
+| Generar embeddings del texto | `embed` | `OllamaEmbeddings` | `OllamaEmbedding` |
+| Almacenar vectores | `ChromaStore` | `Chroma` | `ChromaVectorStore` |
+| Recuperar los k mejores | `retrieve` | `VectorStoreRetriever` | `VectorIndexRetriever` |
+| Construir el prompt | `build_messages` | `ChatPromptTemplate` | `PromptTemplate` |
+| Generar la respuesta | `generate` | `ChatOllama` | `Ollama` |
+| Recuperar y luego responder con citas | `answer` | `RunnableSequence` | `CitationQueryEngine` |
+
+Lee la tabla de izquierda a derecha y algo salta a la vista: un framework no añade ningún paso. Le da a cada paso un nombre, una interfaz común y un valor por defecto. Eso tiene un valor real. Cambiar Chroma por pgvector, u Ollama por un modelo alojado, pasa a ser un cambio de una línea, y las integraciones ya están escritas. Pero cada valor por defecto es una decisión que tomó otra persona, y tres de ellas importan para RAG.
+
+## Decisión oculta 1: el texto que llega al modelo de embeddings
+
+La calidad de la recuperación depende exactamente de qué texto se convierte en embedding. En el Módulo 2 era el texto del fragmento y nada más. Toma el primer fragmento de [Qué es un LLM](/es/lessons/what-is-an-llm):
+
+- **A mano:** 482 caracteres, solo el texto del fragmento.
+- **LangChain:** 482 caracteres. Genera el embedding de `page_content` y guarda los metadatos aparte.
+- **LlamaIndex:** 536 caracteres por defecto, porque antepone los metadatos (`lesson_title: What an LLM Is` y `heading: What an LLM Is`) al texto antes de generar su embedding.
+
+Ninguna de las dos opciones es incorrecta; añadir un encabezado incluso puede ayudar a la recuperación. El problema es que ocurre en silencio. Carga los mismos fragmentos en LlamaIndex y los vectores cambian, así que los fragmentos recuperados pueden cambiar, sin errores y sin avisos. Configurar `excluded_embed_metadata_keys` en cada nodo lo devuelve a los mismos 482 caracteres, que es lo que hacen las lecciones 2 y 3 para que la comparación con el Módulo 2 sea justa.
+
+## Decisión oculta 2: las instrucciones que llegan al modelo
+
+En el Módulo 2 escribiste el prompt: primero las fuentes numeradas, luego la pregunta y después 215 caracteres de instrucciones, incluida la regla de responder `NOT_IN_SOURCES` cuando ninguna fuente contiene la respuesta.
+
+- **LangChain:** los paquetes fijados no incluyen ningún prompt de RAG. Escribes tú mismo un `ChatPromptTemplate`, así que puedes usar el prompt del Módulo 2 palabra por palabra.
+- **LlamaIndex:** `CitationQueryEngine` trae 686 caracteres de instrucciones y un ejemplo resuelto, colocados antes de las fuentes, que tú nunca escribiste. Empieza con "Please provide an answer based solely on the provided sources."
+
+Un prompt incluido ahorra escribir, pero sigue siendo un prompt, y el Módulo 1 mostró cuánto cambian una respuesta la redacción y el orden. La lección 3 mide qué le hace el prompt de LlamaIndex a las citas y a las negativas a responder.
+
+## Decisión oculta 3: los paquetes que llegan a tu archivo de bloqueo
+
+El pipeline hecho a mano instala 95 distribuciones: `chromadb`, `litellm`, `python-dotenv` y lo que estas arrastran. Además de eso, en el entorno del ejercicio:
+
+- **LangChain** añade 21 más, para `langchain`, `langchain-chroma`, `langchain-ollama` y `langchain-text-splitters`.
+- **LlamaIndex** añade 36 más, para `llama-index-core` y sus integraciones con Ollama y Chroma.
+
+Los números exactos dependen de tu plataforma y de lo que ya tengas instalado. Cada paquete es una cosa más que actualizar, revisar en busca de vulnerabilidades y mantener compatible. Las API de los frameworks también cambian rápido, por eso este módulo fija versiones exactas y las indica en cada ejercicio.
+
+## Cuándo vale la pena un framework
+
+Usa un framework cuando sus integraciones te ahorren trabajo real, por ejemplo cuando necesitas varios almacenes o proveedores, cargadores para muchos formatos de documento, o un equipo que ya conoce sus clases. Escríbelo a mano cuando el pipeline sea pequeño, cuando necesites controlar cada token del prompt o cuando no te puedas permitir una dependencia que cambia bajo tus pies.
+
+En cualquier caso, mantén el hábito sobre el que está construido este módulo: mide el framework con tu propia evaluación, con tus propias preguntas etiquetadas, antes de confiar en él. La siguiente lección hace exactamente eso con LangChain.
+
+## Ejercicio
+
+El ejercicio imprime las cuatro secciones anteriores a partir de los paquetes instalados, no de un texto escrito de antemano: la tabla de pasos, el texto del que cada enfoque genera el embedding para un fragmento, las instrucciones que cada uno envía al modelo y el número de paquetes en tu máquina. No llama a ningún modelo ni necesita Ollama, así que se ejecuta en unos segundos. Si un framework renombra o mueve una clase, el script falla con el error de importación en lugar de imprimir una tabla desactualizada.

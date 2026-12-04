@@ -32,7 +32,7 @@
 
 ## 5. Translation
 
-- [ ] 5.1 Translate the Module 3 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2 translations; remove the expected-failure marker from the Spanish-availability check; verify the translation workflow test and that check pass.
+- [x] 5.1 Translate the Module 3 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2 translations; remove the expected-failure marker from the Spanish-availability check; verify the translation workflow test and that check pass.
 - [ ] 5.2 Remove the expected-failure marker from the published-curriculum check; verify it passes.
 
 ## 6. Integration
