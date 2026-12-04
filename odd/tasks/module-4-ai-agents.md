@@ -23,7 +23,7 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 - T6 (OpenSpec 3.4; S2, S4) — inline — complete — labs commit `3708e72`; deterministic tests 12/12, full three-version run exited 0
 - T7 (OpenSpec 3.5; S2, S4) — inline — complete — labs commit `93c030d`; deterministic tests 6/6 (Module 4 suite 18/18), live run exited 0
 - T8 (OpenSpec 3.6; S2, S4) — inline — complete — labs commit `9a59665`; 18/18 README links resolve
-- T9 (OpenSpec 4.1; S1, S4) — inline — pending — commit pending
+- T9 (OpenSpec 4.1; S1, S4) — inline — complete — commit `a30e394`; build, Vitest 112/112, Playwright 40 passed (expected failures included)
 - T10 (OpenSpec 4.2; S1, S4) — inline — pending — commit pending
 - T11 (OpenSpec 4.3; S1, S4) — inline — pending — commit pending
 - T12 (OpenSpec 4.4; S1, S4) — inline — pending — commit pending
@@ -67,3 +67,5 @@ L12 (2026-12-04): T7 complete. `05-agent-guardrails` live run with `llama3.1:8b`
 L13 (2026-12-04): T8 complete. The labs README gains section 5, "Module 4 setup": `llama3.1:8b` and why it was chosen, the four pinned versions, run times and short probes, the test command, five Module 4 coverage-matrix rows (LangGraph included), and the layout. All 18 local links resolve. Gap found but out of scope: Module 3 was merged without README coverage-matrix or layout entries.
 
 L14 (2026-12-04): Labs PR #3 merged into labs main (merge commit `55bd39f`). The local labs main was fast-forwarded. All five Module 4 exercise folders exist on main, which unblocks the lesson links in 4.3.
+
+L15 (2026-12-04): 4.1 complete (commit `a30e394`). Added the English Module 4 page and lessons 1–2; every number comes from the spike, the live `01-agent-loop` run (2 model calls, 1 tool call, 4 messages), and `02-retrieval-as-a-tool/results.json`. Removed the course-home expected-failure marker. Added English Module 4 content and re-marked three checks as expected failures, in line with the task plan: the curriculum check now fails only for `/es/` (until 5.2); the Spanish-availability check is marked until 5.1 (task 5.1 removes it); the last-lesson navigation check is marked until 4.4. Build passed; Vitest 112/112; Playwright 40 passed with no unexpected failures.
