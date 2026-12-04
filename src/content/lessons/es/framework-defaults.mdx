@@ -1,0 +1,68 @@
+---
+module: 3
+order: 4
+title: "Valores por defecto de los frameworks frente a tus decisiones"
+summary: "Pasa el texto sin procesar de las secciones por el divisor por defecto de cada framework y mira su prompt por defecto, y luego mide ambos frente a la línea base del Módulo 2 a nivel de sección."
+published: true
+sourceHash: "342c151da1a0734f"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/04-framework-defaults"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Las dos últimas lecciones conservaron a propósito los fragmentos del Módulo 2, para que lo único que cambiara fuera el framework. Los proyectos reales empiezan al revés: cargas tus documentos, llamas al divisor del framework sin argumentos y usas el prompt que venga con él. Esta lección hace exactamente eso y mide lo que te dan los valores por defecto.
+
+## Una comparación justa cuando cambian los fragmentos
+
+Las secciones del Módulo 2 se reconstruyen a partir de sus 79 fragmentos, lo que da 68 secciones de entre 114 y 1,108 caracteres. Luego el divisor de cada framework las corta a su manera, así que los nuevos fragmentos tienen ids nuevos y los ids de fragmento etiquetados dejan de servir.
+
+La solución es la que usó la lección sobre división en fragmentos del Módulo 2: puntuar **a nivel de sección**. Un fragmento recuperado cuenta como acierto cuando viene de la misma lección y del mismo encabezado que un fragmento esperado. La línea base se puntúa de la misma forma, así que las tres filas de abajo se pueden comparar entre sí.
+
+El nivel de sección es más grueso que el nivel de fragmento: un fragmento de la sección correcta cuenta aunque no sea el fragmento etiquetado. Por eso la línea base obtiene aquí 15/18, frente al 14/18 que conoces del nivel de fragmento. Compara las filas entre sí, nunca con 14/18.
+
+## Los divisores por defecto
+
+Construidos sin argumentos, los dos divisores ni siquiera coinciden en qué cuentan:
+
+| Divisor | Tamaño del fragmento | Solapamiento | Divide en |
+|----------|-----------:|--------:|-----------|
+| `RecursiveCharacterTextSplitter` de LangChain | 4,000 caracteres | 200 caracteres | líneas en blanco, luego líneas, luego espacios, luego caracteres |
+| `SentenceSplitter` de LlamaIndex | 1,024 tokens | 200 tokens | párrafos, luego frases, luego palabras |
+
+El Módulo 2 eligió 800 caracteres a mano. Esto es lo que da cada elección con las mismas 18 preguntas con respuesta:
+
+| División | Fragmentos | Caracteres promedio | hit@5 a nivel de sección |
+|----------|-------:|-------------------:|--------------------:|
+| Módulo 2 (800 caracteres, a mano) | 79 | 497 | 15/18 |
+| Valores por defecto de LangChain | 68 | 561 | 15/18 |
+| Valores por defecto de LlamaIndex | 68 | 561 | 15/18 |
+
+La misma puntuación en todas partes, lo que tienta a leerlo como "los valores por defecto están bien". Mira primero el número de fragmentos. Ambos frameworks produjeron 68 fragmentos a partir de 68 secciones: **ningún divisor dividió nada**. La sección más larga tiene 1,108 caracteres, muy por debajo de 4,000 caracteres o 1,024 tokens. En este corpus, la división por defecto significa no dividir.
+
+Aquí funciona porque las secciones del curso son cortas y están centradas en un tema. En un corpus de documentos largos, un fragmento de 4,000 caracteres mezcla varios temas en un solo vector, que es el problema de dilución de la lección sobre división en fragmentos del Módulo 2. Y los dos valores por defecto también dejarían de coincidir entre sí, porque un límite cuenta caracteres y el otro cuenta tokens. La puntuación igual te dice algo sobre este corpus, no sobre los valores por defecto.
+
+## Los prompts por defecto
+
+La mitad del prompt no tiene tabla, porque no hay nada que puntuar:
+
+- **LangChain:** la versión 1 no incluye ningún prompt de RAG. No hay un valor por defecto que aceptar; escribes tú mismo el `ChatPromptTemplate`, como hizo la lección de LangChain con el prompt del Módulo 2.
+- **LlamaIndex:** `index.as_query_engine()` elige una plantilla de chat para un modelo de chat como `llama3.2`. Su mensaje de sistema le dice al modelo que "never directly reference the given context in your answer", y no pide fuentes numeradas, ni citas `[n]`, ni un token de negativa.
+
+Ese valor por defecto está diseñado para respuestas fluidas, lo contrario de lo que construyó el Módulo 2: respuestas en las que cada afirmación apunta a una fuente que tu código puede comprobar. El comprobador del Módulo 2 no encontraría nada que verificar, así que el ejercicio muestra una respuesta en lugar de puntuarlas. Al preguntarle qué temperatura usar para extracción, el motor por defecto respondió, completo: "Low." No es incorrecto, pero no se puede verificar: sin fuente y sin número.
+
+## Elige y luego mide
+
+Los valores por defecto son un punto de partida que eligió otra persona para un caso promedio. Para un sistema RAG que pones delante de usuarios, toma tú mismo las dos decisiones que probó esta lección:
+
+1. **División en fragmentos:** define el tamaño del fragmento y el solapamiento de forma explícita, en la unidad que quieres decir (caracteres o tokens), y comprueba el número de fragmentos. Si es igual a tu número de secciones, el divisor no hizo nada.
+2. **El prompt:** escribe instrucciones que produzcan una salida que tu código pueda verificar: fuentes numeradas, citas `[n]` y un token de negativa.
+
+Luego mide ambas cosas con tus propias preguntas etiquetadas, como ha hecho este módulo cada vez. Un framework puede hacer que cada paso sea más corto de escribir; solo tu evaluación te dice si el resultado es mejor.
+
+## Ejercicio
+
+El ejercicio reconstruye las 68 secciones, imprime la configuración por defecto de cada divisor, indexa las secciones con ambos divisores e imprime la tabla a nivel de sección de arriba, con la línea base del Módulo 2 puntuada con el propio código del Módulo 2. Luego imprime el prompt por defecto de LlamaIndex y una respuesta de su motor de consultas por defecto, sin juzgarla. La ejecución completa tarda unos diez segundos con Ollama; `SKIP_ANSWERS=1` omite la respuesta de ejemplo.
+
+Versiones fijadas: `langchain-text-splitters==1.2.0` y `llama-index-core==0.14.26`, con las mismas integraciones de Chroma y Ollama que las dos lecciones anteriores.

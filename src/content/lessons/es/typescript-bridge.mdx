@@ -1,0 +1,79 @@
+---
+module: 3
+order: 5
+title: "Un puente a TypeScript"
+summary: "Porta el pipeline de recuperación a TypeScript con LangChain.js y pgvector, y demuestra que el port es correcto obteniendo el mismo recall y la misma tasa de aciertos que la ejecución en Python."
+published: true
+sourceHash: "153575a0cc79b193"
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/05-typescript-bridge"
+  accessPaths: "both"
+  languages: ["typescript"]
+  services: ["docker"]
+---
+
+Desde el Módulo 2, los ejercicios del curso han sido en Python, porque ahí es donde las herramientas de recuperación están más completas. Pero muchos equipos que publican funcionalidades de RAG escriben su producto en TypeScript, y a menudo hay que portar un prototipo que funciona en Python. Esta lección porta la mitad de recuperación del pipeline a TypeScript con LangChain.js, la almacena en pgvector y muestra cómo demostrar que el port es correcto: debe recuperar los mismos fragmentos que la versión en Python.
+
+## Por qué pgvector en este caso
+
+Las lecciones en Python usaron Chroma, que se ejecuta dentro del proceso de Python. Para un backend en TypeScript, el almacén vectorial más probable es la base de datos que el equipo ya opera. pgvector añade búsqueda vectorial a PostgreSQL, así que los vectores viven junto a tus usuarios y pedidos, con las mismas copias de seguridad, permisos y transacciones. Lo conociste en la comparación de bases de datos vectoriales del Módulo 2, y el ejercicio reutiliza el archivo de Docker Compose de ese módulo.
+
+## El mismo pipeline en LangChain.js
+
+LangChain.js replica de cerca el paquete de Python. Aparecen las mismas tres ideas: documentos, un modelo de embeddings y un almacén vectorial que es dueño de ese modelo.
+
+```ts
+const store = await PGVectorStore.initialize(
+  new OllamaEmbeddings({ model: 'nomic-embed-text' }),
+  {
+    postgresConnectionOptions: { host: '127.0.0.1', port: 5433, user: 'rag', password: 'rag', database: 'rag' },
+    tableName: 'module_03_langchainjs',
+    distanceStrategy: 'cosine',
+    dimensions: 768,
+  },
+);
+
+const documents = chunks.map((chunk) => ({
+  pageContent: chunk.text, // the only text that gets embedded
+  metadata: { chunkId: chunk.id, lessonTitle: chunk.lessonTitle, heading: chunk.heading },
+}));
+await store.addDocuments(documents, { ids: chunks.map((chunk) => chunkUuid(chunk.id)) });
+
+const results = await store.similaritySearch('Which temperature should I use when extracting data from text?', 5);
+```
+
+Los fragmentos y las preguntas etiquetadas no se convierten ni se copian: el script lee directamente `corpus.json` y `questions.json` del Módulo 2, así que ambos lenguajes trabajan con los mismos datos.
+
+## Dos detalles que difieren de Python
+
+**Los ids deben ser UUID.** `PGVectorStore` crea su columna de id con el tipo `uuid` de PostgreSQL, así que un id como `what-is-an-llm--introduction--0` se rechaza. El ejercicio deriva un UUID estable de cada id de fragmento con un hash, `5854b62e-7354-5cbf-83f9-1430555a203d` para ese, y guarda el id original en los metadatos. Como el UUID se deriva y no es aleatorio, volver a ejecutar el indexador sigue reemplazando registros en lugar de duplicarlos, y la evaluación lee el id del fragmento de los metadatos como antes.
+
+**La puntuación es una distancia.** pgvector devuelve una distancia coseno, como Chroma a través de LangChain en Python: 0.374 para el mejor fragmento, que es una similitud de 0.626, el mismo número que imprimió el Módulo 2. Los dos lenguajes coinciden en el significado de la puntuación porque ambos transmiten el valor sin procesar del almacén.
+
+## Demostrar el port
+
+Un port es correcto cuando se comporta como el original, así que el ejercicio no se queda en "se ejecuta". Puntúa la recuperación sobre las mismas 19 preguntas con un port línea por línea a TypeScript del recall@k y el hit@k del Módulo 2, y luego compara con la ejecución de LangChain en Python:
+
+| Métrica | Python (LangChain + Chroma) | TypeScript (LangChain.js + pgvector) |
+|--------|----------------------------:|-------------------------------------:|
+| recall@5 | 0.75 | 0.75 |
+| hit@5 | 14/18 | 14/18 |
+
+También comprueba que ambas ejecuciones fallan las mismas cuatro preguntas, no solo el mismo número de ellas. Cambiaron el lenguaje, el framework y la base de datos, y los resultados no, porque no cambió la entrada que decide la recuperación: el mismo texto a través del mismo modelo de embeddings con la misma distancia.
+
+Cuando un port no coincide, el ejercicio imprime la primera pregunta en la que las dos ejecuciones difieren y termina con un error. Busca en este orden:
+
+1. **El texto que llega al modelo de embeddings.** Metadatos extra, espacios en blanco distintos o un campo distinto del que se genera el embedding cambiarán los vectores en silencio, como hicieron los metadatos de LlamaIndex en la primera lección de este módulo.
+2. **El modelo de embeddings y su configuración.** El mismo nombre no basta si la versión o las dimensiones son distintas.
+3. **La búsqueda aproximada.** Un índice HNSW cambia exactitud por velocidad, como explicó el Módulo 2, y puede devolver un quinto fragmento distinto al de un recorrido exacto. `PGVectorStore` no crea ningún índice vectorial a menos que se lo pidas, así que la tabla del ejercicio se recorre de forma exacta; añade un índice HNSW y esto pasa a ser sospechoso.
+
+## Solo recuperación, a propósito
+
+El port no tiene paso de respuesta ni juez de fidelidad. La generación en TypeScript es el código del AI SDK que escribiste en los Módulos 0 y 1, y el juez tiene tanto ruido que una puntuación igual demostraría poco. La recuperación es determinista para un conjunto dado de embeddings, así que es la parte donde "lo mismo" se puede comprobar con exactitud, y es donde un port suele fallar más a menudo.
+
+## Ejercicio
+
+Inicia pgvector con el archivo de Docker Compose del Módulo 2 y luego ejecuta el script con Node; Node 22.18 o posterior ejecuta archivos `.ts` directamente, como en los Módulos 0 y 1. Indexa los 79 fragmentos, imprime los 4 mejores para la pregunta sobre la temperatura con la distancia y la similitud, puntúa la recuperación e imprime la comparación anterior. La ejecución tarda unos segundos. Para usar tu propia clave, cambia `OllamaEmbeddings` por el paquete de otro proveedor, como `@langchain/openai`, y ejecuta el ejercicio de LangChain en Python con el mismo modelo para que los dos sigan siendo comparables.
+
+Versiones fijadas: `@langchain/core@1.5.2`, `@langchain/ollama@1.3.1`, `@langchain/pgvector@0.1.0`, `pg@8.23.1`.

@@ -1,0 +1,98 @@
+---
+module: 3
+order: 2
+title: "RAG con LangChain"
+summary: "Reconstruye el pipeline del Módulo 2 con Documents de LangChain, un almacén vectorial Chroma, un retriever y una cadena que recupera y luego responde, y luego puntúalo con la propia evaluación del Módulo 2."
+published: true
+sourceHash: "1aa04c0f87347949"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/02-rag-with-langchain"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Esta lección reconstruye el pipeline del Módulo 2 con LangChain y no cambia nada más: los mismos 79 fragmentos, el mismo modelo de embeddings (`nomic-embed-text`), el mismo texto de prompt, las mismas 19 preguntas etiquetadas y el mismo código de puntuación, importado del Módulo 2 en lugar de copiado. Si un número se mueve, lo movió LangChain.
+
+## Documents y el almacén vectorial
+
+La unidad de texto de LangChain es un `Document`: el texto del que se genera el embedding va en `page_content`, y todo lo demás en `metadata`. Cada fragmento del Módulo 2 se convierte en un `Document`, con su id, su lección y su encabezado como metadatos:
+
+```python
+document = Document(
+    page_content=chunk.text,  # the only text that gets embedded
+    metadata={"chunk_id": chunk.id, "lesson_title": chunk.lesson_title, "heading": chunk.heading},
+)
+```
+
+El almacén vectorial envuelve a Chroma y es dueño del modelo de embeddings, así que le entregas documentos, no vectores:
+
+```python
+store = Chroma(
+    collection_name="module_03_langchain",
+    embedding_function=OllamaEmbeddings(model="nomic-embed-text"),
+    collection_configuration={"hnsw": {"space": "cosine"}},
+)
+store.add_documents(documents, ids=[chunk.id for chunk in chunks])
+```
+
+Dos detalles mantienen comparables los resultados. Pasar los ids de los fragmentos como ids de los registros permite puntuar los documentos recuperados contra las etiquetas del Módulo 2. Y configurar el espacio como coseno iguala la distancia del Módulo 2; el valor por defecto de Chroma no es coseno.
+
+## Lee la puntuación antes de confiar en ella
+
+Pide al almacén los fragmentos más cercanos con sus puntuaciones y mira el número con atención:
+
+| Posición | Puntuación de Chroma | Puntuación del Módulo 2 | Sección |
+|------|---------------:|-----------------:|---------|
+| 1 | 0.374 | 0.626 | Tool Calling Basics > Writing good tools |
+| 2 | 0.388 | 0.612 | What an LLM Is > Temperature: how much randomness you allow |
+| 3 | 0.393 | 0.607 | Tokens and Context Windows |
+| 4 | 0.396 | 0.604 | Tool Calling Basics > Tools in Python |
+
+Los mismos fragmentos, el mismo orden, números distintos. LangChain transmite la puntuación sin procesar de Chroma, que es una **distancia** coseno: cuanto menor, más cerca. El Módulo 2 imprimía una **similitud** coseno: cuanto mayor, más cerca. Con coseno, similitud = 1 − distancia, así que 0.374 es el 0.626 que viste en el Módulo 2.
+
+Esto importa en cuanto añades un umbral. "Descarta los fragmentos con puntuación menor que 0.5" conserva casi todo si es una similitud y descarta las mejores coincidencias si es una distancia. Cada almacén, y la integración de cada framework, puede informar un tipo de puntuación distinto; comprueba cuál es antes de comparar o filtrar con ella.
+
+## Un retriever y una cadena que recupera y luego responde
+
+Un retriever es la búsqueda del almacén detrás de una interfaz estándar: le das una pregunta y te devuelve documentos. LangChain compone pasos con el operador `|` en una cadena. La del ejercicio tiene dos pasos:
+
+```python
+# Number the retrieved documents into Module 2's sources block.
+to_prompt_inputs = RunnableLambda(lambda x: {"question": x["question"], "sources": format_sources(x["documents"])})
+
+chain = RunnableParallel(
+    question=RunnablePassthrough(),
+    documents=store.as_retriever(search_kwargs={"k": 4}),
+) | RunnablePassthrough.assign(
+    answer=to_prompt_inputs | PROMPT | ChatOllama(model="llama3.2", temperature=0) | StrOutputParser()
+)
+result = chain.invoke("Which temperature should I use when extracting data from text?")
+```
+
+1. **Recuperar:** la pregunta va al retriever y vuelven los 4 mejores documentos, como en el Módulo 2.
+2. **Responder:** los documentos se numeran dentro del prompt del Módulo 2 (`PROMPT` es un `ChatPromptTemplate` con el texto exacto del Módulo 2), se envían a `llama3.2` y se convierten en una cadena de texto.
+
+El resultado conserva los **documentos junto a la respuesta**. Muchos tutoriales cortos devuelven solo la cadena de la respuesta, pero sin los documentos no puedes relacionar `[2]` con una fuente, comprobar las citas ni darle a un juez nada con qué comparar la respuesta. Conserva las fuentes; las vas a necesitar en cada evaluación.
+
+El ejercicio también comprueba que su `ChatPromptTemplate` produce exactamente el texto del prompt del Módulo 2, y se detiene si no es así. Cuando portas un pipeline, prueba que el prompt que crees que envías es el que realmente se envía.
+
+## Las puntuaciones junto al Módulo 2
+
+Puntuado con las propias funciones del Módulo 2, con las mismas preguntas:
+
+| Métrica | Módulo 2 | LangChain |
+|--------|---------:|----------:|
+| recall@5 | 0.75 | 0.75 |
+| hit@5 | 14/18 | 14/18 |
+| Fidelidad | 7/17 | 7/17 |
+
+La recuperación coincide exactamente, porque el mismo texto llegó al mismo modelo de embeddings y a la misma búsqueda por coseno. El framework cambió la fontanería, no los resultados. Ese es el resultado que quieres de un port, y ahora lo has medido en lugar de suponerlo.
+
+La fidelidad también coincidió en nuestra ejecución (Ollama `llama3.2`, diciembre de 2026), pero tómala con más cautela. Es una sola ejecución, juzgada por el mismo modelo pequeño que escribió las respuestas, y uno de los 19 veredictos fue un error del juez. La recuperación es determinista para un conjunto dado de embeddings; la respuesta y el veredicto no lo son. Para comparar frameworks, apóyate en la recuperación y revisa a mano algunos veredictos de fidelidad contra los fragmentos citados.
+
+## Ejercicio
+
+El ejercicio ejecuta toda la comparación con Ollama: indexa los 79 fragmentos en Chroma a través de LangChain, imprime los 4 mejores fragmentos para la pregunta sobre la temperatura con la distancia y la similitud, puntúa la recuperación sobre las 19 preguntas, y luego responde y juzga cada pregunta e imprime la tabla anterior. La ejecución completa tarda unos dos minutos; define `SKIP_ANSWERS=1` para ejecutar solo la parte de recuperación en unos segundos. Para usar tu propia clave, cambia `OllamaEmbeddings` y `ChatOllama` por el paquete de otro proveedor, como `langchain-openai`. Tus números serán distintos de los de Ollama que ves arriba, pero seguirán siendo comparables con tu propia ejecución del Módulo 2 si usas allí los mismos modelos.
+
+Versiones fijadas: `langchain==1.5.2`, `langchain-chroma==1.2.0`, `langchain-ollama==1.2.0`.

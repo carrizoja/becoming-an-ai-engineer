@@ -1,0 +1,99 @@
+---
+module: 3
+order: 3
+title: "RAG con LlamaIndex"
+summary: "Reconstruye el pipeline con nodos de LlamaIndex, un índice, un retriever y su motor de consultas con citas, y compara su prompt de citas incluido con el del Módulo 2."
+published: true
+sourceHash: "0e246237304d50ed"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/03-rag-with-llamaindex"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+LlamaIndex se construyó alrededor de la recuperación, y se nota: donde LangChain te da piezas para encadenar, LlamaIndex te da un índice y un motor de consultas que responde en una sola llamada, con citas incluidas. Esta lección reconstruye el mismo pipeline con él, con los mismos fragmentos, preguntas y puntuación, y luego prueba si su prompt de citas incluido aguanta frente al que escribiste en el Módulo 2.
+
+## Nodos y el índice
+
+La unidad de texto de LlamaIndex es un `TextNode`. Cada fragmento del Módulo 2 se convierte en un nodo, que conserva su id y sus metadatos:
+
+```python
+node = TextNode(
+    text=chunk.text,
+    id_=chunk.id,
+    metadata={"chunk_id": chunk.id, "lesson_title": chunk.lesson_title, "heading": chunk.heading},
+    excluded_embed_metadata_keys=["chunk_id", "lesson_title", "heading"],
+    excluded_llm_metadata_keys=["chunk_id", "lesson_title", "heading"],
+)
+```
+
+Las dos listas `excluded_` son la línea que mantiene honesta esta comparación. Como mostró la primera lección de este módulo, LlamaIndex genera el embedding de los metadatos de un nodo junto con su texto, a menos que los excluyas: 536 caracteres en lugar de 482 para el mismo fragmento y, por tanto, un vector distinto. Con las listas configuradas, el modelo de embeddings ve exactamente el texto del que el Módulo 2 generó el embedding.
+
+El índice une los nodos, el modelo de embeddings y el almacén. Le entregas nodos; él genera sus embeddings y los escribe en Chroma:
+
+```python
+index = VectorStoreIndex(
+    nodes,
+    storage_context=StorageContext.from_defaults(vector_store=ChromaVectorStore(chroma_collection=collection)),
+    embed_model=OllamaEmbedding(model_name="nomic-embed-text"),
+)
+```
+
+## Un tercer tipo de puntuación
+
+Pide al índice un retriever y obtienes los mismos cuatro fragmentos, en el mismo orden, que en el Módulo 2 y en LangChain. La puntuación vuelve a ser distinta:
+
+| Posición | LlamaIndex | LangChain (distancia) | Módulo 2 (similitud) | Sección |
+|------|-----------:|---------------------:|----------------------:|---------|
+| 1 | 0.688 | 0.374 | 0.626 | Tool Calling Basics > Writing good tools |
+| 2 | 0.678 | 0.388 | 0.612 | What an LLM Is > Temperature: how much randomness you allow |
+| 3 | 0.675 | 0.393 | 0.607 | Tokens and Context Windows |
+| 4 | 0.673 | 0.396 | 0.604 | Tool Calling Basics > Tools in Python |
+
+La integración de LlamaIndex con Chroma convierte la distancia coseno en `exp(-distance)`. Cuanto mayor, más cerca, como una similitud, así que el orden es correcto, pero **no** es una similitud coseno: aquí 0.688 es el 0.626 del Módulo 2, ya que similitud = 1 + ln(puntuación). Un umbral de 0.65 significa una cosa en el Módulo 2 y otra aquí. Tres implementaciones, un conjunto de fragmentos, tres números: averigua siempre qué significa una puntuación antes de filtrar con ella.
+
+La calidad de la recuperación es idéntica a la del Módulo 2: recall@5 de 0.75 y hit@5 de 14/18.
+
+## El motor de consultas con citas
+
+Un motor de consultas envuelve la recuperación y la generación en una sola llamada. `CitationQueryEngine` añade citas: recupera los mejores fragmentos, divide cada uno en bloques numerados `Source 1:`, `Source 2:` (de 512 tokens cada uno por defecto, así que los fragmentos cortos quedan enteros) y le pide al modelo que los cite:
+
+```python
+engine = CitationQueryEngine.from_args(index, llm=Ollama(model="llama3.2", temperature=0), similarity_top_k=4)
+response = engine.query("Which temperature should I use when extracting data from text?")
+response.source_nodes  # the numbered sources, each keeping its original chunk's metadata
+```
+
+Como la cadena de LangChain de la lección anterior, la respuesta conserva sus fuentes, así que las citas de la respuesta se pueden comprobar contra ellas.
+
+Su prompt por defecto, que nunca escribiste, tiene 686 caracteres de instrucciones con un ejemplo resuelto, colocados antes de las fuentes: cita las fuentes por número, cita siempre al menos una y "if none of the sources are helpful, you should indicate that." El ejercicio ejecuta cada pregunta dos veces, una con ese prompt y otra con las instrucciones del Módulo 2 colocadas en la estructura de LlamaIndex.
+
+## Prompt incluido frente al del Módulo 2
+
+La recuperación es la misma en ambas ejecuciones, porque el prompt solo cambia lo que se le dice al modelo:
+
+| Métrica | Módulo 2 | Prompt incluido | Prompt del Módulo 2 |
+|--------|---------:|----------------:|------------------:|
+| recall@5 | 0.75 | 0.75 | 0.75 |
+| hit@5 | 14/18 | 14/18 | 14/18 |
+| Fidelidad | 7/17 | 3/11 | 5/18 |
+| Se negó a responder la pregunta sin respuesta | 1/1 | 0/1 | 1/1 |
+
+Las respuestas son donde los prompts se separan:
+
+- **Citas que el comprobador no puede leer.** Con el prompt incluido, `llama3.2` citaba a menudo en prosa en lugar de con marcadores `[n]`. Al preguntarle en qué puerto escucha Ollama, respondió "Source 1: Ollama listens on `http://localhost:11434`…". El comprobador del Módulo 2 busca `[n]`, así que 7 respuestas contaron como sin citas y, con un error del juez, solo 11 de las 19 se pudieron juzgar.
+- **Sin token de negativa.** El prompt incluido dice que hay que "indicate" cuando ninguna fuente ayuda, pero no da ningún token para hacerlo. Al preguntarle por la capital de Australia, el modelo escribió un párrafo cortés ("Based on the provided sources, I couldn't find any information…") en lugar de `NOT_IN_SOURCES`, algo que tu código no puede detectar de forma fiable.
+- **Las instrucciones del Módulo 2 recuperan ambas cosas.** Todas las respuestas tuvieron citas `[n]` comprobables, y la pregunta sin respuesta obtuvo `NOT_IN_SOURCES`.
+
+Los números de fidelidad en sí son de una sola ejecución con un juez pequeño y ruidoso (Ollama `llama3.2`, diciembre de 2026), y cambian entre ejecuciones. No leas 5/18 frente a 7/17 como si LlamaIndex fuera peor. Lee en cambio las diferencias estructurales: que las citas se puedan comprobar y que las negativas se puedan detectar no depende de una ejecución con suerte.
+
+La lección se generaliza: un prompt incluido está escrito para cualquier usuario, no para tu comprobador. Conserva el motor del framework si te ayuda, pero aporta tus propias instrucciones y asegúrate de que el formato de salida sea algo que tu código pueda verificar.
+
+## Ejercicio
+
+El ejercicio indexa los 79 fragmentos como `TextNode`s en Chroma, imprime los 4 mejores fragmentos para la pregunta sobre la temperatura con la puntuación de LlamaIndex y la similitud coseno a la que corresponde, puntúa la recuperación, y luego responde y juzga las 19 preguntas con cada prompt e imprime la tabla anterior. La ejecución completa genera y juzga 38 respuestas, unos cuatro minutos en un portátil; `SKIP_ANSWERS=1` ejecuta solo la parte de recuperación en unos segundos.
+
+Una configuración del ejercicio está ahí a propósito: `Ollama(context_window=4096)`. Con el valor por defecto de LlamaIndex, Ollama carga `llama3.2` con su ventana de contexto completa de 131,072 tokens, una carga de 24 GB que se desborda a la CPU. En nuestra ejecución eso tardó más de diez minutos antes de que la detuviéramos. Otro valor por defecto de un framework que conviene conocer.
+
+Versiones fijadas: `llama-index-core==0.14.26`, `llama-index-embeddings-ollama==0.11.0`, `llama-index-llms-ollama==0.12.0`, `llama-index-vector-stores-chroma==0.7.0`.
