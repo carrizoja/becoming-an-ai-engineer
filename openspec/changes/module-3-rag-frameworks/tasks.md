@@ -20,7 +20,7 @@
 - [x] 3.2 Add exercise `02-rag-with-langchain`: the 79 chunks as Documents in Chroma (cosine), a retrieve-then-answer chain with Module 2's citation prompt, and scoring with Module 2's evaluation; verify it exits 0 and prints recall@5, hit@5, and faithfulness next to the Module 2 baseline.
 - [x] 3.3 Add exercise `03-rag-with-llamaindex`: the 79 chunks as TextNodes in Chroma, a query engine with the built-in citation prompt and with Module 2's prompt, and the same scoring; verify it exits 0 and prints both prompt variants next to the baseline.
 - [x] 3.4 Add exercise `04-framework-defaults`: raw section text through each framework's default splitter, scored at section level, with the baseline at section level; show each framework's default prompt without scoring it (LangChain 1.x ships none, and LlamaIndex's default asks for no citations, so Module 2's checker cannot verify its answers); verify it exits 0 and prints one table with all three.
-- [ ] 3.5 Add exercise `05-typescript-bridge` (LangChain.js, PGVectorStore on Module 2's Docker Compose pgvector); verify it exits 0 against the running service and prints recall@5 and hit@5 that match the Python LangChain run.
+- [x] 3.5 Add exercise `05-typescript-bridge` (LangChain.js, PGVectorStore on Module 2's Docker Compose pgvector); verify it exits 0 against the running service and prints recall@5 and hit@5 that match the Python LangChain run.
 - [ ] 3.6 Update the labs README: the Module 3 setup, pinned versions, and coverage-matrix rows for LangChain, LlamaIndex, and LangChain.js; verify every link resolves to an existing folder.
 
 ## 4. Module 3 lessons (English)
