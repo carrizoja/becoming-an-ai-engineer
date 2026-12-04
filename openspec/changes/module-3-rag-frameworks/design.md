@@ -118,6 +118,10 @@ The section-level baseline on the existing 79 chunks is 15/18.
 
 The equal score does not make the defaults equivalent: one limit is characters and the other is tokens. The current corpus sections are short enough that both produce one chunk per section.
 
+Default prompts are shown, not scored (decided 2026-12-04, task 3.4):
+- `langchain==1.5.2` ships no RAG prompt; the lesson says you write the `ChatPromptTemplate` yourself.
+- LlamaIndex's `as_query_engine()` selects a chat template for `llama3.2`. Its system rules say "Never directly reference the given context", and it asks for no `[n]` citations and has no refusal token, so Module 2's citation checker cannot verify its answers. Exercise `04-framework-defaults` prints the template and one unjudged sample answer.
+
 ### LlamaIndex citations
 
 `CitationQueryEngine` still exists. Its citation chunks default to 512 tokens with 20 tokens of overlap. Its default QA prompt is:
