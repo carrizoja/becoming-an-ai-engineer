@@ -15,7 +15,7 @@
 ## 3. Labs: Module 4 exercises (labs repository)
 
 - [x] 3.1 Add `module-04-ai-agents` with its bootstrap module and exercise `01-agent-loop`: a hand-written agent loop (state, tool registry, step cap, stop condition) extending Module 1's; verify it exits 0 and prints each step of one run.
-- [ ] 3.2 Add exercise `02-retrieval-as-a-tool`: Module 2's retriever as a search tool, run on the 19 questions next to the fixed pipeline; verify it exits 0 and prints recall@5, hit@5, searches per question, faithfulness, refusal, and model calls and time per question for both.
+- [x] 3.2 Add exercise `02-retrieval-as-a-tool`: Module 2's retriever as a search tool, run on the 19 questions next to the fixed pipeline; verify it exits 0 and prints recall@5, hit@5, searches per question, faithfulness, refusal, and model calls and time per question for both.
 - [ ] 3.3 Add exercise `03-agents-with-langgraph`: the same agent with `create_agent` and as an explicit `StateGraph`, sharing the tool, prompt, and model; verify it exits 0 and prints lesson 2's metrics for the hand-written loop and both LangGraph versions.
 - [ ] 3.4 Add `agent_tasks.json` (about 12 tasks: no tool, one search, two searches, one unanswerable) and exercise `04-evaluating-agents`, which scores the trajectories of all three agent versions; verify it exits 0 and prints tool-selection accuracy, argument validity, steps against budget, section reached, and answer success per version.
 - [ ] 3.5 Add exercise `05-agent-guardrails`: a model-call cap, human approval on a side-effect stub tool (approve and reject paths), and a poisoned chunk in a corpus copy; verify it exits 0, shows each guardrail acting, and leaves Module 2's `corpus.json` unchanged.
