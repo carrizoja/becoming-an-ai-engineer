@@ -19,7 +19,7 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 - T2 (OpenSpec 2.1; S1, S4) — inline — complete — commit `68ad46d`; focused Playwright run: 4 passed, including 3 expected failures
 - T3 (OpenSpec 3.1; S2, S4) — inline — complete — labs commit `4df35fd`; live run exited 0 and deterministic tests passed 2/2
 - T4 (OpenSpec 3.2; S2, S4) — inline — complete — labs commit `1e95312`; full 19-question comparison exited 0
-- T5 (OpenSpec 3.3; S2, S4) — inline — pending — commit pending
+- T5 (OpenSpec 3.3; S2, S4) — inline — complete — labs commit `d815317`; full three-version run exited 0
 - T6 (OpenSpec 3.4; S2, S4) — inline — pending — commit pending
 - T7 (OpenSpec 3.5; S2, S4) — inline — pending — commit pending
 - T8 (OpenSpec 3.6; S2, S4) — inline — pending — commit pending
@@ -57,3 +57,5 @@ L7 (2026-12-04): T2 complete. Course-home and English/Spanish published-curricul
 L8 (2026-12-04): T3 complete. `01-agent-loop` carries explicit message state, dispatches through a tool registry, stops on a text response, and enforces a model-call cap. The live `llama3.1:8b` run printed both model steps and the tool execution, exiting 0. Deterministic regression tests passed 2/2 after fixing the test-only dynamic module loader.
 
 L9 (2026-12-04): T4 complete. `02-retrieval-as-a-tool` reuses the measured hand-written agent and Module 2 retrieval/evaluation code. Full run exited 0: agent recall@5 0.72, hit@5 13/18, 19 searches, faithfulness 5/9, refusal 0/1, 2.00 calls and 3.35 seconds/question; fixed pipeline recall@5 0.72, hit@5 13/18, faithfulness 3/17, refusal 1/1, 1.00 call and 2.33 seconds/question. Per-question calls and time were printed for both.
+
+L10 (2026-12-04): T5 complete. Full 19-question run exited 0. Hand-written: recall@5 0.72, hit@5 13/18, faithfulness 5/9, 2.00 calls and 3.27 seconds/question. `create_agent`: 0.67, 12/18, 5/7, 2.00 calls, 2.83 seconds. Explicit `StateGraph`: 0.67, 12/18, 5/7, 2.00 calls, 2.83 seconds. All searched once per question and refused 0/1; the two LangGraph forms share the same ChatOllama model, search tool, and system prompt.
