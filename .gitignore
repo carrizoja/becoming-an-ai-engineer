@@ -9,3 +9,6 @@ test-results/
 
 # Local agent tooling index (machine-specific paths)
 .atl/
+
+# Local Engram memory config
+.engram/
