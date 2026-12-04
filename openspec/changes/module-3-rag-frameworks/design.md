@@ -104,7 +104,7 @@ Measured on 2026-12-03 against local Ollama 0.17.7 with `nomic-embed-text:latest
 | --- | ---: | ---: | --- |
 | Module 2 baseline | 0.75 | 14/18 | cosine similarity |
 | LangChain + Chroma | 0.75 | 14/18 | Chroma cosine distance; lower is closer |
-| LlamaIndex + Chroma | 0.75 | 14/18 | cosine similarity; higher is closer |
+| LlamaIndex + Chroma | 0.75 | 14/18 | exp(-cosine distance); higher is closer, but not a cosine similarity |
 | LangChain.js + pgvector | 0.75 | 14/18 | pgvector cosine distance; lower is closer |
 
 The frameworks reproduce the baseline exactly when they embed the same text. Metadata is excluded from LlamaIndex's embedding content; otherwise that comparison would silently change the input.
