@@ -20,7 +20,7 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 - T3 (OpenSpec 3.1; S2, S4) — inline — complete — labs commit `4df35fd`; live run exited 0 and deterministic tests passed 2/2
 - T4 (OpenSpec 3.2; S2, S4) — inline — complete — labs commit `1e95312`; full 19-question comparison exited 0
 - T5 (OpenSpec 3.3; S2, S4) — inline — complete — labs commit `d815317`; full three-version run exited 0
-- T6 (OpenSpec 3.4; S2, S4) — inline — pending — commit pending
+- T6 (OpenSpec 3.4; S2, S4) — inline — complete — labs commit `3708e72`; deterministic tests 12/12, full three-version run exited 0
 - T7 (OpenSpec 3.5; S2, S4) — inline — pending — commit pending
 - T8 (OpenSpec 3.6; S2, S4) — inline — pending — commit pending
 - T9 (OpenSpec 4.1; S1, S4) — inline — pending — commit pending
@@ -59,3 +59,5 @@ L8 (2026-12-04): T3 complete. `01-agent-loop` carries explicit message state, di
 L9 (2026-12-04): T4 complete. `02-retrieval-as-a-tool` reuses the measured hand-written agent and Module 2 retrieval/evaluation code. Full run exited 0: agent recall@5 0.72, hit@5 13/18, 19 searches, faithfulness 5/9, refusal 0/1, 2.00 calls and 3.35 seconds/question; fixed pipeline recall@5 0.72, hit@5 13/18, faithfulness 3/17, refusal 1/1, 1.00 call and 2.33 seconds/question. Per-question calls and time were printed for both.
 
 L10 (2026-12-04): T5 complete. Full 19-question run exited 0. Hand-written: recall@5 0.72, hit@5 13/18, faithfulness 5/9, 2.00 calls and 3.27 seconds/question. `create_agent`: 0.67, 12/18, 5/7, 2.00 calls, 2.83 seconds. Explicit `StateGraph`: 0.67, 12/18, 5/7, 2.00 calls, 2.83 seconds. All searched once per question and refused 0/1; the two LangGraph forms share the same ChatOllama model, search tool, and system prompt.
+
+L11 (2026-12-04): T6 complete. `agent_tasks.json` holds 12 tasks (3 no-tool, 5 one-search, 3 two-search, 1 unanswerable) with section-level expectations and model-call budgets. `04-evaluating-agents` reuses lesson 3's three runners and Module 2's judge. Full run (445 s) exited 0. Tool selection / argument validity / within budget / steps / section reached / answer success: hand-written 12/12, 8/9, 12/12, 20/25, 3/8, 5/12; `create_agent` 12/12, 9/9, 12/12, 21/25, 4/8, 6/12; `StateGraph` identical to `create_agent`. No version searched twice on a two-search task. The hand-written run hit the 180 s LiteLLM timeout on `temperature-vs-testing`; it was recorded as a failed trajectory.
