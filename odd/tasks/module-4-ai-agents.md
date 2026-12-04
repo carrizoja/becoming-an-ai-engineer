@@ -25,7 +25,7 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 - T8 (OpenSpec 3.6; S2, S4) — inline — complete — labs commit `9a59665`; 18/18 README links resolve
 - T9 (OpenSpec 4.1; S1, S4) — inline — complete — commit `a30e394`; build, Vitest 112/112, Playwright 40 passed (expected failures included)
 - T10 (OpenSpec 4.2; S1, S4) — inline — complete — commit `cdd61d6`; build, Vitest 112/112, Playwright 40 passed
-- T11 (OpenSpec 4.3; S1, S4) — inline — pending — commit pending
+- T11 (OpenSpec 4.3; S1, S4) — inline — complete — commit `e772c8d`; build, Vitest 112/112, Playwright 40 passed, 5/5 exercise links resolve
 - T12 (OpenSpec 4.4; S1, S4) — inline — pending — commit pending
 - T13 (OpenSpec 5.1; S1, S4) — inline — pending — commit pending
 - T14 (OpenSpec 5.2; S1, S4) — inline — pending — commit pending
@@ -71,3 +71,5 @@ L14 (2026-12-04): Labs PR #3 merged into labs main (merge commit `55bd39f`). The
 L15 (2026-12-04): 4.1 complete (commit `a30e394`). Added the English Module 4 page and lessons 1–2; every number comes from the spike, the live `01-agent-loop` run (2 model calls, 1 tool call, 4 messages), and `02-retrieval-as-a-tool/results.json`. Removed the course-home expected-failure marker. Added English Module 4 content and re-marked three checks as expected failures, in line with the task plan: the curriculum check now fails only for `/es/` (until 5.2); the Spanish-availability check is marked until 5.1 (task 5.1 removes it); the last-lesson navigation check is marked until 4.4. Build passed; Vitest 112/112; Playwright 40 passed with no unexpected failures.
 
 L16 (2026-12-04): 4.2 complete (commit `cdd61d6`). Added the English lessons "Agents with LangGraph" and "Evaluating Agents". Lesson 3's table uses the L10 run of `03-agents-with-langgraph`. Lesson 4 uses `04-evaluating-agents/results.json`, with the failure modes checked against each per-task run: retrieved sections, verdicts, and the hand-written run's invalid call followed by a timeout. Lesson 3 attributes the one-hit gap between the hand-written and LangGraph versions to the client (LiteLLM vs `ChatOllama`) and to the tool description (hand-written vs docstring); that is stated as the likely cause, since queries were not logged.
+
+L17 (2026-12-04): User approved presenting the scripted obedient model in lesson 5 ("Yes, continue", replying to the question about that approach). 4.3 complete (commit `e772c8d`): the English lesson "Guardrails for Agents" uses the L12 run of `05-agent-guardrails`. All 5 Module 4 exercise URLs exist on labs origin/main, and each returned HTTP 200.
