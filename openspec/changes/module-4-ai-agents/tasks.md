@@ -10,7 +10,7 @@
 
 ## 2. Site: published curriculum
 
-- [ ] 2.1 Update the published-curriculum and course-home e2e checks for five modules (Module 4: "AI Agents" / "Agentes de IA"). Mark the curriculum check as expected to fail until task 5.2, and the course-home check until task 4.1; verify `npm run test:e2e` shows them as expected failures.
+- [x] 2.1 Update the published-curriculum and course-home e2e checks for five modules (Module 4: "AI Agents" / "Agentes de IA"). Mark the curriculum check as expected to fail until task 5.2, and the course-home check until task 4.1; verify `npm run test:e2e` shows them as expected failures.
 
 ## 3. Labs: Module 4 exercises (labs repository)
 
