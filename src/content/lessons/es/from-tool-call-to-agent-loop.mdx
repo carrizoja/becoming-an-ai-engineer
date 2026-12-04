@@ -1,0 +1,77 @@
+---
+module: 4
+order: 1
+title: "De la llamada a herramienta al bucle de agente"
+summary: "Qué convierte el código en un agente: un modelo en un bucle con herramientas, estado y una condición de parada. Amplía el bucle de herramientas del Módulo 1 hasta convertirlo en uno y descubre por qué el módulo necesita un modelo local más grande."
+published: true
+sourceHash: "af30211f4dbd3bf8"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/01-agent-loop"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+En [Fundamentos de tool calling](/es/lessons/tool-calling-basics) escribiste un bucle: enviar los mensajes y las definiciones de herramientas, ejecutar cualquier herramienta que pida el modelo, devolver el resultado y parar cuando el modelo responde con texto. Ese bucle `for _ in range(3)` ya es el núcleo de un agente. Esta lección pone nombre a sus partes, hace explícita cada una y traza la línea entre un agente y los pipelines fijos que construiste en los Módulos 2 y 3.
+
+## Flujos de trabajo y agentes
+
+Los dos llaman a un modelo y los dos pueden usar herramientas. La diferencia está en quién decide el siguiente paso:
+
+- **Flujo de trabajo:** tu código fija los pasos. El pipeline RAG del Módulo 2 siempre recupera una vez y luego responde una vez. Es predecible, barato y fácil de probar.
+- **Agente:** el modelo elige el siguiente paso en tiempo de ejecución: llamar a una herramienta, a cuál, con qué argumentos, o parar y responder. Puede adaptarse a la petición, y también puede dar pasos que no esperabas.
+
+Empieza con un flujo de trabajo y pasa a un agente solo cuando los pasos dependan de verdad de la entrada. El resto de este módulo mide lo que cuesta esa elección.
+
+## Las cuatro partes de un bucle de agente
+
+El ejercicio amplía el bucle del Módulo 1 hasta convertirlo en un agente pequeño. Cada parte son unas pocas líneas que puedes señalar:
+
+1. **Estado.** Todo lo que el bucle lleva de una llamada al modelo a la siguiente: la lista de mensajes, más contadores de llamadas al modelo y de llamadas a herramientas. El modelo no tiene estado, así que si algo no está en los mensajes, la siguiente llamada no lo sabe.
+2. **Un registro de herramientas.** Un diccionario del nombre de la herramienta a un `Tool` que empareja el esquema que ve el modelo con el handler que ejecuta tu código. El modelo solo nombra una herramienta; tu código la busca y la ejecuta. Un nombre desconocido lanza un error en lugar de ejecutar nada.
+3. **Un tope de pasos.** `MAX_MODEL_CALLS`, 4 por defecto. Si el bucle lo alcanza sin una respuesta, lanza `RuntimeError` en lugar de repetirse para siempre.
+4. **Una condición de parada.** El modelo devuelve texto sin pedir ninguna herramienta. Es la única forma en que el bucle termina con una respuesta.
+
+```python
+for step in range(1, MAX_MODEL_CALLS + 1):
+    response = completion(model=MODEL, messages=state.messages,
+                          tools=[tool.schema() for tool in TOOLS.values()], temperature=0)
+    state.model_calls += 1
+    message = response.choices[0].message
+    if not message.tool_calls:          # stop condition
+        return message.content, state
+    state.messages.append(message.model_dump())
+    for call in message.tool_calls:     # run each requested tool from the registry
+        tool = TOOLS[call.function.name]
+        result = tool.handler(**json.loads(call.function.arguments))
+        state.tool_calls += 1
+        state.messages.append({"role": "tool", "tool_call_id": call.id,
+                               "name": tool.name, "content": json.dumps(result)})
+raise RuntimeError("Stopped at the model-call cap without a final answer")  # step cap
+```
+
+Aquí el código está simplificado; el ejercicio añade la comprobación de herramienta desconocida e imprime cada paso. Fíjate en lo que falta: no hay una lista de pasos. El modelo escribe el plan llamada a llamada, y tu código solo hace cumplir las reglas.
+
+## Por qué este módulo usa un modelo más grande
+
+El Módulo 2 usó `llama3.2`, un modelo de 3.000 millones de parámetros. El uso de herramientas en varios pasos es donde primero fallan los modelos pequeños, así que antes de escribir las lecciones lo medimos. Le dimos al agente la herramienta de búsqueda del Módulo 2 y lo ejecutamos sobre las 19 preguntas etiquetadas:
+
+| Modelo | Buscó en preguntas con respuesta | Argumentos de herramienta válidos | Tiempo de ejecución |
+|--------|----------------------------------|-----------------------------------|---------------------|
+| `llama3.2` (3B) | 0/18 (lo intentó en 2) | 0/3 | 19.6 s |
+| `llama3.1:8b` | 18/18 | 19/19 | 62.1 s |
+
+`llama3.2` fue más rápido solo porque casi nunca llamó a la herramienta, y las tres llamadas que intentó tenían argumentos mal formados. Un agente que nunca usa sus herramientas no enseña nada sobre agentes, así que todos los ejercicios del Módulo 4 usan `llama3.1:8b` con temperatura 0. `llama3.2` sigue siendo el juez de fidelidad, como en el Módulo 2, para que las puntuaciones sigan siendo comparables. Descarga el nuevo modelo una vez con `ollama pull llama3.1:8b`.
+
+La lección para tu propio trabajo: prueba el tool calling con el modelo que vas a desplegar de verdad. Que un modelo llame a herramientas de forma fiable es una propiedad medible, y un modelo que escribe con fluidez puede fallarla igualmente.
+
+## Ideas clave
+
+- Un agente es un modelo en un bucle con herramientas, estado y una condición de parada. El modelo elige cada paso; tu código ejecuta las herramientas y hace cumplir los límites.
+- Prefiere un flujo de trabajo cuando conoces los pasos de antemano. Usa un agente cuando dependan de la entrada, y mide la diferencia.
+- Pon siempre un tope al bucle y falla de forma visible al alcanzarlo.
+- Elige el modelo midiendo sus llamadas a herramientas, no solo sus respuestas.
+
+## Ejercicio
+
+El ejercicio ejecuta el agente con una herramienta simulada `get_weather` sobre "Should I bring an umbrella in Lisbon today?" (¿debería llevar paraguas en Lisboa hoy?) e imprime cada paso. Con `llama3.1:8b` necesitó 2 llamadas al modelo y 1 llamada a herramienta: el paso 1 pidió `get_weather` para Lisboa, el registro la ejecutó y el paso 2 se detuvo con una respuesta que recomendaba llevar paraguas por el 80 % de probabilidad de lluvia. El estado final tenía 4 mensajes. Define `MAX_MODEL_CALLS=1` para ver cómo el tope detiene la ejecución antes de la respuesta: el script informa del tope y termina con un error.

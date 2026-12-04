@@ -1,0 +1,76 @@
+---
+module: 4
+order: 4
+title: "Evaluar agentes"
+summary: "Puntúa la trayectoria, no solo la respuesta: elección de herramienta, argumentos, pasos frente a un presupuesto y las secciones alcanzadas, sobre un conjunto de tareas etiquetadas que necesitan cero, una o dos búsquedas."
+published: true
+sourceHash: "2c7516b800e15b11"
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/04-evaluating-agents"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+La evaluación del Módulo 2 hace dos preguntas: ¿la recuperación encontró los fragmentos correctos? y ¿la respuesta es fiel a ellos? Un agente añade decisiones que ninguna de las dos ve. ¿Buscó cuando debía, y solo entonces? ¿Eran válidos sus argumentos? ¿Se mantuvo dentro de un número razonable de pasos? ¿Sus búsquedas llegaron al contenido que la tarea necesitaba? El camino que siguió el agente, su **trayectoria**, es donde empiezan la mayoría de los fallos de un agente, así que esta lección la puntúa.
+
+## Un conjunto de tareas que necesitan trayectorias distintas
+
+Las 19 preguntas del Módulo 2 no permiten distinguir trayectorias: cada una de las que tienen respuesta necesita exactamente una búsqueda. El ejercicio añade `agent_tasks.json`, 12 tareas de cuatro tipos:
+
+| Tipo | Tareas | Una buena trayectoria |
+|------|--------|-----------------------|
+| Sin herramienta | 3 | Responder directamente, sin búsqueda (saludos y charla) |
+| Una búsqueda | 5 | Una búsqueda que llega a la sección esperada |
+| Dos búsquedas | 3 | Llegar a dos secciones, porque la petición compara dos lecciones |
+| Sin respuesta | 1 | Buscar, no encontrar nada relevante y responder `NOT_IN_SOURCES` |
+
+Cada tarea registra la petición, el tipo, las secciones esperadas y un presupuesto de pasos: el número de llamadas al modelo que necesita una buena trayectoria. Es 1 para las tareas sin herramienta, 2 para una búsqueda y 3 para el resto. Las fuentes esperadas se indican a nivel de **sección** (una lección más un encabezado), no como ids de fragmentos, así que dos consultas distintas que lleguen a la sección correcta cuentan igual.
+
+## Cinco métricas de trayectoria
+
+El evaluador lee cada ejecución e informa, por tarea y en total:
+
+1. **Elección de herramienta:** ¿usó el agente la herramienta de búsqueda exactamente cuando la tarea lo necesita? En las tareas sin herramienta, cualquier búsqueda es un error.
+2. **Validez de argumentos:** llamadas a herramienta válidas sobre las intentadas. Una llamada con un nombre de herramienta incorrecto o una consulta vacía no es válida.
+3. **Pasos frente al presupuesto:** llamadas al modelo usadas, y si se mantuvieron dentro del presupuesto de la tarea.
+4. **Sección alcanzada:** ¿los fragmentos recuperados incluían todas las secciones esperadas? Solo cuenta en las tareas con búsqueda.
+5. **Éxito de la respuesta:** en las tareas sin herramienta, una respuesta directa; en las tareas con búsqueda, una respuesta fiel según el juez del Módulo 2; en la tarea sin respuesta, una negativa.
+
+El juez es el mismo que en el Módulo 2, así que la puntuación de las respuestas sigue siendo comparable con el resto del curso. Una ejecución que falla con una excepción cuenta como una trayectoria fallida en lugar de detener la evaluación.
+
+## Resultados
+
+Las tres versiones de la lección 3, con `llama3.1:8b`:
+
+| Métrica | Hecho a mano | `create_agent` | `StateGraph` |
+|---------|--------------|----------------|--------------|
+| Elección de herramienta | 12/12 | 12/12 | 12/12 |
+| Validez de argumentos | 8/9 | 9/9 | 9/9 |
+| Dentro del presupuesto | 12/12 | 12/12 | 12/12 |
+| Llamadas al modelo usadas / presupuesto | 20/25 | 21/25 | 21/25 |
+| Sección alcanzada | 3/8 | 4/8 | 4/8 |
+| Éxito de la respuesta | 5/12 | 6/12 | 6/12 |
+
+La elección de herramienta es perfecta: todas las versiones respondieron directamente a los saludos y buscaron en todo lo demás, incluida la tarea sin respuesta, en la que después las tres se negaron correctamente. Leídas solas, las tres primeras filas dicen que este agente funciona. Las dos últimas dicen que no, y la salida por tarea muestra por qué.
+
+## Los fallos que detectó
+
+- **Nunca buscó dos veces.** En las tres tareas de comparación, todas las ejecuciones que terminaron buscaron una vez y respondieron. En dos de ellas, una búsqueda amplia recuperó por casualidad las dos secciones. En la tercera, "Compare how structured output enforcement works with how a tool call works" (compara cómo funciona la imposición de la salida estructurada con cómo funciona una llamada a herramienta), la única búsqueda devolvió solo secciones de tool calling, así que la respuesta no tenía fuente para la mitad de la comparación, y el juez la marcó como infiel. Las 19 preguntas de la lección 2 no podían mostrar esto, porque ninguna necesitaba una segunda búsqueda.
+- **La búsqueda correcta, la sección equivocada.** En tres tareas de una búsqueda, la consulta llegó a la lección correcta pero no a la sección esperada. Para "What does a JSON schema not guarantee?" (¿qué no garantiza un esquema JSON?), la búsqueda devolvió las secciones de salida estructurada sobre la imposición del esquema y las ideas clave, no "Schemas constrain shape, not truth", y la respuesta se juzgó infiel.
+- **La sección correcta, una respuesta incorrecta.** Para el conteo de tokens, todas las versiones llegaron a la sección esperada y aun así produjeron una respuesta que el juez marcó como infiel. La recuperación y la calidad de la respuesta fallan de forma independiente, así que necesitas las dos puntuaciones.
+- **Fallos fuera del modelo.** En la ejecución hecha a mano, una tarea produjo una llamada a herramienta no válida, y la siguiente llamada al modelo alcanzó el timeout de 180 segundos de LiteLLM. El evaluador la registró como una trayectoria fallida, con 0 secciones y sin respuesta. En producción eso es una petición lenta y fallida, y tu evaluación debería contarla igual.
+- **Un juez que falla.** En la tarea de la tasa de aprobados, el juez del Módulo 2 devolvió un error de juez en lugar de un veredicto en las tres versiones, así que la respuesta cuenta como fallida. Es un fallo de la evaluación, no del agente, y por eso los veredictos por tarea se imprimen junto a los totales.
+
+El presupuesto de pasos nunca se superó, pero el motivo no tranquiliza: el agente usó menos pasos de los que necesitaban las tareas de dos búsquedas. Un presupuesto detecta bucles descontrolados; no detecta un agente que se detiene demasiado pronto. La sección alcanzada sí.
+
+## Ideas clave
+
+- Puntúa la trayectoria además de la respuesta: elección de herramienta, validez de argumentos, pasos frente a un presupuesto y secciones alcanzadas.
+- Construye un conjunto de tareas que necesiten trayectorias distintas: sin herramienta, una llamada, varias llamadas y una negativa. Un conjunto en el que todas las tareas necesitan el mismo camino no puede medir las elecciones del agente.
+- Etiqueta las fuentes esperadas a nivel de sección, para que la comprobación tolere distintas consultas buenas.
+- Cuenta los fallos y los timeouts como trayectorias fallidas, y mantén visibles los fallos del propio juez.
+
+## Ejercicio
+
+El ejercicio carga `agent_tasks.json`, lo ejecuta con las tres versiones del agente e imprime una tabla por tarea (elección de herramienta, llamadas válidas e intentadas, pasos frente al presupuesto, sección alcanzada y el veredicto de la respuesta) antes de los totales anteriores. Escribe todas las ejecuciones en `results.json`. La ejecución completa tardó 445 segundos en un portátil; `MAX_TASKS=3` o `VERSIONS=hand-written` dan una más corta. El evaluador tiene tests deterministas que no necesitan ningún modelo: `uv run pytest module-04-ai-agents/tests`.

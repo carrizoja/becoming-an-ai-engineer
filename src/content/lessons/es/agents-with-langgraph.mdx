@@ -1,0 +1,82 @@
+---
+module: 4
+order: 3
+title: "Agentes con LangGraph"
+summary: "Reconstruye el agente de búsqueda con create_agent de LangChain y como un StateGraph explícito de LangGraph, relaciona cada pieza con el bucle hecho a mano y compara los tres sobre las mismas preguntas."
+published: true
+sourceHash: "f4b658fc2f620f9e"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/03-agents-with-langgraph"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+El Módulo 3 reconstruyó el pipeline del Módulo 2 con frameworks y comprobó que los números se mantenían. Esta lección hace lo mismo con el agente. LangGraph es el runtime de agentes detrás de LangChain 1.x, y las ofertas de trabajo lo mencionan junto a RAG. Con él construyes de dos formas el agente de búsqueda de la lección 2: la versión más corta, `create_agent`, y un grafo explícito que hace visible el bucle de la lección 1. Las tres versiones comparten la función de búsqueda, el prompt de sistema y `llama3.1:8b`.
+
+## La forma corta: `create_agent`
+
+```python
+agent = create_agent(model=ChatOllama(model="llama3.1:8b", temperature=0),
+                     tools=[search_course], system_prompt=SYSTEM_PROMPT)
+result = agent.invoke({"messages": [{"role": "user", "content": question}]},
+                      config={"recursion_limit": 9})
+```
+
+Ese es el agente entero. El decorador `@tool` convierte una función de Python en la herramienta, usando su firma para el esquema y su docstring para la descripción. `create_agent` ejecuta el mismo bucle que escribiste a mano: llamar al modelo, ejecutar cualquier herramienta pedida, volver a llamar al modelo y parar cuando responde con texto.
+
+Un valor por defecto importa más que los demás. Sin un límite, `create_agent` sigue hasta el límite de recursión de LangGraph, de 9.999 pasos. Tu bucle hecho a mano se detenía tras 4 llamadas al modelo porque escribiste `range(4)`; aquí el tope desaparece salvo que lo añadas. El ejercicio pasa `recursion_limit` en la configuración de invoke, y la lección 5 lo sustituye por un middleware que cuenta directamente las llamadas al modelo.
+
+## La forma explícita: un `StateGraph`
+
+Un grafo deja a la vista lo que `create_agent` oculta. Cada parte del bucle de la lección 1 recibe un nombre:
+
+```python
+builder = StateGraph(MessagesState)               # state: the message list
+builder.add_node("model", call_model)             # one model call
+builder.add_node("tools", ToolNode([search_course]))  # the tool registry
+builder.add_edge(START, "model")
+builder.add_conditional_edges("model", tools_condition,  # stop condition
+                              {"tools": "tools", "__end__": END})
+builder.add_edge("tools", "model")                # the loop back
+graph = builder.compile()
+```
+
+| Bucle de la lección 1 | LangGraph |
+|-----------------------|-----------|
+| `AgentState.messages` | `MessagesState` |
+| La llamada al modelo | el nodo `model` |
+| El registro de herramientas | `ToolNode` |
+| "No pide herramientas, así que para" | `tools_condition` y la arista hacia `END` |
+| `for step in range(...)` | la arista de `tools` de vuelta a `model` |
+| El tope de pasos | `recursion_limit` |
+
+El grafo es más largo que `create_agent` y rara vez lo necesitas para un único bucle de búsqueda. Compensa cuando el flujo no es un bucle simple: un nodo que revisa la respuesta antes de devolverla, una rama que envía algunas peticiones a otra herramienta o una pausa para aprobación humana. Cada uno de esos casos es un nodo o una arista más en lugar de una reescritura.
+
+## El mismo agente, tres implementaciones
+
+Las tres se ejecutaron sobre las 19 preguntas etiquetadas con las métricas de la lección 2:
+
+| Métrica | Hecho a mano | `create_agent` | `StateGraph` |
+|---------|--------------|----------------|--------------|
+| recall@5 | 0.72 | 0.67 | 0.67 |
+| hit@5 | 13/18 | 12/18 | 12/18 |
+| Búsquedas por pregunta | 1.00 | 1.00 | 1.00 |
+| Fidelidad | 5/9 | 5/7 | 5/7 |
+| Negativa | 0/1 | 0/1 | 0/1 |
+| Llamadas al modelo por pregunta | 2.00 | 2.00 | 2.00 |
+| Segundos por pregunta | 3.27 | 2.83 | 2.83 |
+
+Las dos versiones de LangGraph dieron resultados idénticos, que es lo esperable: envían los mismos mensajes al mismo modelo y solo difieren en cómo está escrito el bucle. El bucle hecho a mano difiere en un acierto, aunque las tres ejecutan la misma función de búsqueda. Entre ellas cambian dos cosas. El bucle hecho a mano llama a Ollama a través de LiteLLM, mientras que LangGraph usa `ChatOllama`, y la descripción de la herramienta está escrita a mano en un caso y sale de un docstring en el otro. El modelo ve un texto ligeramente distinto, así que puede escribir una consulta de búsqueda ligeramente distinta, y la recuperación sigue a la consulta.
+
+Es la lección del Módulo 3 otra vez, un nivel más arriba: un framework puede cambiar tus resultados sin cambiar tu lógica. Mide la versión con framework con tu propia evaluación antes de pasarte a ella.
+
+## Ideas clave
+
+- `create_agent` es el bucle hecho a mano en dos líneas. Su límite de pasos por defecto es prácticamente ilimitado, así que fija siempre uno.
+- Un `StateGraph` pone nombre a cada parte del bucle: estado, nodo del modelo, nodo de herramientas, arista condicional. Úsalo cuando el flujo necesite algo más que un bucle.
+- Pasar el mismo agente a un framework cambió hit@5 en una pregunta. Trata el cambio de framework como un cambio que hay que medir, no como una refactorización.
+
+## Ejercicio
+
+El ejercicio ejecuta el bucle hecho a mano, `create_agent` y el `StateGraph` sobre las 19 preguntas, imprime el progreso de cada versión y después las métricas de la tabla anterior. La ejecución completa tarda varios minutos; `MAX_QUESTIONS=3` permite comprobar rápidamente que las tres versiones funcionan.
