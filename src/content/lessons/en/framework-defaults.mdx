@@ -1,0 +1,67 @@
+---
+module: 3
+order: 4
+title: "Framework Defaults versus Your Choices"
+summary: "Feed raw section text through each framework's default splitter and look at its default prompt, then measure both against Module 2's baseline at section level."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/04-framework-defaults"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+The last two lessons kept Module 2's chunks on purpose, so the framework was the only thing that changed. Real projects start the other way round: you load your documents, call the framework's splitter with no arguments, and use whatever prompt comes with it. This lesson does exactly that, and measures what the defaults give you.
+
+## A fair comparison when the chunks change
+
+Module 2's sections are rebuilt from its 79 chunks, giving 68 sections between 114 and 1,108 characters long. Each framework's splitter then cuts them up its own way, so the new chunks have new ids, and the labelled chunk ids no longer apply.
+
+The fix is the one Module 2's chunking lesson used: score at **section level**. A retrieved chunk counts as a hit when it comes from the same lesson and heading as an expected chunk. The baseline is scored the same way, so all three rows below are comparable with each other.
+
+Section level is coarser than chunk level: a chunk from the right section counts even when it is not the labelled chunk. That is why the baseline scores 15/18 here, against the 14/18 you know from chunk level. Compare the rows with each other, never with 14/18.
+
+## The default splitters
+
+Constructed with no arguments, the two splitters disagree even about what they count:
+
+| Splitter | Chunk size | Overlap | Splits on |
+|----------|-----------:|--------:|-----------|
+| LangChain `RecursiveCharacterTextSplitter` | 4,000 characters | 200 characters | blank lines, then lines, then spaces, then characters |
+| LlamaIndex `SentenceSplitter` | 1,024 tokens | 200 tokens | paragraphs, then sentences, then words |
+
+Module 2 chose 800 characters by hand. Here is what each choice gives on the same 18 answerable questions:
+
+| Chunking | Chunks | Average characters | Section-level hit@5 |
+|----------|-------:|-------------------:|--------------------:|
+| Module 2 (800 characters, by hand) | 79 | 497 | 15/18 |
+| LangChain defaults | 68 | 561 | 15/18 |
+| LlamaIndex defaults | 68 | 561 | 15/18 |
+
+Same score everywhere, which is tempting to read as "the defaults are fine". Look at the chunk counts first. Both frameworks produced 68 chunks from 68 sections: **neither splitter split anything**. The longest section is 1,108 characters, far below 4,000 characters or 1,024 tokens. On this corpus, default chunking means no chunking.
+
+That works here because the course's sections are short and focused. On a corpus of long documents, a 4,000-character chunk mixes several topics into one vector, which is the dilution problem from Module 2's chunking lesson. And the two defaults would also stop agreeing with each other, because one limit counts characters and the other counts tokens. The equal score tells you about this corpus, not about the defaults.
+
+## The default prompts
+
+The prompt half has no table, because there is nothing to score:
+
+- **LangChain:** version 1 ships no RAG prompt. There is no default to accept; you write the `ChatPromptTemplate` yourself, as the LangChain lesson did with Module 2's prompt.
+- **LlamaIndex:** `index.as_query_engine()` picks a chat template for a chat model like `llama3.2`. Its system message tells the model to "never directly reference the given context in your answer", and it asks for no numbered sources, no `[n]` citations, and no refusal token.
+
+That default is designed for fluent answers, which is the opposite of what Module 2 built: answers whose every claim points at a source your code can check. Module 2's checker would find nothing to verify, so the exercise shows one answer instead of scoring them. Asked which temperature to use for extraction, the default engine answered, in full: "Low." Not wrong, but unverifiable, with no source and no number.
+
+## Choose, then measure
+
+Defaults are a starting point someone else picked for an average case. For a RAG system you put in front of users, make the two decisions this lesson tested yourself:
+
+1. **Chunking:** set the chunk size and overlap explicitly, in the unit you mean (characters or tokens), and check the chunk count. If it equals your section count, the splitter did nothing.
+2. **The prompt:** write instructions that produce output your code can verify: numbered sources, `[n]` citations, and a refusal token.
+
+Then measure both with your own labelled questions, as this module has every time. A framework can make each step shorter to write; only your evaluation tells you whether the result is better.
+
+## Exercise
+
+The exercise rebuilds the 68 sections, prints each splitter's default settings, indexes the sections through both splitters, and prints the section-level table above with the Module 2 baseline scored by Module 2's own code. It then prints LlamaIndex's default prompt and one answer from its default query engine, without judging it. The whole run takes about ten seconds with Ollama; `SKIP_ANSWERS=1` skips the sample answer.
+
+Pinned versions: `langchain-text-splitters==1.2.0` and `llama-index-core==0.14.26`, with the same Chroma and Ollama integrations as the previous two lessons.

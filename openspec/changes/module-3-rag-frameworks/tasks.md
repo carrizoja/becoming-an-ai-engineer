@@ -26,7 +26,7 @@
 ## 4. Module 3 lessons (English)
 
 - [x] 4.1 Write the Module 3 module page and lessons 1-2 (What a framework replaces; RAG with LangChain), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the spike or exercise output.
-- [ ] 4.2 Write lessons 3-4 (RAG with LlamaIndex; Framework defaults versus your choices); verify the build passes and every number matches the exercise output.
+- [x] 4.2 Write lessons 3-4 (RAG with LlamaIndex; Framework defaults versus your choices); verify the build passes and every number matches the exercise output.
 - [ ] 4.3 Write lesson 5 (TypeScript bridge), with `languages: ["typescript"]` and `services: ["docker"]`; verify the build, that the exercise section shows TypeScript and Docker, and that every Module 3 exercise link resolves in the labs repository.
 - [ ] 4.4 Update the last-lesson navigation e2e check to Module 3's last lesson; verify `npm run test:e2e`.
 
