@@ -1,0 +1,78 @@
+---
+module: 3
+order: 5
+title: "A TypeScript Bridge"
+summary: "Port the retrieval pipeline to TypeScript with LangChain.js and pgvector, and prove the port by getting the same recall and hit rate as the Python run."
+published: true
+readingTime: 5
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-03-rag-frameworks/05-typescript-bridge"
+  accessPaths: "both"
+  languages: ["typescript"]
+  services: ["docker"]
+---
+
+Since Module 2, the course's exercises have been Python, because that is where the retrieval tooling is most complete. But many teams that ship RAG features write their product in TypeScript, and a working Python prototype often has to be ported. This lesson ports the retrieval half of the pipeline to TypeScript with LangChain.js, stores it in pgvector, and shows how to prove the port is right: it must retrieve the same chunks as the Python version.
+
+## Why pgvector for this one
+
+The Python lessons used Chroma, which runs inside the Python process. For a TypeScript backend, the most likely vector store is the database the team already runs. pgvector adds vector search to PostgreSQL, so the vectors live next to your users and orders, with the same backups, permissions, and transactions. You met it in Module 2's comparison of vector databases, and the exercise reuses that module's Docker Compose file.
+
+## The same pipeline in LangChain.js
+
+LangChain.js mirrors the Python package closely. The same three ideas appear: documents, an embedding model, and a vector store that owns it.
+
+```ts
+const store = await PGVectorStore.initialize(
+  new OllamaEmbeddings({ model: 'nomic-embed-text' }),
+  {
+    postgresConnectionOptions: { host: '127.0.0.1', port: 5433, user: 'rag', password: 'rag', database: 'rag' },
+    tableName: 'module_03_langchainjs',
+    distanceStrategy: 'cosine',
+    dimensions: 768,
+  },
+);
+
+const documents = chunks.map((chunk) => ({
+  pageContent: chunk.text, // the only text that gets embedded
+  metadata: { chunkId: chunk.id, lessonTitle: chunk.lessonTitle, heading: chunk.heading },
+}));
+await store.addDocuments(documents, { ids: chunks.map((chunk) => chunkUuid(chunk.id)) });
+
+const results = await store.similaritySearch('Which temperature should I use when extracting data from text?', 5);
+```
+
+The chunks and the labelled questions are not converted or copied: the script reads Module 2's `corpus.json` and `questions.json` directly, so both languages work from the same data.
+
+## Two details that differ from Python
+
+**Ids must be UUIDs.** `PGVectorStore` creates its id column with PostgreSQL's `uuid` type, so an id like `what-is-an-llm--introduction--0` is rejected. The exercise derives a stable UUID from each chunk id with a hash, `5854b62e-7354-5cbf-83f9-1430555a203d` for that one, and keeps the original id in metadata. Because the UUID is derived, not random, re-running the indexer still replaces records instead of duplicating them, and evaluation reads the chunk id from metadata as before.
+
+**The score is a distance.** pgvector returns a cosine distance, like Chroma through Python LangChain: 0.374 for the top chunk, which is a similarity of 0.626, the same number Module 2 printed. The two languages agree on the meaning of the score because both pass on the store's raw value.
+
+## Proving the port
+
+A port is right when it behaves like the original, so the exercise does not stop at "it runs". It scores retrieval over the same 19 questions with a line-for-line TypeScript port of Module 2's recall@k and hit@k, then compares with the Python LangChain run:
+
+| Metric | Python (LangChain + Chroma) | TypeScript (LangChain.js + pgvector) |
+|--------|----------------------------:|-------------------------------------:|
+| recall@5 | 0.75 | 0.75 |
+| hit@5 | 14/18 | 14/18 |
+
+It also checks that both runs miss the same four questions, not just the same number of them. The language, the framework, and the database all changed, and the results did not, because the input that decides retrieval did not change: the same text through the same embedding model with the same distance.
+
+When a port does not match, the exercise prints the first question where the two runs disagree and exits with an error. Look in this order:
+
+1. **The text that reaches the embedder.** Extra metadata, different whitespace, or a different field embedded will change the vectors silently, as LlamaIndex's metadata did in this module's first lesson.
+2. **The embedding model and its settings.** The same name is not enough if the version or the dimensions differ.
+3. **Approximate search.** An HNSW index trades exactness for speed, as Module 2 explained, and can return a different fifth chunk than an exact scan. `PGVectorStore` creates no vector index unless you ask for one, so the exercise's table is scanned exactly; add an HNSW index and this becomes a suspect.
+
+## Only retrieval, on purpose
+
+The port has no answer step and no faithfulness judge. Generation in TypeScript is the AI SDK code you wrote in Modules 0 and 1, and the judge is noisy enough that a matching score would prove little. Retrieval is deterministic for a given set of embeddings, so it is the part where "the same" can be checked exactly, and it is where a port most often goes wrong.
+
+## Exercise
+
+Start pgvector with Module 2's Docker Compose file, then run the script with Node; Node 22.18 or later runs `.ts` files directly, as in Modules 0 and 1. It indexes the 79 chunks, prints the top 4 for the temperature question with the distance and the similarity, scores retrieval, and prints the comparison above. The run takes a few seconds. To use your own key, swap `OllamaEmbeddings` for another provider package such as `@langchain/openai`, and run the Python LangChain exercise with the same model so the two stay comparable.
+
+Pinned versions: `@langchain/core@1.5.2`, `@langchain/ollama@1.3.1`, `@langchain/pgvector@0.1.0`, `pg@8.23.1`.
