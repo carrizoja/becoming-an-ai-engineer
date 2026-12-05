@@ -30,7 +30,7 @@ S4. Treat `openspec/changes/module-4-ai-agents/` as the implementation source of
 - T13 (OpenSpec 5.1; S1, S4) — inline — complete — commit `6cb6cc1`; build, Vitest 112/112, Playwright 40 passed with no expected failures
 - T14 (OpenSpec 5.2; S1, S4) — inline — complete — commit `6cb6cc1`; build, Vitest 112/112, Playwright 40 passed with no expected failures
 - T15 (OpenSpec 6.1; S1, S4) — inline — complete — no code change; build, Vitest 112/112, Playwright 40/40, Pages crawl 0/746 broken
-- T16 (OpenSpec 6.2; S1, S4) — inline — blocked until merge and deploy — commit n/a
+- T16 (OpenSpec 6.2; S1, S4) — inline — done — commit on chore/archive-module-4-ai-agents
 
 ## Log
 
@@ -79,3 +79,7 @@ L18 (2026-12-04): 4.4 complete (commit `cab7a6a`). The last-lesson check now tar
 L19 (2026-12-04): 5.1 and 5.2 complete (commit `6cb6cc1`). Translated the Module 4 page and five lessons to neutral Spanish, recording sourceHash and reusing Module 2/3 terms (herramienta, bucle, fragmentos, fidelidad, negativa, juez, presupuesto, almacén). Both Spanish expected-failure markers are removed. The translation-workflow unit test flagged translated trailing inline code comments. Following the existing convention (see retrieval-pipeline-by-hand), inline comments stay in English and only full-line comments are translated, so the English code blocks were restored. All suites green; no expected failures remain.
 
 L20 (2026-12-04): 6.1 complete. Build passed with 0 errors; Vitest 112/112; Playwright 40/40 with no expected failures. The GitHub Pages build (BASE_PATH=/becoming-an-ai-engineer, outDir in scratch) produced 64 pages. A crawl checked every root-relative href/src against the output: 746 internal links, 0 broken. The crawler was validated with a probe page holding a missing target and a link without the base path; it reported both. Next: 6.2 needs the course PR merged and deployed (the user's decision).
+
+L21 (2026-12-04): User: "Push and open pr". The course branch was pushed and PR #12 was opened. User: "Merged" (merge commit b2752cc). The Pages deploy succeeded.
+
+L22 (2026-12-04): 6.2 complete. On the live site, /modules/ai-agents/ and /es/modules/ai-agents/ return 200. All five lessons in English and Spanish return 200 with no translation-pending or translation-outdated notice, and each exercise link returns 200 on labs main. The delta spec was synced into openspec/specs/course-catalog/spec.md (Published curriculum now lists Module 4), and the change was archived. Feature complete.
