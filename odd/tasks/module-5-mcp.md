@@ -15,7 +15,7 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 
 ## Tasks
 
-- T1 (OpenSpec 1.1; S3-S4) — inline — complete — spike exited 0 twice; course and labs commits recorded in the Log
+- T1 (OpenSpec 1.1; S3-S4) — inline — complete — labs `6e704a1` + `e57b0b1` (review findings R1, R4 fixed); course `f4bcad9`, `1e1fcf7`; full spike exited 0 twice; review approved and acknowledged (lineage review-42152213b6ee11d7)
 - T2-T16 (OpenSpec 2.1-6.2; S4) — pending
 
 ## Log
