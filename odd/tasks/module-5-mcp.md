@@ -1,0 +1,27 @@
+# Module 5: Model Context Protocol (MCP)
+
+Objective: apply the OpenSpec change `module-5-mcp` across the course and labs repositories. Branch: `feat/module-5-mcp` in both; labs worktree: `~/Projects/ai-engineer-course-labs-worktrees/module-5-mcp`. Delivery: `ask-on-risk`; test runners: the commands specified by each OpenSpec task.
+Forecast: over 400 authored changed lines across 16 tasks; local work-unit commits only, with publishing left to the user.
+
+## Specs
+
+S1. Module 5 covers MCP: "MCP (Recommended)" was chosen for "Which topic should Module 5 cover?"
+
+S2. Propose the module: "Let's start Module 5, propose it"
+
+S3. Implement task by task as the user directs, starting with: "Run 1.1"
+
+S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the implementation source of truth.
+
+## Tasks
+
+- T1 (OpenSpec 1.1; S3-S4) — inline — complete — spike exited 0 twice; course and labs commits recorded in the Log
+- T2-T16 (OpenSpec 2.1-6.2; S4) — pending
+
+## Log
+
+L1 (2026-12-05): "Let's start Module 5, propose it" — topic chosen: "MCP (Recommended)". Change `module-5-mcp` created and validated.
+
+L2 (2026-12-05): "Run 1.1". Spike results are in `design.md` (Spike checklist). Findings: the adapter requires `mcp<2`, so `mcp==1.30.0` with `FastMCP`; LiteLLM stdout logging corrupts stdio (fixed with `LITELLM_LOG=ERROR`); the adapter's default tools start a new stdio server per call (10-16 s), so agents use one persistent session (0.03 s per call); in-process and MCP agents identical on 19/19 questions. Environment blocker for wall times: NVIDIA driver/library version mismatch (reboot needed) left generation at about 5 tokens/s; wall times are re-measured in task 3.4.
+
+Next: task 2.1.
