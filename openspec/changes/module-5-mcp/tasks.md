@@ -16,7 +16,7 @@
 
 - [x] 3.1 Add `module-05-mcp` with its bootstrap module and the course server (`search_course` tool, lesson resources, `cite_sources` prompt) with in-memory tests; verify the tests pass and the tool returns the same text as Module 4's in-process tool for 3 sample queries.
 - [x] 3.2 Add exercise `01-what-mcp-is`: a raw client over stdio; verify it exits 0 and prints the protocol version, capabilities, the tool list with its schema, one tool result, and the JSON-RPC messages for one call.
-- [ ] 3.3 Add exercise `02-building-a-server`: lists and reads the server's tools, resources, and prompt, and shows how to open it in MCP Inspector; verify it exits 0 and prints all three primitives.
+- [x] 3.3 Add exercise `02-building-a-server`: lists and reads the server's tools, resources, and prompt, and shows how to open it in MCP Inspector; verify it exits 0 and prints all three primitives.
 - [ ] 3.4 Add exercise `03-agents-as-mcp-clients`: Module 4's `create_agent` agent with the in-process tool and with the MCP tool, on the 19 questions and on `agent_tasks.json`; verify it exits 0 and prints lesson 2's metrics, the trajectory metrics, and the transport overhead for both.
 - [ ] 3.5 Add exercise `04-remote-mcp` (Python over Streamable HTTP) and its TypeScript client; verify both exit 0, the server binds to `127.0.0.1` and stops at the end, and both clients answer the same question through the same server.
 - [ ] 3.6 Add exercise `05-mcp-security`: tool poisoning, injection through a tool result, the allowlist and approval interceptor, prefixed tool names, and bearer-token auth; verify it exits 0, shows each attack attempt and each defense acting, and leaves Module 2's `corpus.json` unchanged.

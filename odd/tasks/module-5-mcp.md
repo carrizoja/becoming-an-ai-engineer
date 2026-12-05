@@ -19,7 +19,8 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 - T2 (OpenSpec 2.1; S3-S4) — inline — complete — `6101118`
 - T3 (OpenSpec 3.1; S3-S4) — inline — complete — labs `9f68e4d`
 - T4 (OpenSpec 3.2; S3-S4) — inline — complete — labs `270fdcb` + `98e6aee` (review findings fixed); review of `9f68e4d`..`270fdcb` approved and acknowledged (lineage review-c7796462c5234c4f)
-- T5-T16 (OpenSpec 3.3-6.2; S4) — pending
+- T5 (OpenSpec 3.3; S3-S4) — inline — complete — labs `4a489db`
+- T6-T16 (OpenSpec 3.4-6.2; S4) — pending
 
 ## Log
 
@@ -35,4 +36,6 @@ L5 (2026-12-05): "Go ahead with 3.2". Exercise `01-what-mcp-is/what_mcp_is.py`: 
 
 L6 (2026-12-05): Review of labs `9f68e4d`..`270fdcb` (high: process_boundary; lenses resilience and reliability) granted, approved, and acknowledged. Advisory findings: R3-module4-parity-ignores-k (the test now checks both tools ask for K_TOOL chunks), R3-source-count-heuristic (the exercise counts `[n] (` headers with a regex), R4-log-level-validated-after-indexing (the server rejects a bad `LOG_LEVEL` before indexing: exit 1 in 3.7 s) fixed in `98e6aee`; R3-format-results-signature-change needs nothing (no callers outside Module 5). Tests: 8 passed; exercise exit 0 (10.5 s start, 4 sources).
 
-Next: task 3.3.
+L7 (2026-12-05): "Go with 3.3". Server gained the `lesson://index` resource (templates are not listed by `resources/list`, so clients had no way to discover slugs); design.md updated. Exercise `02-building-a-server/building_a_server.py` lists and uses each primitive over stdio, feeds the tool result into `cite_sources`, and prints the MCP Inspector commands. Run: exit 0, empty stderr, start 10.6 s, 4 sources, index of 10 lessons, `tokens-and-context-windows` 3953 characters, prompt message 2426 characters. The tool declares an `outputSchema` (`result: string`), which is why results also arrive as `structuredContent`. MCP Inspector pinned at `@modelcontextprotocol/inspector@2.18.0`: `--cli ... --method tools/list` listed the tool; the browser UI served HTTP 200 on 127.0.0.1:6274 with a token URL and closed its ports when stopped. Module 5 tests: 10 passed. Review assess: medium/under_budget.
+
+Next: task 3.4 (reboot first: wall times).
