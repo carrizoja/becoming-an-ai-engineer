@@ -18,7 +18,7 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 - T1 (OpenSpec 1.1; S3-S4) — inline — complete — labs `6e704a1` + `e57b0b1` (review findings R1, R4 fixed); course `f4bcad9`, `1e1fcf7`; full spike exited 0 twice; review approved and acknowledged (lineage review-42152213b6ee11d7)
 - T2 (OpenSpec 2.1; S3-S4) — inline — complete — `6101118`
 - T3 (OpenSpec 3.1; S3-S4) — inline — complete — labs `9f68e4d`
-- T4 (OpenSpec 3.2; S3-S4) — inline — complete — labs `270fdcb`
+- T4 (OpenSpec 3.2; S3-S4) — inline — complete — labs `270fdcb` + `98e6aee` (review findings fixed); review of `9f68e4d`..`270fdcb` approved and acknowledged (lineage review-c7796462c5234c4f)
 - T5-T16 (OpenSpec 3.3-6.2; S4) — pending
 
 ## Log
@@ -32,5 +32,7 @@ L3 (2026-12-05): "Run 2.1". Course-home and published-curriculum e2e checks now 
 L4 (2026-12-05): "Go with 3.1". `course_server.py` now builds the server with `create_server(search, corpus)`: tool `search_course`, resource template `lesson://{slug}` (design changed from `lesson://{module}/{slug}`: the corpus has no module field), prompt `cite_sources` (Module 2's `INSTRUCTIONS`). Six in-memory tests (`create_connected_server_and_client_session`, fake search, no Ollama) pass. Live check with Chroma and Ollama: MCP text identical to Module 4's in-process tool on 3/3 queries; stdio process lists the tool, the template, and the prompt. Module 2 and 4 suites: 19 passed, 3 skipped.
 
 L5 (2026-12-05): "Go ahead with 3.2". Exercise `01-what-mcp-is/what_mcp_is.py`: `stdio_client` + `ClientSession` with a stream tap that records JSON-RPC messages. Run exited 0 with empty stderr: server start and handshake 11.0 s (15.6 s on the first run), protocol `2025-11-25`, capabilities `tools`, `resources` (subscribe false), `prompts`, `experimental`; tool schema `query: string` (title `search_courseArguments`); 4 sources; 2 messages for the call (`tools/call` request id 2, response). Finding for lesson 1: FastMCP 1.x returns a `str` tool result twice, as a text block and as `structuredContent: {"result": ...}`. The server log level is now configurable (`LOG_LEVEL`, default INFO), because `FastMCP(log_level=...)` defaults to INFO and overrides `FASTMCP_LOG_LEVEL`. Module 5 tests: 8 passed (2 new for the tap and the preview).
+
+L6 (2026-12-05): Review of labs `9f68e4d`..`270fdcb` (high: process_boundary; lenses resilience and reliability) granted, approved, and acknowledged. Advisory findings: R3-module4-parity-ignores-k (the test now checks both tools ask for K_TOOL chunks), R3-source-count-heuristic (the exercise counts `[n] (` headers with a regex), R4-log-level-validated-after-indexing (the server rejects a bad `LOG_LEVEL` before indexing: exit 1 in 3.7 s) fixed in `98e6aee`; R3-format-results-signature-change needs nothing (no callers outside Module 5). Tests: 8 passed; exercise exit 0 (10.5 s start, 4 sources).
 
 Next: task 3.3.
