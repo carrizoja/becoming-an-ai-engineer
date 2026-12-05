@@ -16,7 +16,8 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 ## Tasks
 
 - T1 (OpenSpec 1.1; S3-S4) — inline — complete — labs `6e704a1` + `e57b0b1` (review findings R1, R4 fixed); course `f4bcad9`, `1e1fcf7`; full spike exited 0 twice; review approved and acknowledged (lineage review-42152213b6ee11d7)
-- T2-T16 (OpenSpec 2.1-6.2; S4) — pending
+- T2 (OpenSpec 2.1; S3-S4) — inline — complete — commit recorded in L3
+- T3-T16 (OpenSpec 3.1-6.2; S4) — pending
 
 ## Log
 
@@ -24,4 +25,6 @@ L1 (2026-12-05): "Let's start Module 5, propose it" — topic chosen: "MCP (Reco
 
 L2 (2026-12-05): "Run 1.1". Spike results are in `design.md` (Spike checklist). Findings: the adapter requires `mcp<2`, so `mcp==1.30.0` with `FastMCP`; LiteLLM stdout logging corrupts stdio (fixed with `LITELLM_LOG=ERROR`); the adapter's default tools start a new stdio server per call (10-16 s), so agents use one persistent session (0.03 s per call); in-process and MCP agents identical on 19/19 questions. Environment blocker for wall times: NVIDIA driver/library version mismatch (reboot needed) left generation at about 5 tokens/s; wall times are re-measured in task 3.4.
 
-Next: task 2.1.
+L3 (2026-12-05): "Run 2.1". Course-home and published-curriculum e2e checks now expect six modules; Module 5 link slug chosen as `/modules/model-context-protocol` (task 4.1 must use it). `npm run test:e2e`: 40 passed, with the course-home check and both curriculum checks (`/`, `/es/`) as expected failures (`test.fail()`).
+
+Next: task 3.1.

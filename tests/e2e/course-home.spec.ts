@@ -4,12 +4,13 @@ test.describe('Course home page', () => {
   test('lists published modules in ascending order with number, title, summary, and module links', async ({
     page,
   }) => {
+    test.fail(); // Module 5 is added in OpenSpec task 4.1.
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
 
     const moduleItems = page.getByTestId('module-list').getByRole('listitem');
-    await expect(moduleItems).toHaveCount(5);
+    await expect(moduleItems).toHaveCount(6);
 
     await expect(moduleItems.nth(0)).toContainText('Module 0: Foundations');
     await expect(moduleItems.nth(0)).toContainText(
@@ -41,5 +42,10 @@ test.describe('Course home page', () => {
     await expect(
       moduleItems.nth(4).getByRole('link', { name: 'Module 4: AI Agents' })
     ).toHaveAttribute('href', '/modules/ai-agents');
+
+    await expect(moduleItems.nth(5)).toContainText('Module 5: Model Context Protocol (MCP)');
+    await expect(
+      moduleItems.nth(5).getByRole('link', { name: 'Module 5: Model Context Protocol (MCP)' })
+    ).toHaveAttribute('href', '/modules/model-context-protocol');
   });
 });
