@@ -34,7 +34,7 @@ The site needs no new components (see proposal.md, Capabilities).
 ### Module 2's retriever is the server, not a toy
 The lesson 2 server exposes:
 - **Tool `search_course(query: str)`:** wraps Module 2's `retrieve`, returns the top 4 chunks as numbered sources in the same `[n] (lesson > heading)` format as Module 4's in-process tool, without chunk ids. The server keeps no state between calls, so numbering starts at 1 on every call; Module 4's tool continues numbering across searches within one question. Clients that need chunk ids for scoring recover them by matching the returned text against the corpus.
-- **Resources `lesson://{module}/{slug}`:** the course lessons from the corpus, read-only.
+- **Resources `lesson://{slug}`:** the course lessons from the corpus, read-only. The corpus records each chunk's lesson but not its module, so the URI names the lesson only.
 - **Prompt `cite_sources`:** Module 2's numbered-sources answering instructions.
 
 The server is tested in memory with the SDK's `Client(server)`, so its tests need no subprocess or port.

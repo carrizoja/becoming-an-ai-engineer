@@ -17,7 +17,8 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 
 - T1 (OpenSpec 1.1; S3-S4) — inline — complete — labs `6e704a1` + `e57b0b1` (review findings R1, R4 fixed); course `f4bcad9`, `1e1fcf7`; full spike exited 0 twice; review approved and acknowledged (lineage review-42152213b6ee11d7)
 - T2 (OpenSpec 2.1; S3-S4) — inline — complete — `6101118`
-- T3-T16 (OpenSpec 3.1-6.2; S4) — pending
+- T3 (OpenSpec 3.1; S3-S4) — inline — complete — labs `9f68e4d`
+- T4-T16 (OpenSpec 3.2-6.2; S4) — pending
 
 ## Log
 
@@ -27,4 +28,6 @@ L2 (2026-12-05): "Run 1.1". Spike results are in `design.md` (Spike checklist). 
 
 L3 (2026-12-05): "Run 2.1". Course-home and published-curriculum e2e checks now expect six modules; Module 5 link slug chosen as `/modules/model-context-protocol` (task 4.1 must use it). `npm run test:e2e`: 40 passed, with the course-home check and both curriculum checks (`/`, `/es/`) as expected failures (`test.fail()`).
 
-Next: task 3.1.
+L4 (2026-12-05): "Go with 3.1". `course_server.py` now builds the server with `create_server(search, corpus)`: tool `search_course`, resource template `lesson://{slug}` (design changed from `lesson://{module}/{slug}`: the corpus has no module field), prompt `cite_sources` (Module 2's `INSTRUCTIONS`). Six in-memory tests (`create_connected_server_and_client_session`, fake search, no Ollama) pass. Live check with Chroma and Ollama: MCP text identical to Module 4's in-process tool on 3/3 queries; stdio process lists the tool, the template, and the prompt. Module 2 and 4 suites: 19 passed, 3 skipped.
+
+Next: task 3.2.
