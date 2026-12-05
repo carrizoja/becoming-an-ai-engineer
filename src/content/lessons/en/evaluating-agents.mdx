@@ -1,0 +1,75 @@
+---
+module: 4
+order: 4
+title: "Evaluating Agents"
+summary: "Score the trajectory, not only the answer: tool choice, arguments, steps against a budget, and the sections reached, on a labelled task set that needs zero, one, or two searches."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/04-evaluating-agents"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Module 2's evaluation asks two questions: did retrieval find the right chunks, and is the answer faithful to them? An agent adds decisions that neither question sees. Did it search when it should have, and only then? Were its arguments valid? Did it stay within a sensible number of steps? Did its searches reach the content the task needed? The path the agent took, its **trajectory**, is where most agent failures start, so this lesson scores it.
+
+## A task set that needs different trajectories
+
+The 19 questions from Module 2 cannot tell trajectories apart: every answerable one needs exactly one search. The exercise adds `agent_tasks.json`, 12 tasks of four kinds:
+
+| Kind | Tasks | A good trajectory |
+|------|-------|-------------------|
+| No tool | 3 | Answer directly, no search (greetings and small talk) |
+| One search | 5 | One search that reaches the expected section |
+| Two searches | 3 | Reach two sections, because the request compares two lessons |
+| Unanswerable | 1 | Search, find nothing relevant, reply `NOT_IN_SOURCES` |
+
+Each task records the request, the kind, the expected sections, and a step budget: the number of model calls a good trajectory needs. That is 1 for no tool, 2 for one search, and 3 for the rest. Expected sources are given at **section** level (a lesson plus a heading), not as chunk ids, so two different queries that land in the right section both count.
+
+## Five trajectory metrics
+
+The scorer reads each run and reports, per task and in total:
+
+1. **Tool selection:** did the agent use the search tool exactly when the task needs it? For no-tool tasks, any search is wrong.
+2. **Argument validity:** valid tool calls over attempted ones. A call with a wrong tool name or an empty query is invalid.
+3. **Steps against budget:** model calls used, and whether they stayed within the task's budget.
+4. **Section reached:** did the retrieved chunks include every expected section? Only counted for search tasks.
+5. **Answer success:** for no-tool tasks, a direct answer; for search tasks, a faithful answer by Module 2's judge; for the unanswerable task, a refusal.
+
+The judge is the same as in Module 2, so the answer score stays comparable with the rest of the course. A run that crashes counts as a failed trajectory instead of stopping the evaluation.
+
+## Results
+
+All three versions from lesson 3, with `llama3.1:8b`:
+
+| Metric | Hand-written | `create_agent` | `StateGraph` |
+|--------|--------------|----------------|--------------|
+| Tool selection | 12/12 | 12/12 | 12/12 |
+| Argument validity | 8/9 | 9/9 | 9/9 |
+| Within budget | 12/12 | 12/12 | 12/12 |
+| Model calls used / budget | 20/25 | 21/25 | 21/25 |
+| Section reached | 3/8 | 4/8 | 4/8 |
+| Answer success | 5/12 | 6/12 | 6/12 |
+
+Tool selection is perfect: every version answered greetings directly and searched on everything else, including the unanswerable task, which all three then refused correctly. Read alone, the first three rows say this agent works. The last two say it does not, and the per-task output shows why.
+
+## The failure modes it caught
+
+- **It never searched twice.** On all three comparison tasks, every run that completed searched once and answered. On two of them, one broad search happened to retrieve both sections. On the third, "Compare how structured output enforcement works with how a tool call works", the single search returned only tool-calling sections, so the answer had no source for half of the comparison, and the judge marked it unfaithful. Lesson 2's 19 questions could not show this, because none of them needed a second search.
+- **The right search, the wrong section.** On three one-search tasks the query landed in the right lesson but not the expected section. For "What does a JSON schema not guarantee?", the search returned the structured-output sections about enforcement and key takeaways, not "Schemas constrain shape, not truth", and the answer was judged unfaithful.
+- **The right section, a wrong answer.** For counting tokens, every version reached the expected section and still produced an answer the judge marked unfaithful. Retrieval and answer quality fail independently, so you need both scores.
+- **Failures outside the model.** In the hand-written run, one task produced an invalid tool call, and the next model call hit LiteLLM's 180-second timeout. The scorer recorded it as a failed trajectory with 0 sections and no answer. In production that is a slow, failed request, and your evaluation should count it the same way.
+- **A judge that fails.** On the pass-rate task, Module 2's judge returned a judge error instead of a verdict in all three versions, so the answer counts as unsuccessful. That is a failure of the evaluation, not of the agent, and it is why the per-task verdicts are printed next to the totals.
+
+The step budget was never exceeded, but the reason is not reassuring: the agent used fewer steps than the two-search tasks needed. A budget catches runaway loops; it does not catch an agent that stops too early. Section reached does.
+
+## Key takeaways
+
+- Score the trajectory as well as the answer: tool selection, argument validity, steps against a budget, and the sections reached.
+- Build a task set whose tasks need different trajectories: no tool, one call, several calls, and a refusal. A set where every task needs the same path cannot measure the agent's choices.
+- Label expected sources at section level, so the check tolerates different good queries.
+- Count crashes and timeouts as failed trajectories, and keep the judge's own failures visible.
+
+## Exercise
+
+The exercise loads `agent_tasks.json`, runs it through all three agent versions, and prints a per-task table (tool choice, valid and attempted calls, steps against budget, section reached, and the answer verdict) before the totals above. It writes every run to `results.json`. The full run took 445 seconds on a laptop; `MAX_TASKS=3` or `VERSIONS=hand-written` gives a shorter one. The scorer has deterministic tests that need no model: `uv run pytest module-04-ai-agents/tests`.

@@ -1,0 +1,11 @@
+---
+number: 4
+title: "Agentes de IA"
+summary: "Convierte el bucle de herramientas del Módulo 1 en un agente que decide cuándo buscar, reconstrúyelo con LangGraph y después mide sus trayectorias y ponle guardrails."
+published: true
+sourceHash: "083b8a21a0753084"
+---
+
+Un agente es un modelo en un bucle con herramientas: decide qué herramienta llamar, lee el resultado y vuelve a decidir hasta que puede responder. Este módulo construye uno a partir del bucle de tool calling del Módulo 1, le da el recuperador del Módulo 2 como herramienta de búsqueda y lo compara con el pipeline fijo del Módulo 2, que recupera y luego responde, sobre los mismos 79 fragmentos y las mismas 19 preguntas etiquetadas. Después reconstruyes el mismo agente con LangGraph, puntúas sus trayectorias además de sus respuestas y añades los guardrails que mantienen bajo control un bucle dirigido por el modelo.
+
+Todos los ejercicios son en Python y solo necesitan Ollama, con `nomic-embed-text` del Módulo 2 y `llama3.1:8b` como modelo del agente. La lección 1 explica por qué el agente necesita un modelo más grande que `llama3.2`.

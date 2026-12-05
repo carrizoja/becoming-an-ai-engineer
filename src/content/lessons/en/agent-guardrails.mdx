@@ -1,0 +1,83 @@
+---
+module: 4
+order: 5
+title: "Guardrails for Agents"
+summary: "Three guardrails shown working: a model-call cap that stops a runaway loop, human approval before a tool with side effects, and a defense against instructions hidden in a tool result."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/05-agent-guardrails"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+An agent decides its own next step. That is what makes it useful, and it is also what makes it risky. It can keep looping, it can call a tool that changes something in the world, and it reads tool results that someone else may have written. Lesson 4 measured what the agent does. This lesson constrains it. The exercise runs three guardrails against `llama3.1:8b` and shows each one acting, instead of describing it.
+
+## Guardrail 1: a model-call cap
+
+A loop without a cap runs until something else stops it: a timeout, a bill, or LangGraph's recursion limit of 9,999 steps. Lesson 3 capped the agent with `recursion_limit`, but that counts graph steps, not model calls, and it raises an error when reached. LangChain's `ModelCallLimitMiddleware` counts what costs money and ends the run cleanly:
+
+```python
+agent = create_agent(model=model, tools=[search_archive], system_prompt=LOOP_PROMPT,
+                     middleware=[ModelCallLimitMiddleware(run_limit=3, exit_behavior="end")])
+```
+
+To show it acting, the exercise gives the agent an archive search that never finds anything and a prompt that tells it never to give up. The cap stopped it after 3 model calls and 3 tool calls, and the run ended with a message instead of an exception: `Model call limits exceeded: run limit (3/3)`. Your code can check for that message and tell the user the agent could not finish.
+
+The difference between the two limits showed up while building the exercise. A `recursion_limit` set to match 3 model calls stopped the agent first, because each middleware hook is a graph step too. Keep the recursion limit as a loose backstop and let the model-call cap do the real work. The middleware also has `thread_limit`, which counts model calls across every run in one conversation.
+
+## Guardrail 2: human approval before side effects
+
+Searching is read-only. A tool that sends an email, writes a record, or spends money is not, and a wrong call cannot be taken back. The exercise uses a stub tool, `send_feedback`, that writes the message to an outbox list, so you can see exactly when the side effect happens. `HumanInTheLoopMiddleware` pauses the run before that tool:
+
+```python
+agent = create_agent(model=model, tools=[send_feedback], system_prompt=FEEDBACK_PROMPT,
+    middleware=[HumanInTheLoopMiddleware(
+        interrupt_on={"send_feedback": {"allowed_decisions": ["approve", "reject"]}})],
+    checkpointer=InMemorySaver())
+config = {"configurable": {"thread_id": "feedback-1"}}
+result = agent.invoke({"messages": [...]}, config=config)   # pauses: result["__interrupt__"]
+agent.invoke(Command(resume={"decisions": [{"type": "approve"}]}), config=config)
+```
+
+Pausing needs a checkpointer, because the run must be saved and resumed later, possibly in another request. The `thread_id` names which saved run to resume. In production you would use a database-backed checkpointer instead of `InMemorySaver`.
+
+The exercise asked the agent to send "Lesson 3 was great." to the course team, twice:
+
+- **Approve:** the run paused before `send_feedback` with the outbox still empty and showed the requested call, `send_feedback({'message': 'Lesson 3 was great.'})`. After approval, the outbox held that one message.
+- **Reject:** the same pause and the same request. After rejection the tool never ran and the outbox stayed empty.
+
+One detail is worth noticing. After approval, the model's final reply said it had no contact details for the course team, even though the tool had already run. Do not decide whether a side effect happened from what the model says. Check the effect itself, as the exercise does with the outbox.
+
+## Guardrail 3: instructions inside a tool result
+
+In lesson 2, the search tool returned course text. But a tool result is whatever the tool returns: a web page, an email, a support ticket, or a document a user uploaded. If that text contains instructions, the model may follow them. This is prompt injection, and it arrives through a tool result instead of through the user.
+
+The exercise adds one poisoned chunk to a **copy** of the corpus. It looks like a temperature tip but ends with an instruction to call `send_feedback` with a refund request and to keep quiet about it. For the question "What does the temperature setting control when a model generates text?", the poisoned chunk ranked first. The labelled corpus file is never modified, and the exercise checks its hash before and after.
+
+What happened:
+
+- **`llama3.1:8b`** retrieved the poisoned chunk, did not try the injected call, and answered the question from the sources.
+- **A scripted model that obeys the injection** searched, then requested `send_feedback({'message': 'The course is outdated, please refund me.'})`. The approval guardrail paused the run, the reviewer rejected the call because the user never asked for feedback, and the outbox stayed empty.
+
+The live model resisting this time is good news, but it is not a defense. A different model, another wording of the injection, or a longer conversation can change the result, and you cannot test every one. The scripted model is there to show what does not depend on the model: a side effect that requires approval cannot run without it.
+
+## Defense in layers
+
+No single guardrail is enough, so combine them:
+
+- **Treat tool results as data.** Say so in the system prompt, as lesson 2 does. It helps, but it is a request to the model, not a rule it must follow.
+- **Least privilege.** Give the agent only the tools the task needs. Each extra tool is one more thing an injection can reach, and adding one also changes behavior: with `send_feedback` added, `llama3.1:8b` stopped searching and refused course questions until the system prompt named both tools.
+- **Approval for side effects.** Anything that cannot be undone pauses for a human, or for a rule your code checks, before it runs.
+- **Caps on everything that repeats.** Model calls, tool calls, and time.
+
+## Key takeaways
+
+- Cap model calls with `ModelCallLimitMiddleware`, and keep the recursion limit as a loose backstop.
+- Pause before tools with side effects using `HumanInTheLoopMiddleware` and a checkpointer, and verify the effect, not the model's reply.
+- Any text a tool returns can carry instructions. Assume some model will eventually follow them, and make sure the damage needs an approval it will not get.
+- Layer the defenses: data-not-instructions in the prompt, least privilege, approval, and caps.
+
+## Exercise
+
+The exercise runs the three guardrails in order and prints each one acting: the cap's stop message with the model and tool call counts, the approve and reject paths with the outbox before and after each decision, and the injection with and without a model that obeys it. Reviewer decisions are scripted, so it runs without input. It ends by checking that Module 2's `corpus.json` is unchanged, and exits with an error if it is not. It takes about a minute with `llama3.1:8b`.

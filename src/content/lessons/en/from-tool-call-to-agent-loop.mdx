@@ -1,0 +1,76 @@
+---
+module: 4
+order: 1
+title: "From Tool Call to Agent Loop"
+summary: "What makes code an agent: a model in a loop with tools, state, and a stop condition. Extend Module 1's tool loop into one, and see why the module needs a larger local model."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/01-agent-loop"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+In [Tool Calling Basics](/lessons/tool-calling-basics) you wrote a loop: send the messages and the tool definitions, run any tool the model asks for, send the result back, and stop when the model answers in text. That `for _ in range(3)` loop is already the core of an agent. This lesson names its parts, makes each one explicit, and draws the line between an agent and the fixed pipelines you built in Modules 2 and 3.
+
+## Workflows and agents
+
+Both call a model and both can use tools. The difference is who decides the next step:
+
+- **Workflow:** your code fixes the steps. Module 2's RAG pipeline always retrieves once, then answers once. It is predictable, cheap, and easy to test.
+- **Agent:** the model chooses the next step at run time: call a tool, which one, with what arguments, or stop and answer. It can adapt to the request, and it can also take steps you did not expect.
+
+Start with a workflow and move to an agent only when the steps really depend on the input. The rest of this module measures what that choice costs.
+
+## The four parts of an agent loop
+
+The exercise extends Module 1's loop into a small agent. Each part is a few lines you can point at:
+
+1. **State.** Everything the loop carries from one model call to the next: the message list, plus counters for model calls and tool calls. The model is stateless, so if something is not in the messages, the next call does not know it.
+2. **A tool registry.** A dictionary from tool name to a `Tool` that pairs the schema the model sees with the handler your code runs. The model only names a tool; your code looks it up and runs it. An unknown name raises an error instead of running anything.
+3. **A step cap.** `MAX_MODEL_CALLS`, 4 by default. If the loop reaches it without an answer, it raises `RuntimeError` instead of looping forever.
+4. **A stop condition.** The model returns text without a tool request. That is the only way the loop ends with an answer.
+
+```python
+for step in range(1, MAX_MODEL_CALLS + 1):
+    response = completion(model=MODEL, messages=state.messages,
+                          tools=[tool.schema() for tool in TOOLS.values()], temperature=0)
+    state.model_calls += 1
+    message = response.choices[0].message
+    if not message.tool_calls:          # stop condition
+        return message.content, state
+    state.messages.append(message.model_dump())
+    for call in message.tool_calls:     # run each requested tool from the registry
+        tool = TOOLS[call.function.name]
+        result = tool.handler(**json.loads(call.function.arguments))
+        state.tool_calls += 1
+        state.messages.append({"role": "tool", "tool_call_id": call.id,
+                               "name": tool.name, "content": json.dumps(result)})
+raise RuntimeError("Stopped at the model-call cap without a final answer")  # step cap
+```
+
+The code is simplified here; the exercise adds the unknown-tool check and prints every step. Notice what is missing: there is no list of steps. The model writes the plan one call at a time, and your code only enforces the rules.
+
+## Why this module uses a larger model
+
+Module 2 used `llama3.2`, a 3-billion-parameter model. Multi-step tool use is where small models fail first, so before writing the lessons we measured it. We gave the agent Module 2's search tool and ran it on the 19 labelled questions:
+
+| Model | Searched on answerable questions | Valid tool arguments | Run time |
+|-------|----------------------------------|----------------------|----------|
+| `llama3.2` (3B) | 0/18 (attempted on 2) | 0/3 | 19.6 s |
+| `llama3.1:8b` | 18/18 | 19/19 | 62.1 s |
+
+`llama3.2` was faster only because it almost never called the tool, and the three calls it did attempt had malformed arguments. An agent that never uses its tools teaches nothing about agents, so every Module 4 exercise uses `llama3.1:8b` at temperature 0. `llama3.2` stays the faithfulness judge, as in Module 2, so scores remain comparable. Pull the new model once with `ollama pull llama3.1:8b`.
+
+The lesson for your own work: test tool calling on the model you will actually deploy. Whether a model calls tools reliably is a measurable property, and a fluent model can still fail it.
+
+## Key takeaways
+
+- An agent is a model in a loop with tools, state, and a stop condition. The model chooses each step; your code runs the tools and enforces the limits.
+- Prefer a workflow when the steps are known in advance. Use an agent when they depend on the input, and measure the difference.
+- Always cap the loop and fail loudly at the cap.
+- Choose the model by measuring its tool calls, not by its answers alone.
+
+## Exercise
+
+The exercise runs the agent with a stub `get_weather` tool on "Should I bring an umbrella in Lisbon today?" and prints each step. With `llama3.1:8b` it took 2 model calls and 1 tool call: step 1 requested `get_weather` for Lisbon, the registry ran it, and step 2 stopped with an answer recommending an umbrella because of the 80% chance of rain. The final state held 4 messages. Set `MAX_MODEL_CALLS=1` to watch the cap stop the run before the answer: the script reports the cap and exits with an error.

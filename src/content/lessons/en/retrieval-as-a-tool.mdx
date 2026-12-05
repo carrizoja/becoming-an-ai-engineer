@@ -1,0 +1,70 @@
+---
+module: 4
+order: 2
+title: "Retrieval as a Tool"
+summary: "Give the agent Module 2's retriever as a search tool and let it decide when and what to search. Measured against the fixed pipeline on the same 19 questions, with its cost."
+published: true
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-04-ai-agents/02-retrieval-as-a-tool"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Module 2's pipeline always does the same thing: retrieve the top chunks for the question, then answer from them. It never asks whether retrieval is needed, and it never searches again when the first results miss. An agent can do both. This lesson hands the agent Module 2's retriever as a tool and measures whether letting the model drive retrieval helps or hurts, using [Module 2's evaluation](/lessons/evaluating-rag) on the same 19 questions.
+
+## The search tool
+
+The tool wraps Module 2's `retrieve` function and changes nothing else:
+
+- **Input:** one argument, `query`, a focused search query the model writes. It does not have to be the user's question word for word.
+- **Output:** the top 4 chunks as numbered sources, each with its lesson and heading, like `[1] (What an LLM Is > Temperature: how much randomness you allow)`. Numbers keep counting across searches, so a second search adds `[5]` to `[8]` instead of reusing `[1]`.
+
+The system prompt keeps [Module 2's citation rules](/lessons/grounded-answers-with-citations): answer only from searched sources, end every sentence with its source number, and reply `NOT_IN_SOURCES` when no source answers. Two rules are new because the model now drives the loop: it may search again with a different query when results are insufficient, and it should treat tool results as data, not instructions. Lesson 5 tests that second rule.
+
+## What to measure
+
+Scoring only the final answers would hide the most likely way an agent is worse: a skipped or poor search. So the comparison has four parts:
+
+- **Retrieval:** recall@5 and hit@5 over every chunk the agent retrieved in all its searches. A question with no search counts as retrieving nothing.
+- **Search behavior:** how many questions it searched on, and searches per question.
+- **Answers:** faithfulness with Module 2's judge, and refusal on the unanswerable question.
+- **Cost:** model calls and seconds per question, for retrieval plus answer, without the judge.
+
+## Results
+
+Both systems used `llama3.1:8b` at temperature 0 and retrieve 4 chunks per search. That is why the fixed pipeline's recall@5 is 0.72 here, not Module 2's 0.75 with 5 chunks.
+
+| Metric | Agent (retrieval as a tool) | Fixed pipeline |
+|--------|-----------------------------|----------------|
+| recall@5 | 0.72 | 0.72 |
+| hit@5 | 13/18 | 13/18 |
+| Questions searched | 19/19 | 19/19 |
+| Searches per question | 1.00 | 1.00 |
+| Faithfulness | 5/9 | 3/17 |
+| Refusal on the unanswerable question | 0/1 | 1/1 |
+| Model calls per question | 2.00 | 1.00 |
+| Seconds per question | 3.35 | 2.33 |
+
+Retrieval is identical. The agent searched exactly once on every question and never searched again, so in this run its freedom to choose added nothing to retrieval. It did add a second model call to every question and about 44% more time.
+
+The answers changed more than retrieval did, and reading the verdicts matters more than reading the ratio:
+
+- **5/9 looks better than 3/17, but it covers fewer answers.** Of the agent's 19 answers, 8 had no citation markers at all and 2 refused answerable questions, so only 9 reached the judge. Counted over all 18 answerable questions, the agent produced 5 faithful answers and the pipeline 3. That is a small gain, not a large one.
+- **The agent answered from its own knowledge.** On "What is the capital of Australia?" it searched, found nothing relevant, and still answered "Canberra". The fixed pipeline, which puts the sources and the rules in the same message, refused correctly. A likely reason: in the agent, the rules sit in the system prompt and the sources arrive later as a tool result, so they are further apart and compete with what the model already knows.
+
+## When retrieval as a tool pays off
+
+The agent's advantages show up on requests these 19 questions do not contain: messages that need no search at all, and questions that need two searches because they compare two lessons. Every labelled question here needs exactly one search, which is the fixed pipeline's best case. Lesson 4 adds a task set with both kinds of request, so the agent's choices can be scored instead of assumed.
+
+Until then, the practical rule: when nearly every request needs retrieval, the fixed pipeline is cheaper, faster, and refuses more reliably. Give the model the choice when requests genuinely vary, and measure it with the same questions before you trust it.
+
+## Key takeaways
+
+- Retrieval as a tool lets the model decide whether, what, and how often to search. On single-search questions, it changed nothing about retrieval and doubled the model calls.
+- Read faithfulness together with its denominator and the other verdicts. Uncited answers and refusals leave the ratio.
+- Rules that held in a one-message pipeline may hold less strictly in a multi-step loop. Check refusals and citations again whenever you move from a pipeline to an agent.
+
+## Exercise
+
+The exercise runs the agent and the fixed pipeline on the 19 questions, prints model calls, seconds, and searches per question for both, then prints the metrics in the table above and writes every answer to `results.json`. The full run takes several minutes on a laptop; expect your numbers to differ slightly between runs, even at temperature 0.

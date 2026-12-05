@@ -53,10 +53,10 @@ test.describe('Lesson page navigation', () => {
   test('last lesson of the last published module shows no next link and excludes unpublished lessons', async ({
     page,
   }) => {
-    await page.goto('/lessons/typescript-bridge');
+    await page.goto('/lessons/agent-guardrails');
 
-    await expect(page.getByTestId('lesson-module-link')).toHaveAttribute('href', '/modules/rag-frameworks');
-    await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute('href', '/lessons/framework-defaults');
+    await expect(page.getByTestId('lesson-module-link')).toHaveAttribute('href', '/modules/ai-agents');
+    await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute('href', '/lessons/evaluating-agents');
     await expect(page.getByTestId('lesson-next-link')).toHaveCount(0);
   });
 
@@ -68,5 +68,9 @@ test.describe('Lesson page navigation', () => {
     await page.goto('/lessons/evaluating-rag');
 
     await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/what-a-framework-replaces');
+
+    await page.goto('/lessons/typescript-bridge');
+
+    await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/from-tool-call-to-agent-loop');
   });
 });

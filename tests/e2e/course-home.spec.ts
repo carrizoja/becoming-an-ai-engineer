@@ -9,7 +9,7 @@ test.describe('Course home page', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
 
     const moduleItems = page.getByTestId('module-list').getByRole('listitem');
-    await expect(moduleItems).toHaveCount(4);
+    await expect(moduleItems).toHaveCount(5);
 
     await expect(moduleItems.nth(0)).toContainText('Module 0: Foundations');
     await expect(moduleItems.nth(0)).toContainText(
@@ -36,5 +36,10 @@ test.describe('Course home page', () => {
     await expect(
       moduleItems.nth(3).getByRole('link', { name: 'Module 3: RAG Frameworks' })
     ).toHaveAttribute('href', '/modules/rag-frameworks');
+
+    await expect(moduleItems.nth(4)).toContainText('Module 4: AI Agents');
+    await expect(
+      moduleItems.nth(4).getByRole('link', { name: 'Module 4: AI Agents' })
+    ).toHaveAttribute('href', '/modules/ai-agents');
   });
 });
