@@ -19,7 +19,7 @@
 - [x] 3.3 Add exercise `02-building-a-server`: lists and reads the server's tools, resources, and prompt, and shows how to open it in MCP Inspector; verify it exits 0 and prints all three primitives.
 - [x] 3.4 Add exercise `03-agents-as-mcp-clients`: Module 4's `create_agent` agent with the in-process tool and with the MCP tool, on the 19 questions and on `agent_tasks.json`; verify it exits 0 and prints lesson 2's metrics, the trajectory metrics, and the transport overhead for both.
 - [x] 3.5 Add exercise `04-remote-mcp` (Python over Streamable HTTP) and its TypeScript client; verify both exit 0, the server binds to `127.0.0.1` and stops at the end, and both clients answer the same question through the same server.
-- [ ] 3.6 Add exercise `05-mcp-security`: tool poisoning, injection through a tool result, the allowlist and approval interceptor, prefixed tool names, and bearer-token auth; verify it exits 0, shows each attack attempt and each defense acting, and leaves Module 2's `corpus.json` unchanged.
+- [x] 3.6 Add exercise `05-mcp-security`: tool poisoning, injection through a tool result, the allowlist and approval interceptor, prefixed tool names, and bearer-token auth; verify it exits 0, shows each attack attempt and each defense acting, and leaves Module 2's `corpus.json` unchanged.
 - [ ] 3.7 Update the labs README: the Module 5 setup, pinned versions, how to run the servers, and the MCP coverage-matrix row; verify every link resolves to an existing folder.
 
 ## 4. Module 5 lessons (English)

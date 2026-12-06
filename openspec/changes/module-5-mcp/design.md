@@ -73,6 +73,8 @@ Lesson 5's exercise runs:
 
 The labelled corpus is never modified, the side-effect tool is a stub, and the lesson centers the defenses.
 
+*As built (task 3.6):* the notes server holds the poisoned `search_notes`, a shadowing `search_course`, and the `send_feedback` stub (writing to a temporary outbox file); the injection uses `course_server.create_server` unchanged over a corpus copy with Module 4's poisoned chunk (collection `module_05_poisoned_copy`). Bearer auth uses the SDK's `TokenVerifier` (`AUTH_TOKEN`, constant-time comparison, `validate_token_resource=False` because a static token names no audience); a missing or wrong token gets HTTP 401 with a `WWW-Authenticate` header pointing at `/.well-known/oauth-protected-resource/mcp`. llama3.1:8b followed neither attack; Module 4's scripted model that obeys leaked both messages without the defense and none with it.
+
 *Alternative considered:* only describing MCP risks. Rejected for the same reason as Module 4: a defense shown working teaches more than a list of warnings.
 
 ### Pinned versions
