@@ -20,7 +20,8 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 - T3 (OpenSpec 3.1; S3-S4) — inline — complete — labs `9f68e4d`
 - T4 (OpenSpec 3.2; S3-S4) — inline — complete — labs `270fdcb` + `98e6aee` (review findings fixed); review of `9f68e4d`..`270fdcb` approved and acknowledged (lineage review-c7796462c5234c4f)
 - T5 (OpenSpec 3.3; S3-S4) — inline — complete — labs `4a489db`
-- T6-T16 (OpenSpec 3.4-6.2; S4) — pending
+- T6 (OpenSpec 3.4; S3-S4) — inline — complete — labs `5893251`
+- T7-T16 (OpenSpec 3.5-6.2; S4) — pending
 
 ## Log
 
@@ -38,4 +39,6 @@ L6 (2026-12-05): Review of labs `9f68e4d`..`270fdcb` (high: process_boundary; le
 
 L7 (2026-12-05): "Go with 3.3". Server gained the `lesson://index` resource (templates are not listed by `resources/list`, so clients had no way to discover slugs); design.md updated. Exercise `02-building-a-server/building_a_server.py` lists and uses each primitive over stdio, feeds the tool result into `cite_sources`, and prints the MCP Inspector commands. Run: exit 0, empty stderr, start 10.6 s, 4 sources, index of 10 lessons, `tokens-and-context-windows` 3953 characters, prompt message 2426 characters. The tool declares an `outputSchema` (`result: string`), which is why results also arrive as `structuredContent`. MCP Inspector pinned at `@modelcontextprotocol/inspector@2.18.0`: `--cli ... --method tools/list` listed the tool; the browser UI served HTTP 200 on 127.0.0.1:6274 with a token URL and closed its ports when stopped. Module 5 tests: 10 passed. Review assess: medium/under_budget.
 
-Next: task 3.4 (reboot first: wall times).
+L8 (2026-12-06): "Go with 3.4". After the reboot, `nvidia-smi` answers (GTX 1080 Ti, driver 580.196.07) and llama3.1:8b generates at 53.9 tokens/s. Exercise `03-agents-as-mcp-clients/agents_as_mcp_clients.py` runs Module 4's `create_agent` agent with the in-process tool and with `search_course` loaded from one persistent stdio session; it builds Module 4's `Run` from the MCP agent's messages and reuses Module 4's `answer_metrics`, `load_tasks`, `score_task`, `summarize`, and print helpers. Full run: exit 0, empty stderr, 376 s. Schemas identical. Server start-up and handshake 4.5 s; one call with default tools 5.4 s; per call 24.9 ms in-process, 28.3 ms MCP (3.4 ms added), identical results 19/19. Lesson 2 metrics identical for both: recall@5 0.67, hit@5 12/18, 19 questions searched, 1.00 searches/question, faithfulness 5/7, refusal 0/1, 2.00 model calls/question, 2.60 s vs 2.59 s per question. Trajectory metrics identical: tool selection 12/12, arg validity 9/9, in budget 12/12, steps 21/25, section 4/8, answer 6/12. Per item: 19/19 answers and chunks equal, 12/12 task scores equal, 11/12 task answers equal (the greeting differs in wording; no tool call involved). Results in `results.json`. Tests: Module 5 13 passed (3 new); Module 4 18 passed; Module 2 1 passed, 3 skipped. Module 4 and Module 5 suites must run separately (both define `bootstrap`; the base fails the combined run too). Review assess of labs `270fdcb`..`5893251`: medium/under_budget, no review started.
+
+Next: task 3.5 (`04-remote-mcp`, Python over Streamable HTTP and a TypeScript client).
