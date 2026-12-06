@@ -60,6 +60,8 @@ Lesson 4 runs the lesson 2 server over Streamable HTTP on `127.0.0.1`, and consu
 
 The lesson explains when to use stdio (a local tool the host starts) and when Streamable HTTP (a shared or remote service), and that the server code does not change between them.
 
+Measured in task 3.5: with the same question, both clients sent the same query, got the same four sources, and made two model calls each; only the answer wording differed. The server is reachable on 127.0.0.1 and not on the machine's network address. Over HTTP, one call with the adapter's default tools takes 0.05 s, because each call opens a session on the running server instead of starting a process. `mcp` 1.30 logs a harmless `ClosedResourceError` when a client ends its session, and the server filters that one record.
+
 *Alternative considered:* a TypeScript server instead of a TypeScript client. Rejected, because one server keeps the comparison honest and Module 2's retriever is Python.
 
 ### Security attacks and defenses are both executed
