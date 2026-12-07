@@ -83,4 +83,6 @@ L23 (2026-12-07): "Go with 6.1". Build exit 0 (0 errors, 0 warnings); Vitest 27 
 
 L24 (2026-12-07): Stop hook raised `2348779`..`53c36e8` (12 files, 602 lines; only `53c36e8` new since L22); user granted; four lenses; approved and acknowledged (lineage review-1df340f353ab474c); risk and resilience found nothing. The same four suggestions as L22, not acted on. R3-001 restates R3-e2e-port-reuse against the 6.1 tick: Playwright passed only under the scratch config on port 4399, never under the repository config for this candidate.
 
+L25 (2026-12-07): "Push it and open the PR". Pushed `feat/module-5-mcp` (32 commits ahead of `origin/main`, 0 behind; 21 files, +1387/-5) and opened course PR #14 "feat(content): add Module 5 MCP" in PR #12's format, with no attribution line (the user's rules forbid it). Single PR, as for Module 4 and labs PR #6, instead of a chain. PR is open, mergeable, and clean; no CI checks run on the branch.
+
 Next: task 6.2 needs the course PR merged and deployed (the user's decision).
