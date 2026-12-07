@@ -1,0 +1,93 @@
+---
+module: 5
+order: 1
+title: "What MCP Is"
+summary: "The integration problem MCP solves, the roles of hosts, clients, and servers, the three server primitives, and the two transports. Then open one raw session and read every message it exchanges."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/01-what-mcp-is"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+In Module 4 the search tool was a Python function inside the agent's process. That works for one agent, but every other application that wants the same tool has to copy the function, its schema, and its dependencies. The Model Context Protocol (MCP) moves the tool out of the agent and behind a standard interface, so any client that speaks the protocol can discover it and call it.
+
+## The problem MCP solves
+
+Without a standard, connecting M applications to N tools takes M × N integrations: each application writes its own adapter for each tool, with its own schema format and error handling. MCP turns that into M + N. Each tool is wrapped once as an MCP server, each application implements an MCP client once, and any client can use any server.
+
+It is the same idea as the provider-agnostic API from [Calling Models Through a Provider-Agnostic API](/lessons/provider-agnostic-api), applied to the other side of the model: LiteLLM gave you one interface to many models; MCP gives a model one interface to many tools and data sources.
+
+## Hosts, clients, and servers
+
+MCP names three roles:
+
+- **Host:** the application the user works in, such as a desktop assistant, an IDE, or your own agent. It owns the model and decides what reaches it.
+- **Client:** a connection inside the host to one server. A host with three servers holds three clients.
+- **Server:** a program that offers capabilities, such as the course search you build in the next lesson. It does not call the model; it answers requests.
+
+The host stays in control. A server can describe a tool, but only the host decides whether the model sees it, and only the host runs the call the model asks for.
+
+## Three primitives
+
+A server can offer three kinds of things, and they differ in who decides to use them:
+
+| Primitive | Who uses it | Course server example |
+|-----------|-------------|-----------------------|
+| **Tools** | The model, when it decides to call one | `search_course(query)`: the top 4 chunks as numbered sources |
+| **Resources** | The application, to read data into context | `lesson://index` and `lesson://{slug}`: the lesson text |
+| **Prompts** | The user, by picking a template | `cite_sources`: Module 2's citation instructions |
+
+Tools are what Module 4's agent used: a name, a description, and a JSON Schema for the arguments. Resources and prompts are new. They let a server share data and instructions without the model having to ask for them through a tool call.
+
+## Two transports
+
+Messages are JSON-RPC 2.0, and MCP defines two ways to carry them:
+
+- **stdio:** the host starts the server as a subprocess and they exchange messages over its standard input and output. It suits a local tool for one user. Stdout must carry protocol messages only: anything else printed there breaks the stream. While building the course server, a library logged each embedding call to stdout and corrupted the session; the server now turns that logging down before it starts.
+- **Streamable HTTP:** the server runs on its own and clients send HTTP requests to one endpoint. It suits a shared or remote service, and lesson 4 uses it.
+
+The server code is the same for both; only how it is started changes.
+
+## A session, message by message
+
+Every session starts with a handshake, then the client can list and call what the server offers:
+
+1. `initialize`: the client sends its protocol version and capabilities; the server answers with the version both will use, its name, and its own capabilities.
+2. `notifications/initialized`: the client confirms, and the session is ready.
+3. `tools/list`: the client asks for the tools, each with its name, description, and input schema. This is what a host shows the model.
+4. `tools/call`: the client calls a tool by name with arguments, and the server returns content blocks.
+
+The exercise opens this session with the official Python SDK's client and starts the course server over stdio:
+
+```python
+params = StdioServerParameters(command=sys.executable, args=[str(SERVER)],
+                               env={**os.environ, "LOG_LEVEL": "WARNING"})
+async with stdio_client(params) as (read_stream, write_stream):
+    async with ClientSession(read_stream, write_stream) as session:
+        init = await session.initialize()
+        tools = (await session.list_tools()).tools
+        result = await session.call_tool("search_course", {"query": "what is a token"})
+```
+
+The exercise also wraps the two streams so it can print the raw JSON-RPC messages of the call. For one tool call there are exactly two: the request and its response, matched by `id`.
+
+```json
+{"method": "tools/call", "params": {"name": "search_course", "arguments": {"query": "what is a token"}},
+ "jsonrpc": "2.0", "id": 2}
+```
+
+The response holds the result twice: once as a `text` content block, and once as `structuredContent: {"result": ...}`. The server's SDK, `FastMCP` 1.x, declares an output schema for any tool that returns a string, so it sends the structured copy too. Clients that read content blocks, as Module 4's agent will in lesson 3, use the first; the next lesson shows where the second comes from.
+
+## Key takeaways
+
+- MCP standardizes how hosts connect models to tools and data: each tool is wrapped once as a server, and any client can use it.
+- The host owns the model and the decisions; servers only offer capabilities.
+- Tools are used by the model, resources by the application, and prompts by the user.
+- stdio is for a local server the host starts; Streamable HTTP is for a server that runs on its own. Over stdio, stdout belongs to the protocol.
+- Everything is JSON-RPC: a handshake, then `tools/list` and `tools/call`. Read the messages once, and the libraries in the next lessons stop being magic.
+
+## Exercise
+
+The exercise starts the course server over stdio, which took 5.0 s including indexing the 79 chunks in Chroma, and prints the session in four parts. The handshake negotiated protocol version `2025-11-25` with server `course 1.30.0`, which offers tools, resources (without subscriptions), and prompts. The one tool, `search_course`, has the description "Search course lessons using a focused semantic query." and an input schema with a single required string, `query`. Calling it with "what is a token" returned `isError: False`, one `text` content block, and 4 sources, the first from Tokens and Context Windows. Last, it prints the 2 JSON-RPC messages of that call. Set `QUERY` to search for something else.

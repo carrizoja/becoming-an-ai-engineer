@@ -1,0 +1,11 @@
+---
+number: 5
+title: "Protocolo de Contexto de Modelo (MCP)"
+summary: "Sirve el recuperador y las lecciones del Módulo 2 mediante el Protocolo de Contexto de Modelo, conecta al mismo servidor el agente del Módulo 4 y un cliente en TypeScript, y después atácalo y defiéndelo."
+published: true
+sourceHash: "ce1aca397d211e9f"
+---
+
+El Protocolo de Contexto de Modelo (Model Context Protocol, MCP) es un estándar abierto para conectar modelos con herramientas y datos. Escribes un servidor una vez y cualquier cliente MCP puede usarlo: un asistente de escritorio, un IDE o el agente que construiste en el Módulo 4. Este módulo convierte el recuperador y las lecciones del Módulo 2 en un servidor MCP, lee los mensajes del protocolo que intercambia y mide el agente del Módulo 4 con la herramienta servida mediante MCP en lugar de llamada dentro del mismo proceso, sobre los mismos 79 fragmentos y las mismas 19 preguntas etiquetadas. Después lo sirves por HTTP a un cliente en TypeScript y terminas con los ataques que MCP hace posibles y las defensas que los detienen.
+
+Todos los ejercicios solo necesitan Ollama, con `nomic-embed-text` y `llama3.1:8b` de los Módulos 2 y 4. Los ejercicios son en Python, más un cliente en TypeScript en la lección 4.

@@ -1,0 +1,94 @@
+---
+module: 5
+order: 3
+title: "Agentes como clientes MCP"
+summary: "Dale al agente del Módulo 4 su herramienta de búsqueda desde el servidor MCP en lugar de una función dentro del mismo proceso, mantén una sola sesión abierta y mide ambas versiones con las mismas 19 preguntas y 12 tareas de trayectoria."
+published: true
+sourceHash: "6ee992d85e120846"
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/03-agents-as-mcp-clients"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+En [Agentes con LangGraph](/es/lessons/agents-with-langgraph) construiste un agente con `create_agent` y una herramienta de búsqueda definida en el mismo proceso. Ahora el mismo agente obtiene su herramienta del servidor del curso. Todo lo demás queda fijo: el modelo, `llama3.1:8b` con temperatura 0, el system prompt, el límite de pasos, los 79 fragmentos y el código de evaluación de los Módulos 2 y 4. Solo cambia dónde se ejecuta la herramienta, así que cualquier diferencia en los resultados viene de MCP.
+
+## Cargar herramientas MCP en un agente
+
+`langchain-mcp-adapters` convierte las herramientas de un servidor MCP en herramientas de LangChain. `MultiServerMCPClient` recibe una conexión por servidor, por nombre:
+
+```python
+CONNECTIONS = {"course": {"transport": "stdio", "command": sys.executable,
+                          "args": [str(SERVER)], "env": {**os.environ, "LOG_LEVEL": "WARNING"}}}
+
+client = MultiServerMCPClient(CONNECTIONS)
+async with client.session("course") as session:
+    tools = await load_mcp_tools(session)
+    agent = create_agent(model=model, tools=tools, system_prompt=SYSTEM_PROMPT)
+```
+
+Cada herramienta conserva el nombre, la descripción y el esquema de entrada que publicó el servidor, y llamarla envía una petición `tools/call` por la sesión. Es el cliente de [Qué es MCP](/es/lessons/what-mcp-is), envuelto en la interfaz de herramientas de LangChain.
+
+## Mantén una sola sesión abierta
+
+El adaptador también ofrece un atajo, `await client.get_tools()`, sin sesión que gestionar. Con stdio tiene un coste fácil de pasar por alto en la documentación: cada llamada a herramienta abre una sesión nueva, que inicia un nuevo proceso servidor, ejecuta el handshake y, en este servidor, indexa el corpus antes de responder. El ejercicio midió ambas opciones:
+
+| Cómo se llama a la herramienta | Tiempo |
+|--------------------------------|--------|
+| Herramientas por defecto: una llamada, nuevo proceso servidor | 5.38 s |
+| Una sesión persistente: abrirla | 4.53 s, una vez |
+| Una sesión persistente: cada llamada | 28.3 ms |
+
+Un agente hace muchas llamadas, así que abre una sesión con `client.session(...)` y carga sus herramientas desde ella. El coste de arranque se paga entonces una vez por ejecución en lugar de una vez por búsqueda. Con HTTP, que usa la lección 4, el servidor ya está en marcha y las herramientas por defecto pasan a ser baratas.
+
+## Lo que ve el modelo
+
+Antes de medir respuestas, el ejercicio compara la definición de herramienta que recibe el modelo en ambas versiones, convertida al formato que se envía al modelo. Son idénticas: el mismo nombre, `search_course`, la misma descripción y un string obligatorio, `query`. La herramienta del servidor también devuelve el mismo texto que la del mismo proceso: en las 19 preguntas, ambas devolvieron resultados idénticos, 19 de 19.
+
+Una cosa sí cambia. Dentro del mismo proceso, el resultado de la herramienta llega al agente como un string. Con MCP llega como una lista de bloques de contenido, el bloque `text` de la lección 1. Para puntuar la recuperación, el ejercicio lee el texto de esos bloques y empareja cada fuente numerada con su fragmento del corpus, porque el servidor no envía ids de fragmento.
+
+## El mismo agente, medido dos veces
+
+Ambas versiones se ejecutaron con las 19 preguntas etiquetadas y las métricas de [La recuperación como herramienta](/es/lessons/retrieval-as-a-tool):
+
+| Métrica | Herramienta en el proceso | Herramienta MCP |
+|---------|---------------------------|-----------------|
+| recall@5 | 0.67 | 0.67 |
+| hit@5 | 12/18 | 12/18 |
+| Búsquedas por pregunta | 1.00 | 1.00 |
+| Fidelidad | 5/7 | 5/7 |
+| Negativa | 0/1 | 0/1 |
+| Llamadas al modelo por pregunta | 2.00 | 2.00 |
+| Segundos por pregunta | 2.60 | 2.59 |
+
+Después con las 12 tareas de [Evaluar agentes](/es/lessons/evaluating-agents), con su evaluador de trayectorias:
+
+| Métrica | Herramienta en el proceso | Herramienta MCP |
+|---------|---------------------------|-----------------|
+| Elección de herramienta | 12/12 | 12/12 |
+| Validez de argumentos | 9/9 | 9/9 |
+| Dentro del presupuesto | 12/12 | 12/12 |
+| Pasos usados / presupuesto | 21/25 | 21/25 |
+| Sección alcanzada | 4/8 | 4/8 |
+| Éxito de la respuesta | 6/12 | 6/12 |
+
+Todas las métricas son idénticas. Pregunta por pregunta, las 19 respuestas y sus fragmentos recuperados tenían el mismo texto, y también 11 de las 12 respuestas de las tareas; la duodécima, la respuesta a un saludo sin llamada a herramienta, solo cambió en la redacción. Los números dentro del mismo proceso también coinciden con la columna de `create_agent` en Agentes con LangGraph, salvo el tiempo por pregunta, que se midió en otra ejecución. Compara tiempos dentro de una misma ejecución.
+
+El coste del transporte es real pero pequeño: 3.4 ms por llamada con stdio, frente a una llamada al modelo que tarda más de un segundo. Mover la herramienta detrás de MCP no cambió lo que hizo el agente. Lo que ganó es que el mismo servidor ahora puede servir a cualquier otro cliente, que es el tema de la próxima lección.
+
+## Cuándo sí cambian los resultados
+
+Estos números son idénticos porque el servidor publica exactamente la herramienta que definió el Módulo 4: la misma descripción, el mismo esquema y el mismo texto de resultado. Cambia cualquiera de ellos y el modelo ve un prompt distinto. El Módulo 4 mostró que una descripción de herramienta ligeramente distinta puede cambiar una consulta de búsqueda y costar un acierto. Cuando muevas una herramienta a MCP, o dependas del servidor de otra persona, vuelve a ejecutar tu evaluación; las métricas de trayectoria mostrarán si cambiaron la elección de herramienta o los argumentos.
+
+## Ideas clave
+
+- `langchain-mcp-adapters` carga las herramientas de un servidor MCP como herramientas de LangChain, así que `create_agent` las usa sin cambios.
+- Con stdio, mantén una sola sesión abierta durante la ejecución de un agente. Las herramientas por defecto inician un servidor nuevo en cada llamada.
+- Compara la definición de herramienta que recibe el modelo antes y después de moverla a MCP; aquí era idéntica.
+- Con definiciones y resultados de herramienta idénticos, las respuestas y trayectorias del agente fueron idénticas, y MCP añadió 3.4 ms por llamada.
+- Vuelve a ejecutar tu evaluación cada vez que cambien la descripción, el esquema o el formato del resultado de la herramienta.
+
+## Ejercicio
+
+El ejercicio indexa el corpus, abre una sesión stdio con el servidor del curso y ejecuta ambas versiones del agente con las 19 preguntas y las 12 tareas, y después las puntúa con el juez del Módulo 2 y el evaluador de trayectorias del Módulo 4. Imprime la comparación de esquemas, las mediciones del transporte, ambas tablas de métricas y las diferencias por elemento, y lo guarda todo en `results.json`. La ejecución completa tardó 376 s en una GPU; define `MAX_QUESTIONS=3` y `MAX_TASKS=3` para una más corta.

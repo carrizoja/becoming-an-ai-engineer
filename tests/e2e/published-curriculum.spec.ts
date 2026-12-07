@@ -12,6 +12,7 @@ const CURRICULUM = {
     'Module 2: RAG & Vector Databases',
     'Module 3: RAG Frameworks',
     'Module 4: AI Agents',
+    'Module 5: Model Context Protocol (MCP)',
   ],
   '/es/': [
     'Módulo 0: Fundamentos',
@@ -19,12 +20,13 @@ const CURRICULUM = {
     'Módulo 2: RAG y bases de datos vectoriales',
     'Módulo 3: Frameworks de RAG',
     'Módulo 4: Agentes de IA',
+    'Módulo 5: Protocolo de Contexto de Modelo (MCP)',
   ],
 } as const;
 
 test.describe('Published curriculum', () => {
   for (const [home, modules] of Object.entries(CURRICULUM)) {
-    test(`${home} lists exactly Module 0 through Module 4 in order`, async ({ page }) => {
+    test(`${home} lists exactly Module 0 through Module 5 in order`, async ({ page }) => {
       await page.goto(home);
       const items = page.getByTestId('module-list').getByRole('listitem');
       await expect(items).toHaveCount(modules.length);

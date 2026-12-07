@@ -1,0 +1,10 @@
+---
+number: 5
+title: "Model Context Protocol (MCP)"
+summary: "Serve Module 2's retriever and lessons over the Model Context Protocol, connect Module 4's agent and a TypeScript client to the same server, then attack it and defend it."
+published: true
+---
+
+The Model Context Protocol (MCP) is an open standard for connecting models to tools and data. You write a server once, and any MCP client can use it: a desktop assistant, an IDE, or the agent you built in Module 4. This module turns Module 2's retriever and lessons into an MCP server, reads the protocol messages it exchanges, and measures Module 4's agent with the tool served over MCP instead of called in-process, on the same 79 chunks and 19 labelled questions. You then serve it over HTTP to a TypeScript client and finish with the attacks MCP opens up and the defenses that stop them.
+
+Every exercise needs only Ollama, with `nomic-embed-text` and `llama3.1:8b` from Modules 2 and 4. The exercises are in Python, plus one TypeScript client in lesson 4.

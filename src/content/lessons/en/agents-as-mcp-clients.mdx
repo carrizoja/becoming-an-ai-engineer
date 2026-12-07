@@ -1,0 +1,93 @@
+---
+module: 5
+order: 3
+title: "Agents as MCP Clients"
+summary: "Give Module 4's agent its search tool from the MCP server instead of an in-process function, keep one session open, and measure both versions on the same 19 questions and 12 trajectory tasks."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/03-agents-as-mcp-clients"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+In [Agents with LangGraph](/lessons/agents-with-langgraph) you built an agent with `create_agent` and a search tool defined in the same process. Now the same agent gets its tool from the course server. Everything else stays fixed: the model, `llama3.1:8b` at temperature 0, the system prompt, the step limit, the 79 chunks, and Module 2's and Module 4's evaluation code. Only where the tool runs changes, so any difference in the results comes from MCP.
+
+## Loading MCP tools into an agent
+
+`langchain-mcp-adapters` turns the tools of an MCP server into LangChain tools. `MultiServerMCPClient` takes one connection per server, by name:
+
+```python
+CONNECTIONS = {"course": {"transport": "stdio", "command": sys.executable,
+                          "args": [str(SERVER)], "env": {**os.environ, "LOG_LEVEL": "WARNING"}}}
+
+client = MultiServerMCPClient(CONNECTIONS)
+async with client.session("course") as session:
+    tools = await load_mcp_tools(session)
+    agent = create_agent(model=model, tools=tools, system_prompt=SYSTEM_PROMPT)
+```
+
+Each tool keeps the name, description, and input schema the server published, and calling it sends a `tools/call` request over the session. It is the client from [What MCP Is](/lessons/what-mcp-is), wrapped in LangChain's tool interface.
+
+## Keep one session open
+
+The adapter also offers a shortcut, `await client.get_tools()`, with no session to manage. Over stdio it has a cost the documentation is easy to miss: each tool call opens a new session, which starts a new server process, runs the handshake, and, for this server, indexes the corpus before answering. The exercise measured both:
+
+| How the tool is called | Time |
+|------------------------|------|
+| Default tools: one call, new server process | 5.38 s |
+| One persistent session: opening it | 4.53 s, once |
+| One persistent session: each call | 28.3 ms |
+
+An agent makes many calls, so it opens one session with `client.session(...)` and loads its tools from it. The start-up cost is then paid once per run instead of once per search. Over HTTP, which lesson 4 uses, the server is already running and the default tools become cheap.
+
+## What the model sees
+
+Before measuring answers, the exercise compares the tool definition the model receives in both versions, converted to the format sent to the model. They are identical: the same name, `search_course`, the same description, and one required string, `query`. The server's tool returns the same text as the in-process one, too: on the 19 questions, both returned identical results, 19 out of 19.
+
+One thing does change. In-process, the tool result reaches the agent as a string. Over MCP it arrives as a list of content blocks, the `text` block from lesson 1. To score retrieval, the exercise reads the text out of those blocks and matches each numbered source back to its corpus chunk, because the server does not send chunk ids.
+
+## The same agent, measured twice
+
+Both versions ran on the 19 labelled questions with the metrics from [Retrieval as a Tool](/lessons/retrieval-as-a-tool):
+
+| Metric | In-process tool | MCP tool |
+|--------|-----------------|----------|
+| recall@5 | 0.67 | 0.67 |
+| hit@5 | 12/18 | 12/18 |
+| Searches per question | 1.00 | 1.00 |
+| Faithfulness | 5/7 | 5/7 |
+| Refusal | 0/1 | 0/1 |
+| Model calls per question | 2.00 | 2.00 |
+| Seconds per question | 2.60 | 2.59 |
+
+Then on the 12 tasks from [Evaluating Agents](/lessons/evaluating-agents), with its trajectory scorer:
+
+| Metric | In-process tool | MCP tool |
+|--------|-----------------|----------|
+| Tool selection | 12/12 | 12/12 |
+| Argument validity | 9/9 | 9/9 |
+| Within step budget | 12/12 | 12/12 |
+| Steps used / budget | 21/25 | 21/25 |
+| Section reached | 4/8 | 4/8 |
+| Answer success | 6/12 | 6/12 |
+
+Every metric is identical. Question by question, the 19 answers and their retrieved chunks were the same text, and 11 of the 12 task answers too; the twelfth, a reply to a greeting with no tool call, differed only in wording. The in-process numbers also match the `create_agent` column in Agents with LangGraph, except the time per question, which was measured on a different run. Compare times within one run.
+
+The transport cost is real but small: 3.4 ms per call over stdio, against a model call that takes more than a second. Moving the tool behind MCP did not change what the agent did. What it bought is that the same server can now serve any other client, which is the next lesson.
+
+## When results do change
+
+These numbers are identical because the server publishes exactly the tool Module 4 defined: the same description, the same schema, and the same result text. Change any of them, and the model sees a different prompt. Module 4 showed that a slightly different tool description can shift a search query and cost a hit. When you move a tool to MCP, or depend on someone else's server, run your evaluation again; the trajectory metrics will show if tool selection or arguments changed.
+
+## Key takeaways
+
+- `langchain-mcp-adapters` loads an MCP server's tools as LangChain tools, so `create_agent` uses them unchanged.
+- Over stdio, keep one session open for an agent run. The default tools start a new server for every call.
+- Compare the tool definition the model receives before and after a move to MCP; here it was identical.
+- With identical tool definitions and results, the agent's answers and trajectories were identical, and MCP added 3.4 ms per call.
+- Re-run your evaluation whenever the tool's description, schema, or result format changes.
+
+## Exercise
+
+The exercise indexes the corpus, opens one stdio session to the course server, and runs both versions of the agent on the 19 questions and the 12 tasks, then scores them with Module 2's judge and Module 4's trajectory scorer. It prints the schema comparison, the transport measurements, both metric tables, and the per-item differences, and saves everything to `results.json`. The full run took 376 s on a GPU; set `MAX_QUESTIONS=3` and `MAX_TASKS=3` for a shorter one.

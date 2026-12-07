@@ -1,0 +1,99 @@
+---
+module: 5
+order: 2
+title: "Building an MCP Server"
+summary: "Wrap Module 2's retriever as an MCP tool, the course lessons as resources, and Module 2's citation instructions as a prompt. Test the server in memory, then open it in MCP Inspector."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/02-building-a-server"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+The course server you met in [What MCP Is](/lessons/what-mcp-is) is not a demo: it serves Module 2's retriever, over the same 79 chunks, so lesson 3 can compare it with Module 4's in-process tool on numbers you already have. This lesson builds it with the official Python SDK, one primitive at a time.
+
+## The SDK and its version
+
+The server uses `FastMCP` from the `mcp` package, pinned at 1.30.0. Version 2 of the SDK renames it `MCPServer` and keeps the same decorators, but `langchain-mcp-adapters`, which lesson 3 needs, does not support version 2 yet. Pinning exact versions matters here: MCP SDKs change quickly, and a working pair of client and server libraries is something you verify, not assume.
+
+## A tool is a typed function
+
+```python
+mcp = FastMCP("course", host="127.0.0.1", port=port, log_level=log_level)
+
+@mcp.tool()
+def search_course(query: str) -> str:
+    """Search course lessons using a focused semantic query."""
+    return format_results(search(query))
+```
+
+The decorator reads everything the protocol needs from the function. The name becomes the tool name, the docstring becomes the description, and the type hints become the schemas: `query: str` becomes an input schema with one required string, and `-> str` becomes an output schema with one string field, `result`. That output schema is why every result also arrives as `structuredContent`, as you saw in lesson 1.
+
+`format_results` numbers the top 4 chunks from 1 in Module 4's `[n] (lesson > heading)` format, so the model sees the same text either way. The description is the same sentence Module 4's tool used. Remember that the description is part of the prompt: the model reads it to decide when to call the tool, which is exactly what lesson 5 abuses.
+
+The server takes the search function as an argument, `create_server(search, corpus)`. The real server passes Module 2's Chroma search; tests pass a stand-in.
+
+## Resources are data the application reads
+
+```python
+@mcp.resource("lesson://index", mime_type="text/plain")
+def lessons() -> str:
+    """The course lessons a client can read, one `slug: title` per line."""
+    return lesson_index(corpus)
+
+@mcp.resource("lesson://{slug}", mime_type="text/markdown")
+def lesson(slug: str) -> str:
+    """The full text of one course lesson."""
+    return lesson_text(corpus, slug)
+```
+
+A resource has a URI. `lesson://{slug}` is a resource template: one definition that covers every lesson, with the slug filled in by the client. Templates have a catch: `resources/list` returns only fixed resources, and templates are listed separately without their possible values, so a client cannot discover which slugs exist. The `lesson://index` resource fixes that by listing them. An unknown slug raises an error, which the client receives as a protocol error rather than an empty page.
+
+The lesson text is rebuilt from the corpus chunks under their headings. The corpus covers the 10 lessons of Modules 0 and 1, so those are the lessons the server can serve.
+
+## Prompts are templates the user picks
+
+```python
+@mcp.prompt()
+def cite_sources(question: str, sources: str) -> str:
+    """Answer a question from numbered sources, citing them like [2]."""
+    return f"Sources:\n\n{sources}\n\nQuestion: {question}\n\n{INSTRUCTIONS}"
+```
+
+`INSTRUCTIONS` is imported from Module 2's pipeline, so the server shares the exact wording Module 2 evaluated instead of a copy that could drift. A host shows prompts to the user, for example as a slash command; picking one fills in the arguments and returns messages ready to send to a model.
+
+## Logs go to stderr
+
+Over stdio, stdout carries protocol messages, so the server logs to stderr. `FastMCP` logs every request at INFO by default, and its `log_level` argument overrides the `FASTMCP_LOG_LEVEL` environment variable, so the course server reads its own `LOG_LEVEL` variable instead; the exercises set it to `WARNING`. The server also checks that value before it indexes the corpus, so a typo fails at once instead of after the indexing.
+
+## Test it in memory
+
+You do not need a subprocess or Ollama to test the server. The SDK connects a real client session to a server object in memory:
+
+```python
+async with create_connected_server_and_client_session(create_server(fake_search, CORPUS)) as session:
+    result = await session.call_tool("search_course", {"query": "what is a token"})
+```
+
+The session runs the real handshake and the real JSON-RPC handlers; only the transport is skipped. With a deterministic `fake_search`, the labs tests check each primitive: the listing, the numbered sources, a resource read, the error for an unknown lesson, and that the prompt contains Module 2's instructions word for word. Another test checks that the MCP tool returns the same text as Module 4's in-process tool.
+
+## Inspect it by hand
+
+MCP Inspector is a debugging client: it starts your server and lets you list and call everything it offers from a browser, or from the terminal with `--cli`. The exercise prints both commands, pinned to version 2.18.0:
+
+```bash
+npx -y @modelcontextprotocol/inspector@2.18.0 -e LOG_LEVEL=WARNING uv run module-05-mcp/course_server.py
+```
+
+## Key takeaways
+
+- `FastMCP` turns typed, documented functions into tools, resources, and prompts. The docstring and type hints are the contract a client sees.
+- A tool's description is part of the model's prompt; write it as carefully as one.
+- Resource templates are not discoverable on their own; offer an index resource that lists their values.
+- Reuse the code you already evaluated, such as the retriever and the instructions, instead of copying it into the server.
+- Test the server in memory with a real client session, and use MCP Inspector to explore it by hand.
+
+## Exercise
+
+The exercise starts the server over stdio, in 4.4 s, and uses each primitive once. `search_course("what is a token")` returned 4 sources: three from Tokens and Context Windows and one from What an LLM Is. The tool lists both its input schema and its `result` output schema. `lesson://index` listed 10 lessons, and `lesson://tokens-and-context-windows` returned 3953 characters. Passing the tool's result to `cite_sources` produced one user message of 2426 characters, ending with Module 2's instruction to cite sources like [2] or reply `NOT_IN_SOURCES`. It ends by printing the two MCP Inspector commands. Set `QUERY` and `LESSON` to try others.
