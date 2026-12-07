@@ -24,7 +24,7 @@
 
 ## 4. Module 5 lessons (English)
 
-- [ ] 4.1 Write the Module 5 module page and lessons 1-2 (What MCP is; Building an MCP server), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number and message matches the exercise output.
+- [x] 4.1 Write the Module 5 module page and lessons 1-2 (What MCP is; Building an MCP server), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number and message matches the exercise output.
 - [ ] 4.2 Write lessons 3-4 (Agents as MCP clients; Remote MCP and TypeScript; lesson 4 declares `languages: ["python", "typescript"]`); verify the build passes and every number matches the exercise output.
 - [ ] 4.3 Write lesson 5 (MCP security); verify the build passes, every number matches the exercise output, and every Module 5 exercise link resolves in the labs repository.
 - [ ] 4.4 Update the last-lesson navigation e2e check to Module 5's last lesson, and the cross-module check from Module 4's last lesson to Module 5's first; verify `npm run test:e2e`.
