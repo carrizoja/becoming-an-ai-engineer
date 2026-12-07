@@ -76,4 +76,6 @@ L20 (2026-12-07): "Go with 5.1". Course `173e8d9`: Spanish module page and the f
 
 L21 (2026-12-07): Review of `173e8d9` (readability, reliability; lineage review-d6cc0e0a5bf9d835) approved and acknowledged; reliability found nothing. One suggestion, not acted on: R2-001 (lesson 3 says the transport costs 3.4 ms per stdio call, while the table gives 28.3 ms per call, without saying how the two relate). The English source has the same wording (`agents-as-mcp-clients.mdx:77`), so the fix belongs in English first, followed by a new `sourceHash`.
 
+L22 (2026-12-07): Stop hook raised `2348779`..`3b6f71b` (12 files, 595 lines; high: security in `en/mcp-security.mdx`); user granted; four lenses; approved and acknowledged (lineage review-9b8ae126aa191cf8); risk and resilience found nothing. Suggestions, not acted on: R2-constructor-comment-without-class (already open since L19), R2-transport-cost-unexplained (same as L21 R2-001), R3-es-navigation-unasserted (no e2e check asserts the Spanish Module 5 prev/next chain), R3-e2e-port-reuse (e2e evidence for `173e8d9` came from a scratch config on port 4399; rerun under the repository config in 6.1 once port 4321 is free).
+
 Next: task 6.1 (integration checks).
