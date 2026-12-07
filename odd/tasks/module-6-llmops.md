@@ -18,7 +18,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T1 (OpenSpec 1.1; S3-S4) — inline — done (labs 53fba7c; course: design.md spike checklist)
 - T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
 - T3 (OpenSpec 3.1; S3-S4) — inline — done (see L5)
-- T4-T9 (OpenSpec 3.2-3.7; S3-S4) — inline — pending
+- T4 (OpenSpec 3.2; S3-S4) — inline — done (see L6)
+- T5-T9 (OpenSpec 3.3-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
@@ -40,4 +41,6 @@ L4 (2026-12-07): "Go with task 2.1" — e2e checks expect seven modules: course 
 
 L5 (2026-12-07): "Go with task 3.1" — labs: `module-06-llmops/bootstrap.py` (Module 2 `rag`, Module 4 spike via `load_module4`, Module 5 `course_server` via `load_course_server`; also `load_module2_evaluation`, which Module 4's spike imports from `bootstrap`), `tracing.py` (`phoenix()` context manager, `register_tracing`, `use_instrumented_stdio`, `tool_span_interceptor`, `span_tree`/`format_tree`/`fetch_traces`), `traced_server.py`, tests. Finding: importing `phoenix.otel` already imports FastMCP, which is why FastMCP keeps the unwrapped `stdio_server`; design.md corrected. Tests: Module 6 10 passed (span tree, interceptor, trace id across a real stdio server, and lost without the rebind); Module 5 33 passed.
 
-Next: task 3.2.
+L6 (2026-12-07): "Go with 3.2" — labs exercise `module-06-llmops/01-tracing/tracing_an_agent.py`: starts Phoenix, registers tracing, answers one question (env `QUESTION`) with the agent over the traced stdio server, reads spans back, prints the tree; `KEEP_PHOENIX=1` keeps the UI open; reports server start-up apart from answer time. Run: exit 0, one trace with 8 spans (LangGraph > model > ChatOllama, tools > search_course > retrieve, model > ChatOllama), Phoenix and server stopped (0 processes, ports 6006/4317 free). Timings were slow (model 6.5 s + 15.9 s) because an LM Studio `llama-server` held 5.2 GB of GPU memory and Ollama put only 4.4 of 5.9 GB of llama3.1:8b on the GPU; `results.json` not committed: regenerate on a free GPU before lesson 1 (4.1) cites it. Tests: Module 6 14 passed.
+
+Next: task 3.3.
