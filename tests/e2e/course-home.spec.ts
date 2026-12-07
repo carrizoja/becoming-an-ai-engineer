@@ -4,7 +4,6 @@ test.describe('Course home page', () => {
   test('lists published modules in ascending order with number, title, summary, and module links', async ({
     page,
   }) => {
-    test.fail(); // Module 5 is added in OpenSpec task 4.1.
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
