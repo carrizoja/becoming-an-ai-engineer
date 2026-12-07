@@ -37,7 +37,7 @@
 ## 6. Integration
 
 - [x] 6.1 Run the build, Vitest, and Playwright suites, and crawl the GitHub Pages base-path build for broken internal links; verify all pass and 0 links are broken.
-- [ ] 6.2 After merge and deploy, open Module 5 on the live site in English and Spanish; confirm every lesson loads with no translation notice and every exercise link resolves.
+- [x] 6.2 After merge and deploy, open Module 5 on the live site in English and Spanish; confirm every lesson loads with no translation notice and every exercise link resolves.
 
 ## Workflow follow-up
 

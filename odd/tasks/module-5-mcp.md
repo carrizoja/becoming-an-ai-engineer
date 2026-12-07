@@ -31,7 +31,7 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 - T14 (OpenSpec 5.1; S3-S4) — inline — complete — course `173e8d9`; review review-d6cc0e0a5bf9d835 (readability, reliability) approved and acknowledged
 - T15 (OpenSpec 5.2; S4) — inline — complete — course `173e8d9` (with 5.1, per tasks.md)
 - T16 (OpenSpec 6.1; S4) — inline — complete — no code change; build, Vitest 112/112, Playwright 40/40, Pages crawl 0/900 broken
-- T17 (OpenSpec 6.2; S4) — pending (needs the course PR merged and deployed)
+- T17 (OpenSpec 6.2; S4) — inline — complete — commit on chore/archive-module-5-mcp
 
 ## Log
 
@@ -85,4 +85,6 @@ L24 (2026-12-07): Stop hook raised `2348779`..`53c36e8` (12 files, 602 lines; on
 
 L25 (2026-12-07): "Push it and open the PR". Pushed `feat/module-5-mcp` (32 commits ahead of `origin/main`, 0 behind; 21 files, +1387/-5) and opened course PR #14 "feat(content): add Module 5 MCP" in PR #12's format, with no attribution line (the user's rules forbid it). Single PR, as for Module 4 and labs PR #6, instead of a chain. PR is open, mergeable, and clean; no CI checks run on the branch.
 
-Next: task 6.2 needs the course PR merged and deployed (the user's decision).
+L26 (2026-12-07): "Merged". Course PR #14 merged as `0698df6` at 18:04 UTC; "Deploy to GitHub Pages" and "pages build and deployment" for `0698df6` succeeded. 6.2 on the live site: `/modules/model-context-protocol/` and `/es/modules/model-context-protocol/` return 200; all five lessons in English and Spanish return 200 with the expected titles and no translation-pending or translation-outdated notice; `/es/` lists "Módulo 5: Protocolo de Contexto de Modelo (MCP)"; all five exercise URLs on labs `main` return 200. Archive on branch `chore/archive-module-5-mcp` from `0698df6`: the delta spec was synced into `openspec/specs/course-catalog/spec.md` (Published curriculum now lists Module 5), `openspec validate --specs` 4 passed, and the change moved to `openspec/changes/archive/2026-12-07-module-5-mcp/`. Feature complete. Open follow-ups (suggestions, not acted on): lesson 5 `ToolPolicy` comment without a class header; lesson 3 3.4 ms vs 28.3 ms unexplained (English first, then re-hash Spanish); no e2e check of the Spanish Module 5 navigation chain; e2e not run under the repository config while port 4321 is taken; Module 4 `evaluate_agents.safe` IndexError on an empty exception message.
+
+Next: none; push the archive branch and open its PR when the user decides. needs the course PR merged and deployed (the user's decision).
