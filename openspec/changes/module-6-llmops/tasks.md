@@ -16,7 +16,7 @@
 
 ## 3. Labs: Module 6 exercises (labs repository)
 
-- [ ] 3.1 Add `module-06-llmops` with its bootstrap module (importing Module 2's `rag`, Module 4's agent code, and Module 5's course server) and shared tracing setup, with tests; verify the tests pass and Module 5's tests still pass.
+- [x] 3.1 Add `module-06-llmops` with its bootstrap module (importing Module 2's `rag`, Module 4's agent code, and Module 5's course server) and shared tracing setup, with tests; verify the tests pass and Module 5's tests still pass.
 - [ ] 3.2 Add exercise `01-tracing`: one traced question across the agent and the MCP server; verify it exits 0, prints the span tree with durations, and stops Phoenix and the server at the end.
 - [ ] 3.3 Add exercise `02-latency-and-cost`: the 19 questions with token counts, p50 and p95 latency, time to first token, the time breakdown, tracing overhead, and the priced cost; verify it exits 0 and saves `results.json`.
 - [ ] 3.4 Add exercise `03-caching`: LangChain's model cache hitting only the first model call (and why, from the cache keys), the exact answer cache and embedding cache on two runs, and the semantic cache's wrong hit; verify it exits 0, the second run's answers equal the first's, and the wrong hit is printed with its similarity.

@@ -17,7 +17,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 
 - T1 (OpenSpec 1.1; S3-S4) — inline — done (labs 53fba7c; course: design.md spike checklist)
 - T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
-- T3-T9 (OpenSpec 3.1-3.7; S3-S4) — inline — pending
+- T3 (OpenSpec 3.1; S3-S4) — inline — done (see L5)
+- T4-T9 (OpenSpec 3.2-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
@@ -37,4 +38,6 @@ L3 (2026-12-07): T1 done. Full run, 19 questions: 3.13 s/question untraced vs 3.
 
 L4 (2026-12-07): "Go with task 2.1" — e2e checks expect seven modules: course home adds "Module 6: LLMOps" linking to `/modules/llmops` (slug chosen here, noted in task 4.1), expected to fail until 4.1; published curriculum adds "Module 6: LLMOps" / "Módulo 6: LLMOps", expected to fail until 5.2. Run on port 4399 (4321 held by music-course): 40 passed, with the course-home and both curriculum checks as expected failures.
 
-Next: task 3.1.
+L5 (2026-12-07): "Go with task 3.1" — labs: `module-06-llmops/bootstrap.py` (Module 2 `rag`, Module 4 spike via `load_module4`, Module 5 `course_server` via `load_course_server`; also `load_module2_evaluation`, which Module 4's spike imports from `bootstrap`), `tracing.py` (`phoenix()` context manager, `register_tracing`, `use_instrumented_stdio`, `tool_span_interceptor`, `span_tree`/`format_tree`/`fetch_traces`), `traced_server.py`, tests. Finding: importing `phoenix.otel` already imports FastMCP, which is why FastMCP keeps the unwrapped `stdio_server`; design.md corrected. Tests: Module 6 10 passed (span tree, interceptor, trace id across a real stdio server, and lost without the rebind); Module 5 33 passed.
+
+Next: task 3.2.
