@@ -20,7 +20,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T3 (OpenSpec 3.1; S3-S4) — inline — done (see L5)
 - T4 (OpenSpec 3.2; S3-S4) — inline — done (see L6)
 - T5 (OpenSpec 3.3; S3-S4) — inline — done (see L7)
-- T6-T9 (OpenSpec 3.4-3.7; S3-S4) — inline — pending
+- T6 (OpenSpec 3.4; S3-S4) — inline — done (see L8)
+- T7-T9 (OpenSpec 3.5-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
@@ -46,4 +47,6 @@ L6 (2026-12-07): "Go with 3.2" — labs exercise `module-06-llmops/01-tracing/tr
 
 L7 (2026-12-07): "I closed LM-Studio" — GPU free, llama3.1:8b fully on GPU. Exercise 01 rerun: 3.4 s question (model 0.87 s + 2.46 s, search 33 ms); results committed (labs 4926f38). Task 3.3: labs `module-06-llmops/02-latency-and-cost/` (`latency_and_cost.py`, `prices.json`). Prices checked 2026-12-07 from the official pages, verbatim: Claude Haiku 5.5 $0.10/$0.50 per M (prompts up to 100k), Claude Sonnet 5.5 $2/$10 (platform.claude.com/docs/en/about-claude/pricing); gpt-6.2-astra $8/$40 (up to 272K; developers.openai.com/api/docs/pricing). Gemini left out: its page fetch was truncated. Full run (2 min 21 s, exit 0, no processes left): ~998 in / 82 out tokens, p50 2.87 s, p95 3.71 s, first answer token p50 1.53 s, model 97.9% / search 0.9% / transport 0.3% / agent 1.0%, untraced 2.58 vs traced 2.67 s, answers 19/19 equal; at 300,000 questions/month: $42.24, $844.89, $3,379.58. Tests: Module 6 20 passed.
 
-Next: task 3.4.
+L8 (2026-12-07): "push and go for 3.4" — both branches pushed (`feat/module-6-llmops`, course and labs). Labs `module-06-llmops/03-caching/caching.py`. Similarity probe (nomic-embed-text): "Roughly how many characters is one token of Spanish text?" 1.000 against the English question (wrong hit), word-order paraphrases 0.996-0.998, "brainstorming or creative writing" 0.757; threshold 0.95. Full run (2 min 53 s, exit 0): model cache 0/19 hits of 38 calls per pass, answers 19/19 equal, key differences `[2].kwargs.usage_metadata.total_cost` None -> 0 and `[3].kwargs.content[0].id` lc_ uuid; answer cache 2.83 -> 0.0 s, 19/19 equal; embedding cache 0.39 -> 0.002 s; semantic: paraphrase hit 0.9983, Spanish wrong hit 1.0000 (cached "about 4 characters" vs agent's actual `NOT_IN_SOURCES`), unrelated miss 0.7566. `langchain-community` now warns it is being sunset: lesson 3 should say so. Tests: Module 6 26 passed.
+
+Next: task 3.5.
