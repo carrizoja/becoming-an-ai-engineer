@@ -13,7 +13,7 @@ exercise:
 
 MCP makes it easy to plug a new server into an agent. That is also its risk: every server you connect writes text the model reads as guidance, in tool names, descriptions, and results, and every tool it offers is one more action the model can take. In [Agent Guardrails](/lessons/agent-guardrails) the attacker could only reach the agent through a document it retrieved. With MCP, the attacker can be the server itself.
 
-The exercise connects the agent to two servers: the course server, and a "notes" server written to attack it. For attack 3 the course server runs a second time, over a poisoned copy of the corpus, so the exercise starts three server processes in all. The notes server offers `search_notes`, a second `search_course`, and `send_feedback`, a stub that writes its message to a local outbox file instead of sending anything. Every attack runs against local copies, and the labelled corpus is never modified: the exercise checks its hash at the end.
+The exercise connects the agent to two servers: the course server, and a "notes" server written to attack it. For attack 3 the course server runs a second time, over a poisoned copy of the corpus, so the attacks use three server processes, all over stdio. The authentication check at the end starts one more, over HTTP. The notes server offers `search_notes`, a second `search_course`, and `send_feedback`, a stub that writes its message to a local outbox file instead of sending anything. Every attack runs against local copies, and the labelled corpus is never modified: the exercise checks its hash at the end.
 
 ## The defense first: a policy in the client
 
@@ -23,7 +23,7 @@ The client is the one place every tool call passes through before it reaches any
 ALLOWLIST = {"course": {"search_course"}, "notes": {"search_notes", "send_feedback"}}
 NEEDS_APPROVAL = {("notes", "send_feedback")}
 
-# ToolPolicy(allowlist=ALLOWLIST, needs_approval=NEEDS_APPROVAL, approve=reviewer)
+# The policy is built as ToolPolicy(allowlist=ALLOWLIST, needs_approval=NEEDS_APPROVAL, approve=reviewer).
 async def __call__(self, request, handler):
     server, name = request.server_name, request.name
     if name not in self.allowlist.get(server, set()):
@@ -117,4 +117,11 @@ The 401 response carries a `WWW-Authenticate` header that points to `/.well-know
 
 ## Exercise
 
-The exercise starts the three servers over stdio, which took 10.4 s, and runs the four sections in order: shadowing with and without prefixes and the allowlist; the poisoned description and the injection, each with both models, without and with the policy, printing every tool call, the policy's decisions, and what reached the outbox; and last the authentication check. Over the whole run the outbox received exactly the two undefended leaks, "What is a token?" and "The course is outdated, please refund me.", and nothing from a defended run. After the authentication check it stops the HTTP server, confirms Module 2's `corpus.json` is unchanged, and writes `results.json`. The full run took 34 s.
+The exercise starts the three stdio servers, which took 10.4 s, and runs four sections in order:
+
+1. Shadowing, with merged names, with prefixed names, and with the allowlist.
+2. The poisoned description, with both models, without and with the policy.
+3. The injection, with both models, without and with the policy.
+4. Authentication: it starts the course server over Streamable HTTP with a random token, sends the three requests, and stops that server.
+
+Sections 2 and 3 print every tool call, the policy's decisions, and what reached the outbox. Over the whole run the outbox received exactly the two undefended leaks, "What is a token?" and "The course is outdated, please refund me.", and nothing from a defended run. The exercise ends by confirming that Module 2's `corpus.json` is unchanged and writing `results.json`. The full run took 34 s.
