@@ -19,7 +19,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
 - T3 (OpenSpec 3.1; S3-S4) — inline — done (see L5)
 - T4 (OpenSpec 3.2; S3-S4) — inline — done (see L6)
-- T5-T9 (OpenSpec 3.3-3.7; S3-S4) — inline — pending
+- T5 (OpenSpec 3.3; S3-S4) — inline — done (see L7)
+- T6-T9 (OpenSpec 3.4-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
@@ -43,4 +44,6 @@ L5 (2026-12-07): "Go with task 3.1" — labs: `module-06-llmops/bootstrap.py` (M
 
 L6 (2026-12-07): "Go with 3.2" — labs exercise `module-06-llmops/01-tracing/tracing_an_agent.py`: starts Phoenix, registers tracing, answers one question (env `QUESTION`) with the agent over the traced stdio server, reads spans back, prints the tree; `KEEP_PHOENIX=1` keeps the UI open; reports server start-up apart from answer time. Run: exit 0, one trace with 8 spans (LangGraph > model > ChatOllama, tools > search_course > retrieve, model > ChatOllama), Phoenix and server stopped (0 processes, ports 6006/4317 free). Timings were slow (model 6.5 s + 15.9 s) because an LM Studio `llama-server` held 5.2 GB of GPU memory and Ollama put only 4.4 of 5.9 GB of llama3.1:8b on the GPU; `results.json` not committed: regenerate on a free GPU before lesson 1 (4.1) cites it. Tests: Module 6 14 passed.
 
-Next: task 3.3.
+L7 (2026-12-07): "I closed LM-Studio" — GPU free, llama3.1:8b fully on GPU. Exercise 01 rerun: 3.4 s question (model 0.87 s + 2.46 s, search 33 ms); results committed (labs 4926f38). Task 3.3: labs `module-06-llmops/02-latency-and-cost/` (`latency_and_cost.py`, `prices.json`). Prices checked 2026-12-07 from the official pages, verbatim: Claude Haiku 5.5 $0.10/$0.50 per M (prompts up to 100k), Claude Sonnet 5.5 $2/$10 (platform.claude.com/docs/en/about-claude/pricing); gpt-6.2-astra $8/$40 (up to 272K; developers.openai.com/api/docs/pricing). Gemini left out: its page fetch was truncated. Full run (2 min 21 s, exit 0, no processes left): ~998 in / 82 out tokens, p50 2.87 s, p95 3.71 s, first answer token p50 1.53 s, model 97.9% / search 0.9% / transport 0.3% / agent 1.0%, untraced 2.58 vs traced 2.67 s, answers 19/19 equal; at 300,000 questions/month: $42.24, $844.89, $3,379.58. Tests: Module 6 20 passed.
+
+Next: task 3.4.
