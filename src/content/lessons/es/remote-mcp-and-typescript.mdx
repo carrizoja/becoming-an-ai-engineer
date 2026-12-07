@@ -1,0 +1,105 @@
+---
+module: 5
+order: 4
+title: "MCP remoto y TypeScript"
+summary: "Ejecuta el servidor del curso con Streamable HTTP, conecta a él el agente en Python del Módulo 4 y un cliente en TypeScript con el AI SDK, y comprueba que un servidor responde a ambos lenguajes con las mismas fuentes."
+published: true
+sourceHash: "f5ca134e98a24018"
+readingTime: 6
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/04-remote-mcp"
+  accessPaths: "both"
+  languages: ["python", "typescript"]
+---
+
+Hasta ahora el agente iniciaba el servidor del curso como un subproceso por stdio. Eso sirve para una herramienta de un usuario en una máquina. Cuando varios clientes deben compartir un servidor, o el servidor se ejecuta en otro lugar, tiene que ejecutarse por su cuenta y aceptar conexiones. Esta lección ejecuta el mismo servidor con Streamable HTTP y le conecta dos clientes: el agente en Python del Módulo 4 y un cliente en TypeScript escrito con el AI SDK.
+
+## Streamable HTTP
+
+Con Streamable HTTP el servidor es un servicio web con un único endpoint, aquí `http://127.0.0.1:8765/mcp`. Los mensajes son los mismos mensajes JSON-RPC que con stdio; solo cambia cómo se transportan:
+
+- El cliente envía cada mensaje como un POST HTTP al endpoint. El servidor responde con JSON, o con un flujo de eventos cuando tiene más de un mensaje que enviar.
+- El servidor asigna un id de sesión durante el handshake, y el cliente lo devuelve en cada petición posterior.
+- El cliente puede mantener abierta una petición GET para recibir los mensajes que inicia el servidor, y envía DELETE para terminar la sesión.
+
+El código del servidor no cambia. El servidor del curso lee una variable de entorno para elegir su transporte:
+
+```bash
+TRANSPORT=streamable-http uv run module-05-mcp/course_server.py
+```
+
+## Escucha solo en localhost
+
+Un servidor en la red acepta peticiones de cualquiera que pueda alcanzarlo. El servidor del curso se enlaza a `127.0.0.1`, así que solo los programas de la misma máquina pueden conectarse. El ejercicio lo comprueba: el servidor era alcanzable en `127.0.0.1:8765` y no en la dirección de red de la máquina. La lección 5 añade un bearer token y explica qué necesita en su lugar un servidor expuesto más allá de localhost.
+
+## El agente en Python por HTTP
+
+Pasar el agente a HTTP cambia una línea, la conexión:
+
+```python
+client = MultiServerMCPClient({"course": {"transport": "http", "url": "http://127.0.0.1:8765/mcp"}})
+tools = await client.get_tools()
+agent = create_agent(model=model, tools=tools, system_prompt=SYSTEM_PROMPT)
+```
+
+La lección 3 desaconsejó las herramientas por defecto con stdio, porque cada llamada iniciaba un servidor. Con HTTP el servidor ya está en marcha, así que una llamada abre una sesión en él y vuelve: una llamada tardó 0.05 s, frente a 5.38 s con stdio.
+
+## Un cliente en TypeScript
+
+El cliente en TypeScript nunca importa el código Python. Se conecta a la URL, pide las herramientas y se las pasa a `generateText`, la función del AI SDK de [Fundamentos de tool calling](/es/lessons/tool-calling-basics):
+
+```ts
+import { createMCPClient } from '@ai-sdk/mcp';
+import { generateText, isStepCount } from 'ai';
+
+const client = await createMCPClient({ transport: { type: 'http', url } });
+try {
+  const tools = await client.tools();
+  const result = await generateText({
+    model: pickModel(), instructions: SYSTEM_PROMPT, prompt: question,
+    tools, stopWhen: isStepCount(4), temperature: 0,
+  });
+  console.log(result.text);
+} finally {
+  await client.close();
+}
+```
+
+`client.tools()` convierte cada herramienta MCP en una herramienta del AI SDK, con el esquema que publicó el servidor, así que no hay una definición en TypeScript de `search_course` que mantener sincronizada con la de Python. El cliente usa el selector de modelo del Módulo 1, el system prompt del Módulo 4 palabra por palabra y el límite de 4 llamadas al modelo del Módulo 4, así que ambos clientes le dan al modelo las mismas instrucciones. Usa `@ai-sdk/mcp` 2.0.110, fijado como los paquetes de Python.
+
+## Un servidor, dos lenguajes
+
+El ejercicio les hizo a ambos clientes la pregunta "Which temperature should I use when extracting data from text?":
+
+| | Agente en Python | Cliente en TypeScript |
+|-|------------------|-----------------------|
+| Consulta de búsqueda | "temperature for text extraction" | "temperature for text extraction" |
+| Búsquedas | 1 | 1 |
+| Fuentes devueltas | las mismas 4 | las mismas 4 |
+| Llamadas al modelo | 2 | 2 |
+| Respuesta | temperatura 0 | temperatura cercana a 0 |
+
+Ambos escribieron la misma consulta de búsqueda y recibieron las mismas cuatro fuentes, entre ellas "Temperature: how much randomness you allow" de What an LLM Is. Las respuestas coinciden, temperatura 0 o cercana a 0, pero su redacción es distinta, y también sus citas. Los dos clientes envían la conversación a Ollama mediante bibliotecas distintas, así que el modelo recibe peticiones ligeramente distintas; la parte del servidor, la herramienta y sus resultados, fue la misma.
+
+## stdio o Streamable HTTP
+
+| | stdio | Streamable HTTP |
+|-|-------|-----------------|
+| Quién inicia el servidor | El host, como subproceso | Tú, como servicio |
+| Clientes | El único host que lo inició | Cualquier cliente que alcance la URL |
+| Coste de arranque | Lo paga cada sesión | Se paga una vez, al iniciar el servicio |
+| Frontera de seguridad | El proceso local | La red: dirección de enlace y autenticación |
+
+Usa stdio para una herramienta local que pertenece a una aplicación. Usa Streamable HTTP cuando varios clientes, usuarios o lenguajes comparten un servidor, y protégelo antes de que salga de localhost.
+
+## Ideas clave
+
+- Streamable HTTP transporta los mismos mensajes JSON-RPC mediante POST HTTP a un único endpoint, con un id de sesión por cliente.
+- El código del servidor es el mismo para ambos transportes; solo cambia cómo se inicia.
+- Enlaza un servidor local a `127.0.0.1`; cualquier cosa más amplia necesita autenticación.
+- Cualquier cliente MCP puede usar el servidor, en cualquier lenguaje. El cliente en TypeScript reutilizó el esquema de la herramienta sin una línea de Python.
+- El mismo servidor devolvió las mismas fuentes a ambos clientes; sus respuestas solo difirieron porque las llamadas al modelo difieren.
+
+## Ejercicio
+
+El ejercicio inicia el servidor del curso con Streamable HTTP, que empezó a escuchar a los 5.0 s, comprueba que es alcanzable en `127.0.0.1` pero no en la dirección de red, y ejecuta el agente en Python y después el cliente en TypeScript con la misma pregunta. Imprime la llamada a herramienta de cada cliente, sus fuentes, sus llamadas al modelo y su respuesta, los compara y detiene el servidor. La ejecución tardó 15 s. Para ejecutar el cliente en TypeScript a mano, inicia el servidor en una terminal y ejecuta `node module-05-mcp/04-remote-mcp/remote_mcp.ts` en otra. Define `QUESTION` para preguntar otra cosa.

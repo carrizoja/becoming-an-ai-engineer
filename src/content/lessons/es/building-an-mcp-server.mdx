@@ -1,0 +1,100 @@
+---
+module: 5
+order: 2
+title: "Construir un servidor MCP"
+summary: "Envuelve el recuperador del Módulo 2 como una tool MCP, las lecciones del curso como resources y las instrucciones de citación del Módulo 2 como un prompt. Prueba el servidor en memoria y después ábrelo en MCP Inspector."
+published: true
+sourceHash: "beed6b2f15317de0"
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/02-building-a-server"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+El servidor del curso que conociste en [Qué es MCP](/es/lessons/what-mcp-is) no es una demo: sirve el recuperador del Módulo 2, sobre los mismos 79 fragmentos, para que la lección 3 pueda compararlo con la herramienta del Módulo 4 dentro del mismo proceso con números que ya tienes. Esta lección lo construye con el SDK oficial de Python, una primitiva a la vez.
+
+## El SDK y su versión
+
+El servidor usa `FastMCP` del paquete `mcp`, fijado en la 1.30.0. La versión 2 del SDK lo renombra a `MCPServer` y mantiene los mismos decoradores, pero `langchain-mcp-adapters`, que necesita la lección 3, todavía no admite la versión 2. Fijar versiones exactas importa aquí: los SDK de MCP cambian rápido, y un par de bibliotecas de cliente y servidor que funcionan juntas es algo que verificas, no que das por hecho.
+
+## Una tool es una función tipada
+
+```python
+mcp = FastMCP("course", host="127.0.0.1", port=port, log_level=log_level)
+
+@mcp.tool()
+def search_course(query: str) -> str:
+    """Search course lessons using a focused semantic query."""
+    return format_results(search(query))
+```
+
+El decorador lee de la función todo lo que necesita el protocolo. El nombre pasa a ser el nombre de la herramienta, el docstring la descripción y las anotaciones de tipo los esquemas: `query: str` se convierte en un esquema de entrada con un string obligatorio, y `-> str` en un esquema de salida con un campo de tipo string, `result`. Ese esquema de salida es la razón por la que cada resultado también llega como `structuredContent`, como viste en la lección 1.
+
+`format_results` numera desde 1 los 4 mejores fragmentos con el formato `[n] (lesson > heading)` del Módulo 4, así que el modelo ve el mismo texto en ambos casos. La descripción es la misma frase que usaba la herramienta del Módulo 4. Recuerda que la descripción forma parte del prompt: el modelo la lee para decidir cuándo llamar a la herramienta, que es justo lo que explota la lección 5.
+
+El servidor recibe la función de búsqueda como argumento, `create_server(search, corpus)`. El servidor real pasa la búsqueda en Chroma del Módulo 2; las pruebas pasan un sustituto.
+
+## Los resources son datos que lee la aplicación
+
+```python
+@mcp.resource("lesson://index", mime_type="text/plain")
+def lessons() -> str:
+    """The course lessons a client can read, one `slug: title` per line."""
+    return lesson_index(corpus)
+
+@mcp.resource("lesson://{slug}", mime_type="text/markdown")
+def lesson(slug: str) -> str:
+    """The full text of one course lesson."""
+    return lesson_text(corpus, slug)
+```
+
+Un resource tiene una URI. `lesson://{slug}` es una plantilla de resource: una sola definición que cubre todas las lecciones, con el slug rellenado por el cliente. Las plantillas tienen una trampa: `resources/list` devuelve solo los resources fijos, y las plantillas se listan aparte sin sus valores posibles, así que un cliente no puede descubrir qué slugs existen. El resource `lesson://index` lo resuelve listándolos. Un slug desconocido lanza un error, que el cliente recibe como error del protocolo en lugar de una página vacía.
+
+El texto de la lección se reconstruye a partir de los fragmentos del corpus bajo sus encabezados. El corpus cubre las 10 lecciones de los Módulos 0 y 1, así que esas son las lecciones que el servidor puede servir.
+
+## Los prompts son plantillas que elige el usuario
+
+```python
+@mcp.prompt()
+def cite_sources(question: str, sources: str) -> str:
+    """Answer a question from numbered sources, citing them like [2]."""
+    return f"Sources:\n\n{sources}\n\nQuestion: {question}\n\n{INSTRUCTIONS}"
+```
+
+`INSTRUCTIONS` se importa del pipeline del Módulo 2, así que el servidor comparte exactamente la redacción que evaluó el Módulo 2 en lugar de una copia que podría desviarse. Un host muestra los prompts al usuario, por ejemplo como un comando con barra; elegir uno rellena los argumentos y devuelve mensajes listos para enviar a un modelo.
+
+## Los registros van a stderr
+
+Con stdio, stdout lleva mensajes del protocolo, así que el servidor registra en stderr. `FastMCP` registra cada petición en nivel INFO por defecto, y su argumento `log_level` sobrescribe la variable de entorno `FASTMCP_LOG_LEVEL`, así que el servidor del curso lee en su lugar su propia variable `LOG_LEVEL`; los ejercicios la ponen en `WARNING`. El servidor también comprueba ese valor antes de indexar el corpus, así que una errata falla de inmediato en lugar de después de la indexación.
+
+## Pruébalo en memoria
+
+No necesitas un subproceso ni Ollama para probar el servidor. El SDK conecta en memoria una sesión de cliente real con un objeto servidor:
+
+```python
+async with create_connected_server_and_client_session(create_server(fake_search, CORPUS)) as session:
+    result = await session.call_tool("search_course", {"query": "what is a token"})
+```
+
+La sesión ejecuta el handshake real y los manejadores JSON-RPC reales; solo se omite el transporte. Con un `fake_search` determinista, las pruebas de los labs comprueban cada primitiva: el listado, las fuentes numeradas, la lectura de un resource, el error para una lección desconocida y que el prompt contiene palabra por palabra las instrucciones del Módulo 2. Otra prueba comprueba que la tool MCP devuelve el mismo texto que la herramienta del Módulo 4 dentro del mismo proceso.
+
+## Inspecciónalo a mano
+
+MCP Inspector es un cliente de depuración: inicia tu servidor y te permite listar y llamar todo lo que ofrece desde un navegador, o desde la terminal con `--cli`. El ejercicio imprime ambos comandos, fijados en la versión 2.18.0:
+
+```bash
+npx -y @modelcontextprotocol/inspector@2.18.0 -e LOG_LEVEL=WARNING uv run module-05-mcp/course_server.py
+```
+
+## Ideas clave
+
+- `FastMCP` convierte funciones tipadas y documentadas en tools, resources y prompts. El docstring y las anotaciones de tipo son el contrato que ve un cliente.
+- La descripción de una herramienta forma parte del prompt del modelo; escríbela con el mismo cuidado.
+- Las plantillas de resource no se pueden descubrir por sí solas; ofrece un resource índice que liste sus valores.
+- Reutiliza el código que ya evaluaste, como el recuperador y las instrucciones, en lugar de copiarlo en el servidor.
+- Prueba el servidor en memoria con una sesión de cliente real y usa MCP Inspector para explorarlo a mano.
+
+## Ejercicio
+
+El ejercicio inicia el servidor por stdio, en 4.4 s, y usa cada primitiva una vez. `search_course("what is a token")` devolvió 4 fuentes: tres de Tokens and Context Windows y una de What an LLM Is. La herramienta lista tanto su esquema de entrada como su esquema de salida `result`. `lesson://index` listó 10 lecciones, y `lesson://tokens-and-context-windows` devolvió 3953 caracteres. Pasar el resultado de la herramienta a `cite_sources` produjo un mensaje de usuario de 2426 caracteres, que termina con la instrucción del Módulo 2 de citar fuentes como [2] o responder `NOT_IN_SOURCES`. Termina imprimiendo los dos comandos de MCP Inspector. Define `QUERY` y `LESSON` para probar otros.

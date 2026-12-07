@@ -1,0 +1,94 @@
+---
+module: 5
+order: 1
+title: "Qué es MCP"
+summary: "El problema de integración que resuelve MCP, los roles de hosts, clientes y servidores, las tres primitivas de un servidor y los dos transportes. Después abre una sesión en crudo y lee cada mensaje que intercambia."
+published: true
+sourceHash: "c4f4354999570003"
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-05-mcp/01-what-mcp-is"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+En el Módulo 4 la herramienta de búsqueda era una función de Python dentro del proceso del agente. Eso funciona para un agente, pero cualquier otra aplicación que quiera la misma herramienta tiene que copiar la función, su esquema y sus dependencias. El Protocolo de Contexto de Modelo (Model Context Protocol, MCP) saca la herramienta del agente y la pone detrás de una interfaz estándar, de modo que cualquier cliente que hable el protocolo puede descubrirla y llamarla.
+
+## El problema que resuelve MCP
+
+Sin un estándar, conectar M aplicaciones con N herramientas requiere M × N integraciones: cada aplicación escribe su propio adaptador para cada herramienta, con su propio formato de esquema y su propio manejo de errores. MCP lo convierte en M + N. Cada herramienta se envuelve una vez como servidor MCP, cada aplicación implementa una vez un cliente MCP y cualquier cliente puede usar cualquier servidor.
+
+Es la misma idea que la API independiente del proveedor de [Llamar a modelos mediante una API independiente del proveedor](/es/lessons/provider-agnostic-api), aplicada al otro lado del modelo: LiteLLM te dio una interfaz para muchos modelos; MCP le da a un modelo una interfaz para muchas herramientas y fuentes de datos.
+
+## Hosts, clientes y servidores
+
+MCP nombra tres roles:
+
+- **Host:** la aplicación en la que trabaja el usuario, como un asistente de escritorio, un IDE o tu propio agente. Es dueño del modelo y decide qué le llega.
+- **Cliente:** una conexión dentro del host con un servidor. Un host con tres servidores tiene tres clientes.
+- **Servidor:** un programa que ofrece capacidades, como la búsqueda del curso que construyes en la próxima lección. No llama al modelo; responde peticiones.
+
+El host mantiene el control. Un servidor puede describir una herramienta, pero solo el host decide si el modelo la ve, y solo el host ejecuta la llamada que pide el modelo.
+
+## Tres primitivas
+
+Un servidor puede ofrecer tres tipos de cosas, y se diferencian en quién decide usarlas:
+
+| Primitiva | Quién la usa | Ejemplo del servidor del curso |
+|-----------|--------------|--------------------------------|
+| **Tools** | El modelo, cuando decide llamar a una | `search_course(query)`: los 4 mejores fragmentos como fuentes numeradas |
+| **Resources** | La aplicación, para leer datos al contexto | `lesson://index` y `lesson://{slug}`: el texto de las lecciones |
+| **Prompts** | El usuario, al elegir una plantilla | `cite_sources`: las instrucciones de citación del Módulo 2 |
+
+Las tools son lo que usaba el agente del Módulo 4: un nombre, una descripción y un JSON Schema para los argumentos. Los resources y los prompts son nuevos. Permiten que un servidor comparta datos e instrucciones sin que el modelo tenga que pedirlos mediante una llamada a herramienta.
+
+## Dos transportes
+
+Los mensajes son JSON-RPC 2.0, y MCP define dos formas de transportarlos:
+
+- **stdio:** el host inicia el servidor como un subproceso y se intercambian mensajes por su entrada y salida estándar. Sirve para una herramienta local de un solo usuario. Stdout debe llevar solo mensajes del protocolo: cualquier otra cosa que se imprima ahí rompe el flujo. Mientras se construía el servidor del curso, una biblioteca registraba cada llamada de embeddings en stdout y corrompía la sesión; ahora el servidor baja ese registro antes de arrancar.
+- **Streamable HTTP:** el servidor se ejecuta por su cuenta y los clientes envían peticiones HTTP a un único endpoint. Sirve para un servicio compartido o remoto, y la lección 4 lo usa.
+
+El código del servidor es el mismo para ambos; solo cambia cómo se inicia.
+
+## Una sesión, mensaje a mensaje
+
+Cada sesión empieza con un handshake, y después el cliente puede listar y llamar lo que ofrece el servidor:
+
+1. `initialize`: el cliente envía su versión del protocolo y sus capacidades; el servidor responde con la versión que usarán ambos, su nombre y sus propias capacidades.
+2. `notifications/initialized`: el cliente confirma y la sesión queda lista.
+3. `tools/list`: el cliente pide las herramientas, cada una con su nombre, descripción y esquema de entrada. Esto es lo que un host le muestra al modelo.
+4. `tools/call`: el cliente llama a una herramienta por su nombre con argumentos, y el servidor devuelve bloques de contenido.
+
+El ejercicio abre esta sesión con el cliente del SDK oficial de Python e inicia el servidor del curso por stdio:
+
+```python
+params = StdioServerParameters(command=sys.executable, args=[str(SERVER)],
+                               env={**os.environ, "LOG_LEVEL": "WARNING"})
+async with stdio_client(params) as (read_stream, write_stream):
+    async with ClientSession(read_stream, write_stream) as session:
+        init = await session.initialize()
+        tools = (await session.list_tools()).tools
+        result = await session.call_tool("search_course", {"query": "what is a token"})
+```
+
+El ejercicio también envuelve los dos flujos para poder imprimir los mensajes JSON-RPC en crudo de la llamada. Para una llamada a herramienta hay exactamente dos: la petición y su respuesta, emparejadas por `id`.
+
+```json
+{"method": "tools/call", "params": {"name": "search_course", "arguments": {"query": "what is a token"}},
+ "jsonrpc": "2.0", "id": 2}
+```
+
+La respuesta contiene el resultado dos veces: una como bloque de contenido `text` y otra como `structuredContent: {"result": ...}`. El SDK del servidor, `FastMCP` 1.x, declara un esquema de salida para cualquier herramienta que devuelve un string, así que también envía la copia estructurada. Los clientes que leen bloques de contenido, como hará el agente del Módulo 4 en la lección 3, usan el primero; la próxima lección muestra de dónde sale el segundo.
+
+## Ideas clave
+
+- MCP estandariza cómo los hosts conectan modelos con herramientas y datos: cada herramienta se envuelve una vez como servidor y cualquier cliente puede usarla.
+- El host es dueño del modelo y de las decisiones; los servidores solo ofrecen capacidades.
+- Las tools las usa el modelo; los resources, la aplicación; y los prompts, el usuario.
+- stdio es para un servidor local que inicia el host; Streamable HTTP, para un servidor que se ejecuta por su cuenta. Con stdio, stdout pertenece al protocolo.
+- Todo es JSON-RPC: un handshake y después `tools/list` y `tools/call`. Lee los mensajes una vez y las bibliotecas de las próximas lecciones dejan de parecer magia.
+
+## Ejercicio
+
+El ejercicio inicia el servidor del curso por stdio, lo que tardó 5.0 s incluida la indexación de los 79 fragmentos en Chroma, e imprime la sesión en cuatro partes. El handshake negoció la versión de protocolo `2025-11-25` con el servidor `course 1.30.0`, que ofrece tools, resources (sin suscripciones) y prompts. La única herramienta, `search_course`, tiene la descripción "Search course lessons using a focused semantic query." y un esquema de entrada con un solo string obligatorio, `query`. Llamarla con "what is a token" devolvió `isError: False`, un bloque de contenido `text` y 4 fuentes, la primera de Tokens and Context Windows. Por último, imprime los 2 mensajes JSON-RPC de esa llamada. Define `QUERY` para buscar otra cosa.

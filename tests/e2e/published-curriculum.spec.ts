@@ -27,7 +27,6 @@ const CURRICULUM = {
 test.describe('Published curriculum', () => {
   for (const [home, modules] of Object.entries(CURRICULUM)) {
     test(`${home} lists exactly Module 0 through Module 5 in order`, async ({ page }) => {
-      test.fail(home === '/es/'); // Spanish Module 5 is published in OpenSpec tasks 5.1 and 5.2.
       await page.goto(home);
       const items = page.getByTestId('module-list').getByRole('listitem');
       await expect(items).toHaveCount(modules.length);
@@ -40,7 +39,6 @@ test.describe('Published curriculum', () => {
   test('every published English lesson is available in Spanish with no pending or outdated notice', async ({
     page,
   }) => {
-    test.fail(); // Module 5's Spanish lessons are added in OpenSpec task 5.1.
     expect(englishLessons.length).toBeGreaterThanOrEqual(10);
     for (const slug of englishLessons) {
       const response = await page.goto(`/es/lessons/${slug}`);
