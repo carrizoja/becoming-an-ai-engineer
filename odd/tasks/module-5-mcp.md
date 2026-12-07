@@ -30,7 +30,8 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 - T13 (OpenSpec 4.4; S4) — inline — complete — course `72cda63`; assess medium/under_budget, no review
 - T14 (OpenSpec 5.1; S3-S4) — inline — complete — course `173e8d9`; review review-d6cc0e0a5bf9d835 (readability, reliability) approved and acknowledged
 - T15 (OpenSpec 5.2; S4) — inline — complete — course `173e8d9` (with 5.1, per tasks.md)
-- T16-T17 (OpenSpec 6.1-6.2; S4) — pending
+- T16 (OpenSpec 6.1; S4) — inline — complete — no code change; build, Vitest 112/112, Playwright 40/40, Pages crawl 0/900 broken
+- T17 (OpenSpec 6.2; S4) — pending (needs the course PR merged and deployed)
 
 ## Log
 
@@ -78,4 +79,6 @@ L21 (2026-12-07): Review of `173e8d9` (readability, reliability; lineage review-
 
 L22 (2026-12-07): Stop hook raised `2348779`..`3b6f71b` (12 files, 595 lines; high: security in `en/mcp-security.mdx`); user granted; four lenses; approved and acknowledged (lineage review-9b8ae126aa191cf8); risk and resilience found nothing. Suggestions, not acted on: R2-constructor-comment-without-class (already open since L19), R2-transport-cost-unexplained (same as L21 R2-001), R3-es-navigation-unasserted (no e2e check asserts the Spanish Module 5 prev/next chain), R3-e2e-port-reuse (e2e evidence for `173e8d9` came from a scratch config on port 4399; rerun under the repository config in 6.1 once port 4321 is free).
 
-Next: task 6.1 (integration checks).
+L23 (2026-12-07): "Go with 6.1". Build exit 0 (0 errors, 0 warnings); Vitest 27 files, 112 passed; Playwright 40 passed with no `test.fail()` markers left. Port 4321 was still held by the `music-course` dev server, so Playwright again ran with the scratch config on port 4399 (R3-e2e-port-reuse stays open: not rerun under the repository config). GitHub Pages build (`BASE_PATH=/becoming-an-ai-engineer`, `ASTRO_OUT_DIR` in scratch): 76 pages. Crawl of every root-relative href/src: 900 internal links, 0 broken. The crawler was validated with a probe page: it reported a missing target and a link without the base path, and accepted a valid Spanish lesson link. Spanish Module 5 pages link to `/becoming-an-ai-engineer/es/...`. Scratch build removed.
+
+Next: task 6.2 needs the course PR merged and deployed (the user's decision).
