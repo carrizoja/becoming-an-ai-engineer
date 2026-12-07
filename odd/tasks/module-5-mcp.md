@@ -27,7 +27,8 @@ S4. Treat `openspec/changes/module-5-mcp/` (proposal, design, tasks) as the impl
 - T10 (OpenSpec 4.1; S4) — inline — complete — course `123c356`; assess medium/under_budget, no review
 - T11 (OpenSpec 4.2; S4) — inline — complete — course `d66a2fb`; assess medium/under_budget, no review
 - T12 (OpenSpec 4.3; S4) — inline — complete (labs PR #6 merged, `a9bc2f5`) — course `2348779` + `3382f45` (review fixes); reviews review-ecfe30792b8bfc99, review-27fdbb14e6c5d56d (branch since main, 4 lenses), review-d2f8548399642dbb, all approved and acknowledged
-- T13-T16 (OpenSpec 4.4-6.2; S4) — pending
+- T13 (OpenSpec 4.4; S4) — inline — complete — course `72cda63`; assess medium/under_budget, no review
+- T14-T16 (OpenSpec 5.1-6.2; S4) — pending
 
 ## Log
 
@@ -65,4 +66,6 @@ L16 (2026-12-06): "Merge the labs branch". Before pushing: Module 5 tests 33 pas
 
 L17 (2026-12-06): Stop hook raised `2348779`..`c42f580` (lesson 5 fixes plus two record commits); user granted; four lenses; approved and acknowledged (lineage review-2133262054d1abf1). Advisories, not acted on: R2-server-count and R3-001 (WARNING, two lenses agree: "three server processes in all" is wrong, the auth check starts a fourth, HTTP server), R2-commented-constructor, R2-http-server-unintroduced (the Exercise paragraph never says the HTTP server starts).
 
-Next: task 4.4 (navigation e2e checks); optional one-line fix of the lesson 5 server count (a new lesson 5 edit asks for review consent again).
+L18 (2026-12-06): "Go with 4.4". Course `72cda63`, following Module 4's `cab7a6a`: the last-lesson check now opens `/lessons/mcp-security` (module link `/modules/model-context-protocol`, previous `/lessons/remote-mcp-and-typescript`, no next link) and its `test.fail()` marker is gone; the cross-module check adds `agent-guardrails` -> `what-mcp-is`. The old check failed as marked since L13 (agent-guardrails gained a next link); the new assertions pass. No separate RED run: the Module 5 pages already existed when the assertions were written. `lesson-page.spec.ts`: 4 passed; full `npm run test:e2e`: 40 passed. Remaining markers: the two Spanish checks in `published-curriculum.spec.ts` (tasks 5.1 and 5.2). Assess of `7afa7e1`..`72cda63`: medium/under_budget. The lesson 5 server-count fix (L17) was not chosen.
+
+Next: task 5.1 (Spanish translation).
