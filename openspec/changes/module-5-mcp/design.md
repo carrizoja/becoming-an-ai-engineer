@@ -37,12 +37,12 @@ The lesson 2 server exposes:
 - **Resources `lesson://index` and `lesson://{slug}`:** the index lists each lesson as `slug: title`, so a client can discover what to read; the template returns one lesson's text from the corpus, read-only. The corpus records each chunk's lesson but not its module, so the URI names the lesson only.
 - **Prompt `cite_sources`:** Module 2's numbered-sources answering instructions.
 
-The server is tested in memory with the SDK's `Client(server)`, so its tests need no subprocess or port.
+The server is tested in memory with the SDK's `create_connected_server_and_client_session(server)`, so its tests need no subprocess or port. (The v2 `Client` is not available under the `mcp<2` pin; see the spike checklist.)
 
 *Alternative considered:* a new demo server (weather, calculator). Rejected, because only the retriever lets lesson 3 compare MCP with Module 4 on numbers the learner already has.
 
 ### Show the protocol before the adapter
-Lesson 1's exercise starts the lesson 2 server over stdio with the SDK's `Client`, then prints the negotiated protocol version, server capabilities, the tool list with its JSON Schema, one `call_tool` result, and the raw JSON-RPC messages for one call. Lesson 3 then uses `langchain-mcp-adapters`, which the learner can map onto what they saw.
+Lesson 1's exercise starts the lesson 2 server over stdio with the SDK's `stdio_client` and `ClientSession`, then prints the negotiated protocol version, server capabilities, the tool list with its JSON Schema, one `call_tool` result, and the raw JSON-RPC messages for one call. Lesson 3 then uses `langchain-mcp-adapters`, which the learner can map onto what they saw.
 
 *Alternative considered:* start from `MultiServerMCPClient`. Rejected, because the handshake, the schema the model sees, and the result shape would stay hidden, and lesson 5's attacks live in exactly those messages.
 
