@@ -81,4 +81,6 @@ L22 (2026-12-07): Stop hook raised `2348779`..`3b6f71b` (12 files, 595 lines; hi
 
 L23 (2026-12-07): "Go with 6.1". Build exit 0 (0 errors, 0 warnings); Vitest 27 files, 112 passed; Playwright 40 passed with no `test.fail()` markers left. Port 4321 was still held by the `music-course` dev server, so Playwright again ran with the scratch config on port 4399 (R3-e2e-port-reuse stays open: not rerun under the repository config). GitHub Pages build (`BASE_PATH=/becoming-an-ai-engineer`, `ASTRO_OUT_DIR` in scratch): 76 pages. Crawl of every root-relative href/src: 900 internal links, 0 broken. The crawler was validated with a probe page: it reported a missing target and a link without the base path, and accepted a valid Spanish lesson link. Spanish Module 5 pages link to `/becoming-an-ai-engineer/es/...`. Scratch build removed.
 
+L24 (2026-12-07): Stop hook raised `2348779`..`53c36e8` (12 files, 602 lines; only `53c36e8` new since L22); user granted; four lenses; approved and acknowledged (lineage review-1df340f353ab474c); risk and resilience found nothing. The same four suggestions as L22, not acted on. R3-001 restates R3-e2e-port-reuse against the 6.1 tick: Playwright passed only under the scratch config on port 4399, never under the repository config for this candidate.
+
 Next: task 6.2 needs the course PR merged and deployed (the user's decision).
