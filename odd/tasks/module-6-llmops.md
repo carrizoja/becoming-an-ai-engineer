@@ -16,7 +16,7 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 ## Tasks
 
 - T1 (OpenSpec 1.1; S3-S4) — inline — done (labs 53fba7c; course: design.md spike checklist)
-- T2 (OpenSpec 2.1; S3-S4) — inline — pending
+- T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
 - T3-T9 (OpenSpec 3.1-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
@@ -35,4 +35,6 @@ Pending: the full 19-question spike run (started in the background; output `/tmp
 
 L3 (2026-12-07): T1 done. Full run, 19 questions: 3.13 s/question untraced vs 3.08 s traced (noise), answers 19/19 identical; 19 traces with agent and server search; usage on 38/38 model calls (~998 in / 82 out tokens per question); LLM cache passes 3.06/2.35/2.37 s, rows 38/57/76 (second model call never hits); CPU-only 57.9 s vs 5.8 s GPU. Docker: 892 MB image, server must bind 0.0.0.0 inside the container, published on 127.0.0.1:8765 only; Ollama in Compose (CPU) must have `nomic-embed-text` before the server starts (it indexes at startup and exits otherwise); ready 11 s, search over Streamable HTTP 29 ms, SIGTERM stop 1.2 s exit 0; logs are Rich, not JSON. design.md checklist filled; caching decision, lesson 5 Compose wording and pins updated; tasks 3.4 and proposal caching line aligned. Labs commit 53fba7c (not pushed).
 
-Next: task 2.1.
+L4 (2026-12-07): "Go with task 2.1" — e2e checks expect seven modules: course home adds "Module 6: LLMOps" linking to `/modules/llmops` (slug chosen here, noted in task 4.1), expected to fail until 4.1; published curriculum adds "Module 6: LLMOps" / "Módulo 6: LLMOps", expected to fail until 5.2. Run on port 4399 (4321 held by music-course): 40 passed, with the course-home and both curriculum checks as expected failures.
+
+Next: task 3.1.

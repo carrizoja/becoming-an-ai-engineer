@@ -12,7 +12,7 @@
 
 ## 2. Site: published curriculum
 
-- [ ] 2.1 Update the published-curriculum and course-home e2e checks for seven modules (Module 6: "LLMOps" / "LLMOps"). Mark the curriculum check as expected to fail until task 5.2, and the course-home check until task 4.1; verify `npm run test:e2e` shows them as expected failures.
+- [x] 2.1 Update the published-curriculum and course-home e2e checks for seven modules (Module 6: "LLMOps" / "LLMOps"). Mark the curriculum check as expected to fail until task 5.2, and the course-home check until task 4.1; verify `npm run test:e2e` shows them as expected failures.
 
 ## 3. Labs: Module 6 exercises (labs repository)
 
@@ -26,7 +26,7 @@
 
 ## 4. Module 6 lessons (English)
 
-- [ ] 4.1 Write the Module 6 module page and lessons 1-2 (Tracing an agent; Latency and cost), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the exercise output.
+- [ ] 4.1 Write the Module 6 module page (slug `llmops`, at `/modules/llmops`) and lessons 1-2 (Tracing an agent; Latency and cost), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the exercise output.
 - [ ] 4.2 Write lessons 3-4 (Caching; Regression evals in CI); verify the build passes and every number matches the exercise output.
 - [ ] 4.3 Write lesson 5 (Deploying the MCP server; `services: ["docker"]`); verify the build passes, every number matches the exercise output, and every Module 6 exercise link resolves in the labs repository.
 - [ ] 4.4 Update the last-lesson navigation e2e check to Module 6's last lesson, and the cross-module check from Module 5's last lesson to Module 6's first; verify `npm run test:e2e`.
