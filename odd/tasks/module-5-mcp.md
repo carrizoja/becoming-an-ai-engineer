@@ -63,4 +63,6 @@ L15 (2026-12-06): "Go with 4.3". Course `2348779`: lesson `mcp-security` (order 
 
 L16 (2026-12-06): "Merge the labs branch". Before pushing: Module 5 tests 33 passed, Module 4 18 passed, Module 2 1 passed and 3 skipped (no TypeScript typecheck in the labs repo; the TS client ran live). Pushed `feat/module-5-mcp` (15 commits ahead of `origin/main`, 0 behind), opened labs PR #6 "feat(module-05): add the MCP exercises" following PR #3's format, no CI checks configured, mergeable and clean; merged with a merge commit, `a9bc2f5`. Single PR, as for Module 4, instead of asking for a chain strategy: the user asked to merge the branch. All five `tree/main/module-05-mcp/0N-...` exercise URLs now return HTTP 200, so 4.3 is ticked. The course branch is not pushed.
 
-Next: task 4.4 (navigation e2e checks).
+L17 (2026-12-06): Stop hook raised `2348779`..`c42f580` (lesson 5 fixes plus two record commits); user granted; four lenses; approved and acknowledged (lineage review-2133262054d1abf1). Advisories, not acted on: R2-server-count and R3-001 (WARNING, two lenses agree: "three server processes in all" is wrong, the auth check starts a fourth, HTTP server), R2-commented-constructor, R2-http-server-unintroduced (the Exercise paragraph never says the HTTP server starts).
+
+Next: task 4.4 (navigation e2e checks); optional one-line fix of the lesson 5 server count (a new lesson 5 edit asks for review consent again).
