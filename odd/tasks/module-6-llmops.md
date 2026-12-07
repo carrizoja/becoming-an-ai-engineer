@@ -15,7 +15,7 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 
 ## Tasks
 
-- T1 (OpenSpec 1.1; S3-S4) — inline — pending
+- T1 (OpenSpec 1.1; S3-S4) — inline — done (labs 53fba7c; course: design.md spike checklist)
 - T2 (OpenSpec 2.1; S3-S4) — inline — pending
 - T3-T9 (OpenSpec 3.1-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
@@ -26,4 +26,13 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 
 L1 (2026-12-07): "Let's start Module 6, propose it" — topic chosen: "LLMOps (Recommended)". Change `module-6-llmops` created on branch `feat/module-6-llmops` and validated (proposal, course-catalog delta spec, design, tasks). Five lessons: tracing with OpenTelemetry and a local Phoenix; latency and cost; caching (exact and semantic); regression evals in CI; deploying the MCP server as a container. Phoenix docs checked on 2026-12-07: `phoenix serve` runs locally without an account, and the OpenInference MCP instrumentor propagates trace context from client to server. The labs repository has no CI yet, so task 3.5 adds its first workflow (Risk item 5: delivery/CI).
 
-Next: task 1.1 (spike).
+L2 (2026-12-07): "/opsx:apply" — task 1.1 in progress, nothing committed yet. Labs worktree on `feat/module-6-llmops` from `a9bc2f5`. Pins added (resolve with all existing pins; only `tenacity` 9.2.1 -> 9.1.4): `arize-phoenix==20.6.0`, `arize-phoenix-otel==0.17.3`, `openinference-instrumentation-langchain==0.1.91`, `openinference-instrumentation-mcp==2.1.9`, `langchain-community==0.4.2` (for `SQLiteCache`). Files: `module-06-llmops/spike.py` (phases in child processes), `module-06-llmops/spike_traced_server.py`. Findings from 2-question probes:
+- One trace across agent and MCP server needs three things: register tracing before importing LangChain/the adapter; in the server, rebind `mcp.server.fastmcp.server.stdio_server` to the instrumented `mcp.server.stdio.stdio_server` (FastMCP keeps the unwrapped one, so the server never extracts `traceparent`); on the client, a tool interceptor passed to `load_mcp_tools(..., tool_interceptors=[...])` that makes OpenInference's `get_current_span()` current with `trace.use_span` (the LangChain instrumentor does not set the current context, so nothing was injected). Result: one trace per question: LangGraph > model/ChatOllama > tools > search_course > retrieve. `register(verbose=False)` is required in the server: stdout is the protocol.
+- Exact LLM cache only hits the agent's first step: the MCP adapter gives each tool-result text block a fresh `"id": "lc_<uuid>"`, and langchain-core adds `"total_cost": 0` to cache hits (`chat_models.py`, "We zero out cost on cache hits"); both enter the next step's key. Design change needed for lesson 3: a cache with a normalized key, or caching tool results and embeddings.
+- `ChatOllama(num_gpu=0)` loads the model on the CPU and Ollama reuses that copy for later requests until unloaded (`keep_alive: 0`); the spike now unloads before and after. CPU-only one question about 46-64 s vs about 3.5 s on the GPU.
+- Token usage is reported on every model call (about 919 input and 97 output tokens per question in the probe); tracing added about 0.05 s per question in the 2-question probe.
+Pending: the full 19-question spike run (started in the background; output `/tmp/claude-1000/s/434821247475/scratchpad/spike-full.log` and `module-06-llmops/spike-results.json`), the Docker check, filling design.md's spike checklist, updating design.md's caching decision, and committing.
+
+L3 (2026-12-07): T1 done. Full run, 19 questions: 3.13 s/question untraced vs 3.08 s traced (noise), answers 19/19 identical; 19 traces with agent and server search; usage on 38/38 model calls (~998 in / 82 out tokens per question); LLM cache passes 3.06/2.35/2.37 s, rows 38/57/76 (second model call never hits); CPU-only 57.9 s vs 5.8 s GPU. Docker: 892 MB image, server must bind 0.0.0.0 inside the container, published on 127.0.0.1:8765 only; Ollama in Compose (CPU) must have `nomic-embed-text` before the server starts (it indexes at startup and exits otherwise); ready 11 s, search over Streamable HTTP 29 ms, SIGTERM stop 1.2 s exit 0; logs are Rich, not JSON. design.md checklist filled; caching decision, lesson 5 Compose wording and pins updated; tasks 3.4 and proposal caching line aligned. Labs commit 53fba7c (not pushed).
+
+Next: task 2.1.

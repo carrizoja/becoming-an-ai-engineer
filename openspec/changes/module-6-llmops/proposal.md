@@ -9,7 +9,7 @@ Modules 2-5 built and measured a retriever, an agent, and an MCP server, but onl
 - Publish **Module 6: LLMOps**, five lessons in English and Spanish:
   1. Tracing an agent: OpenTelemetry spans for the agent, its model calls, and its MCP tool call, viewed in a local Phoenix server, with one trace that crosses from the agent into the MCP server.
   2. Latency and cost: per-question token counts, p50 and p95 latency, time to first token, where the time goes (model, retrieval, transport), and what the same run would cost on hosted models, priced from a pinned price table.
-  3. Caching: an exact cache for model calls and embeddings, measured for hit rate and time saved on a repeated run, and a semantic cache shown with the wrong answers it can return.
+  3. Caching: an exact cache, first on model calls (where an agent's changing conversation defeats it) and then on answers and embeddings, measured for hit rate and time saved on a repeated run, and a semantic cache shown with the wrong answers it can return.
   4. Regression evals in CI: Module 2's and Module 4's metrics turned into a gate with a committed baseline and tolerances, deterministic tests with a scripted model in GitHub Actions, and the live gate run locally before merging.
   5. Deploying the MCP server: a container image, Docker Compose with Ollama, configuration through environment variables, a health check, structured logs, graceful shutdown, and a versioned image that can be rolled back.
 - In the labs repository (`carrizoja/becoming-an-ai-engineer-labs`):

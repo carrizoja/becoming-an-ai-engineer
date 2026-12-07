@@ -2,7 +2,7 @@
 
 ## 1. Spike
 
-- [ ] 1.1 Spike in the labs repository against local Ollama. Fill in the "Spike checklist" section of `design.md`:
+- [x] 1.1 Spike in the labs repository against local Ollama. Fill in the "Spike checklist" section of `design.md`:
   - Pin `arize-phoenix`, `openinference-instrumentation-langchain`, `openinference-instrumentation-mcp`, and the OpenTelemetry packages they need, together with Module 4's and Module 5's pins; confirm `uv sync` resolves them.
   - Confirm one question to Module 4's `create_agent` agent, with `search_course` loaded from Module 5's server over stdio, produces one trace in a local Phoenix that contains the agent, the model calls, the tool call, and the server's search; record whether the MCP context propagation works across the stdio boundary.
   - Measure the 19 questions with tracing off and on; record time per question for both, and whether token usage metadata is available from `langchain-ollama`.
@@ -19,7 +19,7 @@
 - [ ] 3.1 Add `module-06-llmops` with its bootstrap module (importing Module 2's `rag`, Module 4's agent code, and Module 5's course server) and shared tracing setup, with tests; verify the tests pass and Module 5's tests still pass.
 - [ ] 3.2 Add exercise `01-tracing`: one traced question across the agent and the MCP server; verify it exits 0, prints the span tree with durations, and stops Phoenix and the server at the end.
 - [ ] 3.3 Add exercise `02-latency-and-cost`: the 19 questions with token counts, p50 and p95 latency, time to first token, the time breakdown, tracing overhead, and the priced cost; verify it exits 0 and saves `results.json`.
-- [ ] 3.4 Add exercise `03-caching`: the exact cache on two runs and the semantic cache's wrong hit; verify it exits 0, the second run's answers equal the first's, and the wrong hit is printed with its similarity.
+- [ ] 3.4 Add exercise `03-caching`: LangChain's model cache hitting only the first model call (and why, from the cache keys), the exact answer cache and embedding cache on two runs, and the semantic cache's wrong hit; verify it exits 0, the second run's answers equal the first's, and the wrong hit is printed with its similarity.
 - [ ] 3.5 Add exercise `04-regression-gate` with `baseline.json`, the gate script, the deterministic tests, and `.github/workflows/` running them; verify the gate passes on the baseline, fails on the injected regression, and the workflow passes on a labs pull request.
 - [ ] 3.6 Add exercise `05-deploying-the-server`: the Dockerfile, the Compose file, the health check, JSON logs, graceful shutdown, and the tagged deploy and rollback; verify it exits 0, the server is reachable only on `127.0.0.1`, and every container it started is stopped at the end.
 - [ ] 3.7 Update the labs README: the Module 6 setup, pinned versions, how to run Phoenix, Docker, and the gate, and the LLMOps coverage-matrix rows; verify every link resolves to an existing folder.

@@ -37,7 +37,7 @@ Lesson 2 runs the 19 questions once with tracing on and reports, per question an
 *Alternative considered:* timing with `time.perf_counter` only. Rejected, because the spans already hold the breakdown, and the lesson should reuse lesson 1's instrumentation.
 
 ### Caching, exact and semantic
-Lesson 3 adds an exact cache to the model calls (LangChain's SQLite cache) and to embeddings, runs the 19 questions twice, and reports the hit rate, time per question, and that the answers are identical. It then builds a small semantic cache (embedding similarity over past questions) and shows it returning a cached answer for a question that is similar but different, with the similarity threshold that caused it.
+Lesson 3 adds LangChain's SQLite cache to the model calls, runs the 19 questions three times, and shows from the cache table why it saves less than expected: only the agent's first model call hits. The second call's key holds the whole conversation, and two fields in it change between runs (the MCP adapter gives each tool-result block a fresh `lc_<uuid>` id, and langchain-core adds `"total_cost": 0` to messages served from the cache). The lesson then caches at the layers that are stable: an exact cache keyed on the normalized question that stores the final answer, plus the embeddings of the query. It reports the hit rate, time per question, and that the answers are identical. It then builds a small semantic cache (embedding similarity over past questions) and shows it returning a cached answer for a question that is similar but different, with the similarity threshold that caused it.
 
 *Alternative considered:* only the exact cache. Rejected, because the semantic cache's failure mode is the lesson's point: caching trades freshness and correctness for speed.
 
@@ -50,14 +50,14 @@ The exercise injects a regression (a degraded tool description, as Module 4 show
 *Alternative considered:* running Ollama inside GitHub Actions. Rejected for the default path: CPU runners make `llama3.1:8b` too slow for a pull-request check. The spike measures it once and the lesson reports the number.
 
 ### Deploying the MCP server as a container
-Lesson 5 packages Module 5's course server in a Docker image and runs it with Docker Compose next to Ollama: configuration through environment variables (`TRANSPORT`, `PORT`, `AUTH_TOKEN`, `LOG_LEVEL`), a health check, JSON logs on stdout, graceful shutdown on SIGTERM, a non-root user, and the port published on `127.0.0.1` only. Images are tagged with a version; the exercise deploys a second tag and rolls back to the first. The lesson explains what a cloud deployment adds (TLS, OAuth, scaling, secrets management) without doing it.
+Lesson 5 packages Module 5's course server in a Docker image and runs it with Docker Compose next to an Ollama container (CPU; it only embeds queries) that pulls `nomic-embed-text` before the server starts: configuration through environment variables (`TRANSPORT`, `PORT`, `AUTH_TOKEN`, `LOG_LEVEL`), a health check, JSON logs on stdout, graceful shutdown on SIGTERM, a non-root user, and the port published on `127.0.0.1` only. Images are tagged with a version; the exercise deploys a second tag and rolls back to the first. The lesson explains what a cloud deployment adds (TLS, OAuth, scaling, secrets management) without doing it.
 
 The server's code changes only where deployment needs it (for example, a health endpoint and JSON logging), and Module 5's exercises keep working unchanged.
 
 *Alternative considered:* deploying to a free cloud tier. Rejected, because it needs an account and exposes the server beyond `localhost`.
 
 ### Pinned versions
-Chosen at the spike with Module 4's and Module 5's pins: `arize-phoenix`, `openinference-instrumentation-langchain`, `openinference-instrumentation-mcp`, and the OpenTelemetry SDK they require. The labs README lists them all.
+Chosen at the spike with Module 4's and Module 5's pins: `arize-phoenix==20.6.0`, `arize-phoenix-otel==0.17.3`, `openinference-instrumentation-langchain==0.1.91`, `openinference-instrumentation-mcp==2.1.9`, and `langchain-community==0.4.2` (for `SQLiteCache`); they resolve OpenTelemetry API/SDK 1.45.3. The labs README lists them all.
 
 ## Risks / Trade-offs
 
@@ -75,4 +75,12 @@ None for the site. The labs repository gains its first CI workflow; to roll back
 
 ## Spike checklist (task 1.1)
 
-To be filled in by task 1.1.
+Run on 2026-12-07 with `module-06-llmops/spike.py` in the labs repository (llama3.1:8b, temperature 0, GTX 1080 Ti, 19 questions; results in `module-06-llmops/spike-results.json`).
+
+- **Pins.** The five pins above install with all existing pins; the lock changes only `tenacity` (9.2.1 to 9.1.4). Python 3.14.
+- **One trace across the stdio boundary: yes, with three steps the lesson must show.** (1) Register tracing (`phoenix.otel.register(auto_instrument=True)`) before importing LangChain or the MCP adapter: the instrumentors replace functions on their modules, and a module that already imported a function by name keeps the original. (2) In the server, FastMCP imports `stdio_server` that way, so the server never reads the client's `traceparent`; the server rebinds `mcp.server.fastmcp.server.stdio_server` to the instrumented `mcp.server.stdio.stdio_server`. (3) The LangChain instrumentor records spans through callbacks but does not make them current, so the client injects no context; a tool interceptor passed to `load_mcp_tools(..., tool_interceptors=[...])` makes OpenInference's `get_current_span()` current with `trace.use_span`. The server registers with `verbose=False`, because stdout is the protocol. Result: 19 traces for 19 questions, each `LangGraph > model > ChatOllama`, `tools > search_course > retrieve`, `model > ChatOllama`. In the first trace: 3.61 s total, model calls 0.80 s and 2.74 s, the tool call 36 ms, of which the server's search is 28 ms.
+- **Tracing overhead.** 3.13 s per question untraced against 3.08 s traced: within run-to-run noise. Answers identical, 19/19. Latency spread untraced: p50 3.25 s, p95 4.1 s, max 5.8 s.
+- **Token usage.** Ollama reports usage on all 38 model calls (2 per question): about 998 input and 82 output tokens per question.
+- **Exact LLM cache.** Three passes: 3.06, 2.35, 2.37 s per question; cache rows 38, 57, 76 (every pass after the first adds 19 new keys, so the second model call never hits); answers identical 19/19. Cause, from the cache keys: the tool-result block's fresh `lc_<uuid>` id and the `total_cost` field langchain-core adds on hits. Design updated above.
+- **CPU-only.** One question: 57.9 s on the CPU (`num_gpu=0`) against 5.8 s on the GPU. Ollama keeps serving a model from the CPU after such a request until it is unloaded (`keep_alive: 0`); the exercise unloads it before and after.
+- **Course server in Docker.** `python:3.12-slim` with `mcp`, `chromadb`, `litellm`, `python-dotenv` pinned: 892 MB, 48 s build. Inside a container the server must bind `0.0.0.0` (its fixed `HOST = "127.0.0.1"` is unreachable through a published port), and Compose publishes `127.0.0.1:8765:8765`, so only the host's loopback listens. Ollama in Compose on CPU: pulling `nomic-embed-text` took 8 s; the server indexes the corpus at startup and exits if the model is missing, so the lesson's Compose file needs the pull before the server and a restart policy. Ready 11 s after start; `search_course` over Streamable HTTP from the host in 29 ms; `docker stop` (SIGTERM) took 1.2 s with exit code 0. Logs are the SDK's Rich format, not JSON: JSON logging is a server change for lesson 5.
