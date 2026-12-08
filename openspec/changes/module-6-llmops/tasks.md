@@ -28,7 +28,7 @@
 
 - [x] 4.1 Write the Module 6 module page (slug `llmops`, at `/modules/llmops`) and lessons 1-2 (Tracing an agent; Latency and cost), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the exercise output.
 - [x] 4.2 Write lessons 3-4 (Caching; Regression evals in CI); verify the build passes and every number matches the exercise output.
-- [ ] 4.3 Write lesson 5 (Deploying the MCP server; `services: ["docker"]`); verify the build passes, every number matches the exercise output, and every Module 6 exercise link resolves in the labs repository.
+- [x] 4.3 Write lesson 5 (Deploying the MCP server; `services: ["docker"]`); verify the build passes, every number matches the exercise output, and every Module 6 exercise link resolves in the labs repository.
 - [x] 4.4 Update the last-lesson navigation e2e check to Module 6's last lesson, and the cross-module check from Module 5's last lesson to Module 6's first; verify `npm run test:e2e`.
 
 ## 5. Translation
@@ -38,8 +38,8 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run the build, Vitest, and Playwright suites, and crawl the GitHub Pages base-path build for broken internal links; verify all pass and 0 links are broken.
-- [ ] 6.2 After merge and deploy, open Module 6 on the live site in English and Spanish; confirm every lesson loads with no translation notice and every exercise link resolves.
+- [x] 6.1 Run the build, Vitest, and Playwright suites, and crawl the GitHub Pages base-path build for broken internal links; verify all pass and 0 links are broken.
+- [x] 6.2 After merge and deploy, open Module 6 on the live site in English and Spanish; confirm every lesson loads with no translation notice and every exercise link resolves.
 
 ## Workflow follow-up
 
