@@ -18,7 +18,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T1 (OpenSpec 1.1; S3-S4) — inline — done: labs 00cab3c (see L3)
 - T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
 - T3 (OpenSpec 3.1; S3-S4) — inline — done: labs 867ce16 (see L5)
-- T4 (OpenSpec 3.2; S3-S4) — inline — pending
+- T4 (OpenSpec 3.2; S3-S4) — inline — done: labs 6b99633 (see L6)
 - T5 (OpenSpec 3.3; S3-S4) — inline — pending
 - T6 (OpenSpec 3.4; S3-S4) — inline — pending
 - T7 (OpenSpec 3.5; S3-S4) — inline — pending
@@ -74,4 +74,33 @@ L5 (2026-12-08): "Go ahead with task 3.1" — T3, labs 867ce16:
 - Risk: none. New files only; Module 6's gate is loaded, not changed.
 - CI does not run Module 7's tests yet; that is task 3.7.
 
-Next: T4 (OpenSpec 3.2, exercise `01-when-to-fine-tune`).
+L6 (2026-12-08): "Go ahead with task 3.2" — T4:
+- `module-07-fine-tuning/evaluation.py` (shared with exercise 04):
+  - `retrieve` (the 79 chunks into in-memory Chroma, top 4 per question);
+  - `format_checks`;
+  - `evaluate` (answer, time, Module 2 `assess` per question);
+  - `summarize` (faithful/judged, cited answers, wrong, mixed, and correct refusals, citation-first answers, answers within three sentences, seconds per answer).
+- `models.missing_ollama_models`.
+- `01-when-to-fine-tune/when_to_fine_tune.py`:
+  - qwen2.5:1.5b and llama3.1:8b through Module 2's `generate`; the judge is set to llama3.1:8b;
+  - exits 1 with `ollama pull` lines or "Ollama is not running";
+  - writes `results.json` with a summary and per-question rows for each model.
+- Live run: exit 0, 5 min 0 s.
+
+  | | qwen2.5:1.5b | llama3.1:8b |
+  |---|---|---|
+  | Faithful | 12/15 | 16/18 |
+  | Cited answers | 15/18 | 18/18 |
+  | Wrong refusals | 3 | 0 |
+  | Mixed refusals | 4 | 0 |
+  | Correct refusals | 1/1 | 1/1 |
+  | Starts with a citation | 18 | 0 |
+  | Within three sentences | 5/19 | 19/19 |
+  | Seconds per answer | 1.12 | 2.35 |
+
+  This matches the spike's gap.
+- Bug found in the first output: refused answers that also cite were counted as cited answers (18/18). A RED test ("5/6" vs "4/6") pinned it; the fix excludes answers containing NOT_IN_SOURCES. Summaries were recomputed from the recorded rows (answers unchanged).
+- Checks: RED on both new test files (missing module and file), then GREEN 28 passed, 1 skipped. CI-like isolated env: 27 passed, 2 skipped. Module 6: 48 passed.
+- Risk: none (new files; one new function in models.py).
+
+Next: T5 (OpenSpec 3.3, exercise `02-training-set`).
