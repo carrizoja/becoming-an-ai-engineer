@@ -165,6 +165,10 @@ export function getLessonPath(slug: string, locale: Locale = 'en'): string {
   return withBase(locale === 'en' ? `/lessons/${slug}` : `/${locale}/lessons/${slug}`);
 }
 
+export function getProgressPath(locale: Locale = 'en'): string {
+  return withBase(locale === 'en' ? '/progress' : `/${locale}/progress`);
+}
+
 export function getPublishedModules<TEntry extends RawCollectionEntry<ModuleFrontmatter>>(
   entries: readonly TEntry[],
   locale: Locale = 'en'

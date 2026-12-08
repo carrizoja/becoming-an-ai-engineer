@@ -84,6 +84,9 @@ const pageTitle = `${modulePrefix} ${module.number}: ${module.title} | ${siteTit
               </a>
             </h3>
             <p class="mt-1 text-sm text-muted">{formatReadingTime(lesson.readingTime, locale)}</p>
+            <p data-progress-lesson={lesson.slug} hidden class="mt-1 text-sm font-semibold text-accent">
+              <span aria-hidden="true">✓ </span>{ui.progressCompletedMark}
+            </p>
             <p class="mt-2 max-w-2xl text-base text-muted">{lesson.summary}</p>
           </li>
         ))
@@ -91,3 +94,9 @@ const pageTitle = `${modulePrefix} ${module.number}: ${module.title} | ${siteTit
     </ol>
   </section>
 </BaseLayout>
+
+<script>
+  import { startProgressMarks } from '../lib/progress/marks';
+
+  startProgressMarks();
+</script>
