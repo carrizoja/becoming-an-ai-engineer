@@ -22,7 +22,7 @@ S4. Treat `openspec/changes/learner-progress-dashboard/` (proposal, spec delta, 
 - T5 (OpenSpec 3.2; S4) — inline — done (see L7)
 - T6 (OpenSpec 4.1; S1, S4) — inline — done (see L8)
 - T7 (OpenSpec 5.1; S4) — inline — done (see L9)
-- T8 (OpenSpec 5.2; S4) — inline — pending
+- T8 (OpenSpec 5.2; S4) — inline — done (see L12)
 
 ## Log
 
@@ -94,4 +94,19 @@ L9 (2026-12-08): "Go with 5.1" — T7, on 23396d5:
 
 L10 (2026-12-08): "Push and open the PR" — pushed `feat/learner-progress-dashboard` (8 commits, 32 files, +2,009/-11) and opened PR #19 as one PR, as asked (over the ~400-line slice size; commits are the review slices).
 
-Next: T8 (OpenSpec 5.2) after the user merges PR #19 and the Pages deploy finishes.
+L11 (2026-12-08): "There is a error with the deploy" (screenshot of a failed "Build with Jekyll" job).
+- PR #19 merged as 666eb2b, and the Astro "Deploy to GitHub Pages" run succeeded. The failure was the legacy "pages build and deployment" run: Pages was set to deploy from a branch (main, /, `build_type: legacy`), so GitHub also ran Jekyll on the repo source on every push. Jekyll cannot read the front matter of the new `src/pages/es/progress.astro`, a lone import line, as YAML.
+- The user answered "Yes, go ahead": set `build_type=workflow` with `gh api -X PUT .../pages`, and read it back.
+- Re-ran Deploy run 48106802823: success, and no legacy run started. Live `/`, `/progress/`, and `/es/progress/` return 200.
+
+L12 (2026-12-08): "Go ahead" — T8, live site with a fresh browser (Playwright script, not committed):
+- English: marked What an LLM Is complete, and it persisted after reload. The module page shows ✓ on lesson 1 only, the course home shows "1 of 5 lessons completed", and the header link opens the dashboard with 1 done and "Continue: Tokens and Context Windows" pointing to the base-path URL.
+- Spanish: marked Tokens complete. The Spanish module page shows ✓ on lessons 1 and 2 (progress shared across languages), the course home shows "2 de 5 lecciones completadas", and the dashboard shows 2.
+- Reset with the dialog brought the dashboard to 0 and the English home to "0 of 5"; the storage key was removed.
+- Network: 132 requests, all to carrizoja.github.io; none contained the storage key.
+- All 8 tasks done. Next: archive the change and sync the learner-progress spec.
+
+L13 (2026-12-08): "Yes, archive it":
+- Created main spec `openspec/specs/learner-progress/spec.md` from the delta (new capability: 4 requirements, 14 scenarios, identical headings). `openspec validate --specs`: 5 passed.
+- Moved the change to `openspec/changes/archive/2026-12-08-learner-progress-dashboard/`.
+- Feature complete.
