@@ -17,7 +17,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 
 - T1 (OpenSpec 1.1; S3-S4) — inline — done: labs 00cab3c (see L3)
 - T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
-- T3 (OpenSpec 3.1; S3-S4) — inline — pending
+- T3 (OpenSpec 3.1; S3-S4) — inline — done: labs 867ce16 (see L5)
 - T4 (OpenSpec 3.2; S3-S4) — inline — pending
 - T5 (OpenSpec 3.3; S3-S4) — inline — pending
 - T6 (OpenSpec 3.4; S3-S4) — inline — pending
@@ -53,4 +53,25 @@ L4 (2026-12-08): "Go ahead with task 2.1" — T2:
   - With the markers in place, `npm run test:e2e` gives 60 passed, the 3 counted as expected failures.
 - Risk: none (tests only).
 
-Next: T3 (OpenSpec 3.1, labs `module-07-fine-tuning` bootstrap and shared model loading).
+L5 (2026-12-08): "Go ahead with task 3.1" — T3, labs 867ce16:
+- `module-07-fine-tuning/bootstrap.py`:
+  - puts Module 2 on the path; `load_module2_evaluation()`;
+  - `load_gate()` loads Module 6's `regression_gate`. It gives the gate's own `import bootstrap` Module 6's bootstrap, then restores Module 7's and the path.
+- `module-07-fine-tuning/models.py`:
+  - the spike's choices: `BASE_MODEL`, `OLLAMA_BASE_MODEL`, `TEACHER`/`JUDGE` llama3.1:8b, `LORA_SETTINGS` r16/alpha32 on all 7 projections;
+  - `check_settings`: fp32 or nf4, cuda or cpu, no nf4 on cpu. fp16 is left out because it was slower with no memory saving;
+  - `gpu_problem`: explains no GPU, or a build without the GPU's architecture (the cu128-on-sm_61 case), and points to cu126;
+  - `loaded_ollama_models`/`unload_ollama_models`, because a loaded Ollama model makes training run out of memory;
+  - `prompt_text`: Module 2's `build_messages` in the base model's chat template, used by both training and evaluation;
+  - `load_settings`/`load_model`, with an optional adapter and `use_kernels=False`; `generate_answer` with greedy decoding; `peak_memory_gb`.
+  - torch, transformers, and peft are imported lazily, because CI does not install the fine-tuning group.
+- Checks:
+  - RED: both test files failed with "No module named 'bootstrap'" / "'models'". GREEN: 18 passed, 1 skipped (GPU test).
+  - `RUN_GPU_TESTS=1`: the GPU test passed (fp32 load, two identical greedy answers, peak memory over 1 GB).
+  - CI-like `uv run --isolated --locked` (torch absent): 17 passed, 2 skipped.
+  - Module 6: 48 passed.
+  - ruff is not installed in the labs environment, so no lint was run.
+- Risk: none. New files only; Module 6's gate is loaded, not changed.
+- CI does not run Module 7's tests yet; that is task 3.7.
+
+Next: T4 (OpenSpec 3.2, exercise `01-when-to-fine-tune`).

@@ -18,7 +18,7 @@
 
 ## 3. Labs: Module 7 exercises (labs repository)
 
-- [ ] 3.1 Add `module-07-fine-tuning` with its bootstrap module (importing Module 2's `rag` and Module 6's gate) and shared model-loading code, with tests; verify the tests pass and Module 6's tests still pass.
+- [x] 3.1 Add `module-07-fine-tuning` with its bootstrap module (importing Module 2's `rag` and Module 6's gate) and shared model-loading code, with tests; verify the tests pass and Module 6's tests still pass.
 - [ ] 3.2 Add exercise `01-when-to-fine-tune`: the base model and `llama3.1:8b` on the 19 questions with Module 2's pipeline; verify it exits 0 and saves `results.json` with faithfulness, citation, refusal, and time per question for both.
 - [ ] 3.3 Add exercise `02-training-set`: generate the pairs from the 79 chunks with `llama3.1:8b`, add unanswerable pairs, apply the chat template, deduplicate, split by chunk, and run the contamination check; commit the set with its generation settings; add a deterministic test that a planted copy of an evaluation question is dropped; verify the exercise exits 0 and prints the counts at each step.
 - [ ] 3.4 Add exercise `03-lora`: train the adapter, save the loss curves, show overfitting, and keep the best checkpoint; commit the adapter; verify it exits 0, reports trainable parameters, peak memory, and time, and that the kept checkpoint has the lowest validation loss.
