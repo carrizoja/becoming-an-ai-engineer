@@ -105,3 +105,8 @@ L12 (2026-12-08): "Go ahead" — T8, live site with a fresh browser (Playwright 
 - Reset with the dialog brought the dashboard to 0 and the English home to "0 of 5"; the storage key was removed.
 - Network: 132 requests, all to carrizoja.github.io; none contained the storage key.
 - All 8 tasks done. Next: archive the change and sync the learner-progress spec.
+
+L13 (2026-12-08): "Yes, archive it":
+- Created main spec `openspec/specs/learner-progress/spec.md` from the delta (new capability: 4 requirements, 14 scenarios, identical headings). `openspec validate --specs`: 5 passed.
+- Moved the change to `openspec/changes/archive/2026-12-08-learner-progress-dashboard/`.
+- Feature complete.
