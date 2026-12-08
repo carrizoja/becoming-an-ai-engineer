@@ -24,7 +24,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs cc207cb, b09f60f; CI passed on labs PR #7 (see L9-L10)
 - T8 (OpenSpec 3.6; S3-S4) — inline — done: labs abf91a6, 9049d37 (see L11)
 - T9 (OpenSpec 3.7; S3-S4) — inline — done (see L12)
-- T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
+- T10 (OpenSpec 4.1; S3-S4) — inline — done (see L13)
+- T11-T13 (OpenSpec 4.2-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
 
@@ -59,4 +60,6 @@ L11 (2026-12-07): "Go with 3.6" — labs `module-06-llmops/05-deploying-the-serv
 
 L12 (2026-12-08): CI run 47974730557 on 3.6's commits passed. "Go with 3.7" — labs README: section 8 "Module 6 setup: LLMOps" (pins table, Phoenix ports 6006/4317 and `KEEP_PHOENIX`, run-time table per exercise, GPU-memory note with `api/ps`, gate commands, Docker by hand with the variables table), new "Continuous integration" section, five coverage-matrix rows, layout block for `module-06-llmops/` and `.github/workflows/`. Every relative link resolves (0 broken). Checked: exercise 01 took 37.5 s (README says about 40 s); the by-hand Docker commands work (build, `up -d`, `/health` 200 with ollama ok, `down`, 0 containers). Labs commit pushed to draft PR #7.
 
-Next: task 4.1 (English module page and lessons 1-2). Workflow follow-up: merge the labs branch before ticking 4.3.
+L13 (2026-12-08): "Go with 4.1" — `src/content/modules/en/llmops.mdx` (number 6, "LLMOps") and lessons `tracing-an-agent` (order 1) and `latency-and-cost` (order 2), exercises declared with `languages: ["python"]`. Numbers from labs `01-tracing/results.json` (server start-up 9.9 s, 3.4 s, 8 spans, tree as `format_tree` prints it) and `02-latency-and-cost/results.json` (2 model calls each, 997.9/82.1 tokens, p50 2.87 s, p95 3.71 s, first token 1.53/1.67 s, 97.9/0.9/0.3/1.0% shares, tracing 2.58 -> 2.67 s with 19/19 equal answers, $42.24/$844.89/$3,379.58 a month at 300,000 questions, prices checked 2026-12-07). Checked in the installed package that the MCP instrumentor injects the trace context into `params._meta`. e2e: course-home `test.fail` removed (passes); the two curriculum list checks passed unexpectedly (Spanish falls back and "LLMOps" is the same title), so their marker was removed; the Spanish-availability check is now expected to fail until 5.2, and the last-lesson check until 4.4. Build: 82 pages; unit tests 112 passed; e2e on port 4399: 40 passed (with the two expected failures).
+
+Next: task 4.2 (lessons 3-4). Workflow follow-up: merge the labs branch before ticking 4.3.
