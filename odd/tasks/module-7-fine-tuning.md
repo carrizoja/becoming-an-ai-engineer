@@ -21,7 +21,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T4 (OpenSpec 3.2; S3-S4) — inline — done: labs 6b99633 (see L6)
 - T5 (OpenSpec 3.3; S3-S4) — delegated (Copilot CLI, user request) — done: labs 9c32bef (see L7)
 - T6 (OpenSpec 3.4; S3-S4) — inline — done: labs 276817c (see L8)
-- T7 (OpenSpec 3.5; S3-S4) — inline — pending
+- T7 (OpenSpec 3.5; S3-S4) — inline — done: labs 5b1d068 (see L9)
 - T8 (OpenSpec 3.6; S3-S4) — inline — pending
 - T9 (OpenSpec 3.7; S3-S4) — inline — pending
 - T10 (OpenSpec 4.1; S3-S4) — inline — pending
@@ -155,4 +155,44 @@ L8 (2026-12-08): "Yes, go ahaed." (train on the set as it is, 13/166 refusals) �
 - Checks: RED (missing exercise; fp16 rejected; prompt with the answer), then GREEN: 47 passed, 1 skipped.
 - Risk: none. New files, plus a widened `check_settings` whose existing cases are still tested.
 
-Next: T7 (OpenSpec 3.5, exercise `04-evaluating`).
+L9 (2026-12-08): "Go ahead with task 3.5" — T7, labs 5b1d068:
+- `04-evaluating/evaluating.py`:
+  - The base model (adapter off) and the adapter generate on the GPU first, in fp32 with greedy decoding; the GPU is then freed, and llama3.1:8b answers and judges.
+  - Module 6's `score` plus `format_rate` (new in `evaluation.py`, with `score_answers`).
+  - `baseline.json` comes from the adapter's scores, with Module 6's tolerances plus format 0.1.
+  - The `check` subcommand runs Module 6's `report`/`compare` against Module 7's baseline and needs no model.
+  - 10 general prompts are judged side by side twice with the order swapped; a model wins only when both orders agree.
+  - Format-leak detection uses a stricter citation pattern, because Module 2's `cited_numbers` counts `list[0]` (a bug caught by a test).
+  - Also writes `outputs-base.json`, `outputs-adapter.json`, and `results.json`.
+- Live run: exit 0, 9 min 4 s, peak 6.43 GB.
+
+  | | base | adapter | llama3.1:8b |
+  |---|---|---|---|
+  | Faithful | 5/9 | 9/15 | 16/17 |
+  | Cited answers | 9/18 | 16/18 | 18/18 |
+  | Wrong refusals | 9 | 2 | 0 |
+  | Mixed refusals | 5 | 0 | 0 |
+  | Correct refusals | 1/1 | 1/1 | 1/1 |
+  | Starts with a citation | 4 | 0 | 0 |
+  | Within three sentences | 15/19 | 13/19 | 19/19 |
+  | format_rate | 0.6842 | 0.6842 | 1.0 |
+  | Recall@5 | 0.7222 | 0.7222 | 0.7222 |
+  | Seconds per answer | 1.3 | 4.15 | 2.36 |
+
+  - Retrieval is identical across the three models.
+  - The gate passes on the adapter's run and fails on the base model's run (cited_answer_rate 0.5000 < 0.8333 - 0.06).
+  - General prompts: adapter wins 1, base wins 3, ties 6; no task-format leaks in either model.
+- Findings for lesson 4:
+  - The adapter fixed refusals and citations (wrong refusals 9 → 2, mixed refusals 5 → 0, starts with a citation 4 → 0, cited answers 9/18 → 16/18).
+  - It did not reach llama3.1:8b's faithfulness (60% vs 94%).
+  - Its answers are longer (69 words on average vs 50 for the teacher and 29 for the base model), so 6/19 run past three sentences and answers take 4.15 s. The lowest-validation-loss checkpoint (step 50, about 0.67 epoch) may not have learned brevity yet.
+  - The fp32 transformers base model behaves worse than the Ollama Q4 `qwen2.5:1.5b` in exercise 01 (5/9 vs 12/15 faithful, 9 vs 3 wrong refusals), with the same prompt but a different runtime and decoding stack.
+  - With the 13 refusal examples, the 1 unanswerable question is still refused, and wrong refusals fell, so under-training refusals did not show here.
+- Checks:
+  - RED: missing file; `score_answers`/`format_rate` missing.
+  - Fixed two inverted expectations in the side-by-side test (the test's error).
+  - GREEN: 62 passed, 1 skipped; isolated env 61 passed, 2 skipped.
+  - `check` CLI: adapter exit 0, base exit 1, also without torch. A test pins this on the committed outputs. Module 6: 48 passed.
+- Risk: none. New files, plus additions to `evaluation.py` (summarize gains `format_rate`; existing tests pass).
+
+Next: T8 (OpenSpec 3.6, exercise `05-serving`).
