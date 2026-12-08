@@ -26,12 +26,12 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T9 (OpenSpec 3.7; S3-S4) — inline — done (see L12)
 - T10 (OpenSpec 4.1; S3-S4) — inline — done (see L13)
 - T11 (OpenSpec 4.2; S3-S4) — inline — done (see L14)
-- T12 (OpenSpec 4.3; S3-S4) — inline — written, blocked on the labs merge (see L15)
+- T12 (OpenSpec 4.3; S3-S4) — inline — done (see L15, L21)
 - T13 (OpenSpec 4.4; S3-S4) — inline — done (see L16)
 - T14 (OpenSpec 5.1; S3-S4) — inline — done (see L17)
 - T15 (OpenSpec 5.2; S3-S4) — inline — done (see L18)
 - T16 (OpenSpec 6.1; S3-S4) — inline — done (see L19)
-- T17 (OpenSpec 6.2; S3-S4) — inline — pending
+- T17 (OpenSpec 6.2; S3-S4) — inline — done (see L20-L21)
 
 ## Log
 
@@ -80,4 +80,6 @@ L19 (2026-12-08): user: "merged". Checked: course PR #16 merged (df1f380, head 7
 
 L20 (2026-12-08): Pages deploy run 47996808295 (df1f380) succeeded. 6.2 partial on the live site: the Module 6 page and all five lessons return 200 in English and Spanish (12 pages) with no pending or outdated notice and the expected titles. Exercise links still return 404 because labs PR #7 is not merged, so 6.2 (and 4.3) stay unticked. Records are on local branch `chore/module-6-llmops-close` (from origin/main), not pushed.
 
-Next: user merges labs PR #7; then recheck the five exercise links on labs main and tick 4.3 and 6.2.
+L21 (2026-12-08): user: "merged now, check again". Labs PR #7 merged at 2026-12-08T14:24:43Z (fecf901). All five exercise links (`tree/main/module-06-llmops/01-tracing` through `05-deploying-the-server`), shared by the English and Spanish lessons, return 200 on labs main. 4.3 and 6.2 ticked; all 17 tasks done.
+
+Next: push `chore/module-6-llmops-close` and open its PR (user's decision); then archive the OpenSpec change and sync its spec.
