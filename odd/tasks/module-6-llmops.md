@@ -22,7 +22,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T5 (OpenSpec 3.3; S3-S4) — inline — done (see L7)
 - T6 (OpenSpec 3.4; S3-S4) — inline — done (see L8)
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs cc207cb, b09f60f; CI passed on labs PR #7 (see L9-L10)
-- T8-T9 (OpenSpec 3.6-3.7; S3-S4) — inline — pending
+- T8 (OpenSpec 3.6; S3-S4) — inline — done: labs abf91a6, 9049d37 (see L11)
+- T9 (OpenSpec 3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
@@ -54,4 +55,6 @@ L9 (2026-12-07): "Go with 3.5" — labs `module-06-llmops/04-regression-gate/` (
 
 L10 (2026-12-07): user chose "Push and open draft PR". Labs pushed; draft PR #7 (https://github.com/carrizoja/becoming-an-ai-engineer-labs/pull/7). Workflow run 47972860809 (pull_request): success in 81 s; every step passed (install, Modules 4-6 tests, gate on recorded outputs). 3.5 ticked.
 
-Next: task 3.6.
+L11 (2026-12-07): "Go with 3.6" — labs `module-06-llmops/05-deploying-the-server/`: `server.py` (wraps Module 5's `create_server`: env config TRANSPORT/HOST/PORT/AUTH_TOKEN/LOG_LEVEL/SERVER_VERSION/SEARCH_RESULTS/SHUTDOWN_SECONDS, `/health` via `custom_route` without token, DNS-rebinding protection allowing only 127.0.0.1/localhost Host headers, JSON logs for every logger incl. uvicorn, uvicorn run with `log_config=None` and graceful shutdown), `Dockerfile` (python:3.12-slim, pinned `requirements.txt` matching uv.lock, non-root user, HEALTHCHECK, exec-form CMD), `healthcheck.py`, `compose.yaml` (ollama/ollama:0.40.21 CPU, one-shot `ollama-pull` of nomic-embed-text before the server, server on `127.0.0.1:8765` only), `deploy.py`. Bug found on first run: `HERE.parents[1]` raises in the image (/app has one parent); fixed. Run (44 s, exit 0): 1.0.0 healthy in 10.4 s, smoke test 4 sources in 28.5 ms, no token -> 401; published only 127.0.0.1:8765, LAN address refused; 24/24 log lines JSON; 1.1.0 (SEARCH_RESULTS=0) healthy but smoke test fails, rollback to 1.0.0 in 11.6 s passes; SIGTERM stop 1.1 s, exit 0; 0 containers left (images and model volume kept; CLEAN=1 removes the volume). Review of abf91a6 granted by the user (lenses risk + resilience), approved and acknowledged; advisory findings fixed in 9049d37: AUTH_TOKEN required (Compose `:?` and server refuses), /health 503 when Ollama unreachable, ollama restart unless-stopped, LAN address not stored, failed runs keep the last results. Tests: Module 6 48 passed, Module 5 33 passed. Pushed to draft PR #7.
+
+Next: task 3.7.
