@@ -26,7 +26,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T9 (OpenSpec 3.7; S3-S4) — inline — done (see L12)
 - T10 (OpenSpec 4.1; S3-S4) — inline — done (see L13)
 - T11 (OpenSpec 4.2; S3-S4) — inline — done (see L14)
-- T12-T13 (OpenSpec 4.3-4.4; S3-S4) — inline — pending
+- T12 (OpenSpec 4.3; S3-S4) — inline — written, blocked on the labs merge (see L15)
+- T13 (OpenSpec 4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
 
@@ -65,4 +66,6 @@ L13 (2026-12-08): "Go with 4.1" — `src/content/modules/en/llmops.mdx` (number 
 
 L14 (2026-12-08): "Go with 4.2" — lessons `caching` (order 3) and `regression-evals-in-ci` (order 4). Caching numbers from labs `03-caching/results.json`: model cache 2.83 -> 2.16 s per question, 38 calls a pass, hits 0 then 19, differing key fields `total_cost` and the tool-result `lc_` id; answer cache 2.83 s -> under 1 ms, 19/19; embeddings 0.386 -> 0.002 s; semantic cache at 0.95: paraphrase 0.9983 hit, Spanish/English 1.0000 wrong hit (agent alone: NOT_IN_SOURCES), brainstorming 0.7566 miss. Gate numbers from `baseline.json` and `check` on both recorded files (rerun today: exit 0 and exit 1; regression recall 0.2778, hit 0.2778 = 5/18, tool calls 0.5, cited 0.2222 = 4/18, faithfulness 0.5, completed 1.0); CPU vs GPU 57.9 s vs 5.8 s from the spike; CI 81 s from run 47972860809. Fixed during writing: `live` saves outputs only with `--save <file>` (or `--update-baseline`). Design: the model cache runs twice, not three times, matching the exercise. Build 86 pages; unit 112 passed; e2e on 4399: 40 passed.
 
-Next: task 4.3 (lesson 5). Before ticking it, the labs branch must be merged (user decision).
+L15 (2026-12-08): "Go with 4.3" — lesson `deploying-the-mcp-server` (order 5, `services: ["docker"]`). Numbers from labs `05-deploying-the-server/results.json` (892 MB images, 1.1.0 build 0.4 s from cache, healthy after 10.4 s, smoke test 4 sources in 28.5 ms, 401 without the token, published only 127.0.0.1:8765, 24/24 JSON lines, 1.1.0 smoke test failed with 0 sources and a tool error, rollback 11.6 s, SIGTERM stop 1.1 s exit 0, 0 containers left). Found while writing: "the first run downloads about 1 GB" was wrong (on disk: ollama/ollama:0.40.21 5.14 GB, server image 892 MB, model volume 274.3 MB); fixed in the lesson and in labs 3fc3e6a (README run-time table and deploy.py docstring; Module 6 tests 48 passed; pushed to PR #7). Build passes; unit 112 passed; e2e on 4399: 40 passed. Exercise links: all five folders exist on `origin/feat/module-6-llmops` and return 404 on labs `main` until PR #7 is merged. 4.3 is not ticked: it requires every link to resolve on `main`, and merging is the user's decision.
+
+Next: user merges labs PR #7 (it is still a draft), then recheck the five links and tick 4.3; then task 4.4.
