@@ -22,7 +22,7 @@
 - [x] 3.4 Add exercise `03-caching`: LangChain's model cache hitting only the first model call (and why, from the cache keys), the exact answer cache and embedding cache on two runs, and the semantic cache's wrong hit; verify it exits 0, the second run's answers equal the first's, and the wrong hit is printed with its similarity.
 - [x] 3.5 Add exercise `04-regression-gate` with `baseline.json`, the gate script, the deterministic tests, and `.github/workflows/` running them; verify the gate passes on the baseline, fails on the injected regression, and the workflow passes on a labs pull request.
 - [x] 3.6 Add exercise `05-deploying-the-server`: the Dockerfile, the Compose file, the health check, JSON logs, graceful shutdown, and the tagged deploy and rollback; verify it exits 0, the server is reachable only on `127.0.0.1`, and every container it started is stopped at the end.
-- [ ] 3.7 Update the labs README: the Module 6 setup, pinned versions, how to run Phoenix, Docker, and the gate, and the LLMOps coverage-matrix rows; verify every link resolves to an existing folder.
+- [x] 3.7 Update the labs README: the Module 6 setup, pinned versions, how to run Phoenix, Docker, and the gate, and the LLMOps coverage-matrix rows; verify every link resolves to an existing folder.
 
 ## 4. Module 6 lessons (English)
 
