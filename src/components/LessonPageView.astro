@@ -1,6 +1,7 @@
 ---
 import { render, type CollectionEntry } from 'astro:content';
 import ExerciseSection from './ExerciseSection.astro';
+import LessonCompletion from './LessonCompletion';
 import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
 import {
   formatReadingTime,
@@ -125,6 +126,18 @@ const pageTitle = `${lesson.title} | ${modulePrefix} ${module.number}: ${module.
     </div>
 
     <ExerciseSection exercise={lesson.exercise} locale={locale} />
+
+    <LessonCompletion
+      client:load
+      slug={lesson.slug}
+      strings={{
+        progressLessonLabel: ui.progressLessonLabel,
+        progressMarkComplete: ui.progressMarkComplete,
+        progressCompleted: ui.progressCompleted,
+        progressUndo: ui.progressUndo,
+        progressUnavailable: ui.progressUnavailable,
+      }}
+    />
   </article>
 
   <nav

@@ -17,7 +17,7 @@ S4. Treat `openspec/changes/learner-progress-dashboard/` (proposal, spec delta, 
 
 - T1 (OpenSpec 1.1; S3-S4) — inline — done (see L3)
 - T2 (OpenSpec 1.2; S1, S4) — inline — done (see L4)
-- T3 (OpenSpec 2.1; S3-S4) — inline — pending
+- T3 (OpenSpec 2.1; S3-S4) — inline — done (see L5)
 - T4 (OpenSpec 3.1; S1-S2, S4) — inline — pending
 - T5 (OpenSpec 3.2; S4) — inline — pending
 - T6 (OpenSpec 4.1; S1, S4) — inline — pending
@@ -34,4 +34,15 @@ L3 (2026-12-08): T1 — `src/lib/progress/store.ts` (`loadProgress`, `markComple
 
 L4 (2026-12-08): "Go ahead with task 1.2" — T2: `src/lib/progress/summary.ts`, `summarizeProgress(modules, completed)`: overall and per-module completed/total, `courseComplete` (only when total > 0), and `next` (first lesson not completed in module-number then lesson-order order). Input is plain `{ slug, number, lessons: { slug, order } }` so islands can take it as props; totals come only from the input, so unpublished slugs are ignored; inputs are not mutated. RED: 7 tests in `tests/unit/progress-summary.test.ts` failed (module missing); GREEN: 7 passed. Full Vitest: 29 files, 137 passed; `tsc --noEmit` exit 0. Risk: none (new module).
 
-Next: T3 (OpenSpec 2.1, lesson-page control).
+L5 (2026-12-08): "Go ahead with task 2.1" — T3:
+- `src/components/LessonCompletion.tsx` (React island, `client:load`, after the exercise section in `LessonPageView.astro`).
+- Five UI strings in `src/lib/ui-strings.ts` in both languages: "Mark as complete"/"Marcar como completada", "Completed ✓"/"Completada ✓", "Undo"/"Deshacer", "Your progress cannot be saved in this browser."/"No se puede guardar tu progreso en este navegador.", and region label "Lesson progress"/"Progreso de la lección".
+- Decision: two states with one live region that stays mounted, instead of an `aria-pressed` toggle; design.md and tasks.md 2.1 updated to match.
+- Checks:
+  - RED: the 8 component tests in `tests/unit/lesson-completion.test.tsx` failed with the component missing. GREEN: 9 passed, including the added live-region test.
+  - e2e `tests/e2e/lesson-completion.spec.ts`: 3 checks (reload, English to Spanish, undo). They were written after the control was mounted, so RED was not observed for them.
+  - Full Playwright: 43 passed. Full Vitest: 30 files, 146 passed. `tsc --noEmit` exit 0.
+  - Screenshot check of both states on the built page.
+- Risk: none. The lesson page and UI strings are shared, but both changes are additive and every existing lesson-page and UI-strings check still passes.
+
+Next: T4 (OpenSpec 3.1, dashboard pages and header link).

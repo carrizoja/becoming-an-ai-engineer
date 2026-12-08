@@ -7,7 +7,7 @@
 
 ## 2. Lesson page control
 
-- [ ] 2.1 Add the UI strings in English and Spanish, and the "Mark as complete" island on the lesson page (button with `aria-pressed`, undo, the storage-unavailable message); add e2e checks that completion persists after a reload, carries from an English lesson to its Spanish page, and that undo clears it; verify `npm run test:e2e` and the UI-strings test pass.
+- [x] 2.1 Add the UI strings in English and Spanish, and the "Mark as complete" island on the lesson page ("Mark as complete", then "Completed ✓" with undo, announced in a live region that stays mounted, and the storage-unavailable message); add e2e checks that completion persists after a reload, carries from an English lesson to its Spanish page, and that undo clears it; verify `npm run test:e2e` and the UI-strings test pass.
 
 ## 3. Dashboard
 

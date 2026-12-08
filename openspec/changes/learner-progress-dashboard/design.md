@@ -51,7 +51,7 @@ Each island receives only what the build already knows (slugs, titles, URLs, loc
 "Reset progress" uses a native `<dialog>` to confirm, and cancelling changes nothing.
 
 ### Accessibility
-- The control is a real `<button>` with `aria-pressed`.
+- The control has two states rather than an `aria-pressed` toggle: "Mark as complete", then "Completed ✓" with an "Undo" button. One `role="status"` region stays mounted, so screen readers announce each change and the storage-unavailable message.
 - Progress bars are `<progress>` elements with a text label ("12 of 30 lessons").
 - The ✓ marks have text alternatives, so screen readers announce the completed state.
 
