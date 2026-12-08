@@ -19,7 +19,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T2 (OpenSpec 2.1; S3-S4) — inline — done (see L4)
 - T3 (OpenSpec 3.1; S3-S4) — inline — done: labs 867ce16 (see L5)
 - T4 (OpenSpec 3.2; S3-S4) — inline — done: labs 6b99633 (see L6)
-- T5 (OpenSpec 3.3; S3-S4) — inline — pending
+- T5 (OpenSpec 3.3; S3-S4) — delegated (Copilot CLI, user request) — done: labs 9c32bef (see L7)
 - T6 (OpenSpec 3.4; S3-S4) — inline — pending
 - T7 (OpenSpec 3.5; S3-S4) — inline — pending
 - T8 (OpenSpec 3.6; S3-S4) — inline — pending
@@ -103,4 +103,29 @@ L6 (2026-12-08): "Go ahead with task 3.2" — T4:
 - Checks: RED on both new test files (missing module and file), then GREEN 28 passed, 1 skipped. CI-like isolated env: 27 passed, 2 skipped. Module 6: 48 passed.
 - Risk: none (new files; one new function in models.py).
 
-Next: T5 (OpenSpec 3.3, exercise `02-training-set`).
+L7 (2026-12-08): "Tell agy CLI to do task 3.3", then "Try to tell Copilot CLI to do task 3.3" — T5, delegated:
+- agy 1.5.25 in print mode did nothing. `--mode auto` was unavailable (AppArmor blocks unprivileged user namespaces), and headless mode auto-denied the first shell command. The user switched to the Copilot CLI.
+- Copilot CLI 1.0.120 ran with per-run rules:
+  - allowed: `shell(uv:*)`, `shell(mktemp:*)`, and writes only to `02-training-set/**` and `tests/test_training_set.py`;
+  - denied: state-changing git commands, `rm`, and `uv add/remove/lock/sync/pip`.
+- Run 1 stopped: `mkdir` was not allowed (the parent's omission), and `ollama ps` was denied. The parent created the empty folder and resumed the same session with `shell(mkdir:*)`. Run 2 finished in 21 min.
+- Delivered `02-training-set/training_set.py`, `train.jsonl`, `validation.jsonl`, `generation-settings.json`, and `tests/test_training_set.py` (12 tests, including a planted copy of an evaluation question being dropped). It reuses `models`, `evaluation.retrieve` and `format_checks`, and Module 2's `generate`/`build_messages`.
+- Copilot's RED: collection failed on the missing module, then on `No module named 'rag'`. GREEN: 12 passed.
+- Exercise counts:
+  - 79 chunks, 21 evaluation sources excluded, 58 used;
+  - 174 answerable → 164 kept (8 refused, 1 bad citation, 1 over three sentences);
+  - 58 unanswerable → 13 kept (45 answered by the teacher);
+  - 177 after the chat template; deduplication 177 → 177;
+  - split 160/17 by chunk (52/6 chunks);
+  - contamination dropped 11 training and 0 validation pairs; 78 questions in the 0.65-0.75 review band;
+  - final: 149 training pairs (137 answerable, 12 unanswerable) and 17 validation pairs (16 answerable, 1 unanswerable).
+- Parent review:
+  - the diff touched only the allowed files;
+  - re-ran the tests: 40 passed, 1 skipped; the isolated env gave 39 passed, 2 skipped (Module 6: 48 passed, as Copilot reported);
+  - 0 chunks in both sets, and 0 evaluation questions verbatim;
+  - all 166 `text` fields equal `models.prompt_text(...)` followed by the answer, so training matches inference;
+  - deleted Copilot's two `/tmp` scratch files.
+- Open: refusals are 13/166 (7.8%), so refusal behaviour may be under-trained; decide before or at T6.
+- Risk: none (new files).
+
+Next: T6 (OpenSpec 3.4, exercise `03-lora`).
