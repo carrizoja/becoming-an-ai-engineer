@@ -18,7 +18,7 @@ S4. Treat `openspec/changes/learner-progress-dashboard/` (proposal, spec delta, 
 - T1 (OpenSpec 1.1; S3-S4) — inline — done (see L3)
 - T2 (OpenSpec 1.2; S1, S4) — inline — done (see L4)
 - T3 (OpenSpec 2.1; S3-S4) — inline — done (see L5)
-- T4 (OpenSpec 3.1; S1-S2, S4) — inline — pending
+- T4 (OpenSpec 3.1; S1-S2, S4) — inline — done (see L6)
 - T5 (OpenSpec 3.2; S4) — inline — pending
 - T6 (OpenSpec 4.1; S1, S4) — inline — pending
 - T7 (OpenSpec 5.1; S4) — inline — pending
@@ -45,4 +45,23 @@ L5 (2026-12-08): "Go ahead with task 2.1" — T3:
   - Screenshot check of both states on the built page.
 - Risk: none. The lesson page and UI strings are shared, but both changes are additive and every existing lesson-page and UI-strings check still passes.
 
-Next: T4 (OpenSpec 3.1, dashboard pages and header link).
+L6 (2026-12-08): "Go ahead" — T4:
+- New files:
+  - `src/components/ProgressDashboard.tsx` (island: overall bar, per-module bars and links in order, Continue link, course-complete message, reset through a modal `<dialog>` with focus returned after it closes, "kept in this browser only" note, storage-unavailable message);
+  - `src/components/ProgressPage.astro` (curriculum from `getLocalizedModules`/`getLocalizedLessonsForModule`, plus `<noscript>` message);
+  - `src/pages/progress.astro` and `src/pages/es/progress.astro`;
+  - `src/lib/progress/format.ts` (`fillTemplate`).
+- Changes to existing files: `getProgressPath` in `catalog.ts`; 16 UI strings in each language; a "My progress"/"Mi progreso" header link in `BaseLayout.astro` with `aria-current`.
+- Found while checking screenshots:
+  - Tailwind 4 with this theme's `--spacing-block: 1.5rem` turns the class `inline-block` into `display: inline-block` AND `inline-size: 1.5rem`, so used `inline-flex`.
+  - `<progress>` needed explicit track and value colours.
+  - The modal `<dialog>` needed `m-auto` to be centred.
+  - The header was cramped at 375 px, so the nav now wraps below the title, with no-wrap links. No horizontal overflow on the Spanish dashboard or an English lesson.
+- e2e: Playwright's `javaScriptEnabled: false` does not render `<noscript>` in Chromium, so the no-JS message is checked in the server HTML.
+- Checks:
+  - RED: 12 unit tests in `tests/unit/progress-dashboard.test.tsx` failed with the component missing. GREEN: 12 passed.
+  - e2e `tests/e2e/progress-dashboard.spec.ts`: 9 checks (new learner, partial learner, lesson to dashboard, reset confirm, cancel with focus return, Escape, Spanish header link, language switcher, no-JS). One real failure fixed (focus return).
+  - Full Vitest: 31 files, 158 passed. Full Playwright: 52 passed. `tsc --noEmit` exit 0. Screenshots of desktop, dialog, and 375 px checked.
+- Risk: none. The header layout is shared by every page, but the change is visual, and every existing layout, language-switcher, and navigation check passes.
+
+Next: T5 (OpenSpec 3.2, no-network check).
