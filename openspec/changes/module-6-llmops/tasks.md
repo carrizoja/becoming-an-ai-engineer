@@ -34,7 +34,7 @@
 ## 5. Translation
 
 - [x] 5.1 Translate the Module 6 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2-5 translations and keeping code blocks identical; remove the expected-failure marker from the Spanish-availability check; verify the translation workflow test and that check pass.
-- [ ] 5.2 Remove the expected-failure marker from the published-curriculum check; verify it passes.
+- [x] 5.2 Remove the expected-failure marker from the published-curriculum check; verify it passes.
 
 ## 6. Integration
 
