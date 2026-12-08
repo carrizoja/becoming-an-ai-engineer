@@ -28,7 +28,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T11 (OpenSpec 4.2; S3-S4) — inline — done (see L14)
 - T12 (OpenSpec 4.3; S3-S4) — inline — written, blocked on the labs merge (see L15)
 - T13 (OpenSpec 4.4; S3-S4) — inline — done (see L16)
-- T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
+- T14 (OpenSpec 5.1; S3-S4) — inline — done (see L17)
+- T15 (OpenSpec 5.2; S3-S4) — inline — pending
 - T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
 
 ## Log
@@ -70,4 +71,6 @@ L15 (2026-12-08): "Go with 4.3" — lesson `deploying-the-mcp-server` (order 5, 
 
 L16 (2026-12-08): "Go with 4.4" — `tests/e2e/lesson-page.spec.ts`: the last-lesson check now opens `deploying-the-mcp-server` (module link `/modules/llmops`, previous `regression-evals-in-ci`, no next link) and its `test.fail` is removed; the cross-module check adds `mcp-security` -> `tracing-an-agent`. e2e on port 4399: 40 passed; the only failing test is the Spanish-availability check, expected to fail until 5.2.
 
-Next: 4.3 still waits on the user merging labs PR #7 (draft); then recheck the five links on labs main and tick it. Task 5.1 (Spanish translation) can start independently.
+L17 (2026-12-08): "Go with 5.1" — Spanish module page `src/content/modules/es/llmops.mdx` and the five lessons under `src/content/lessons/es/`, with `sourceHash` from `scripts/source-hash.ts` (llmops 52dd15acc7625631, tracing-an-agent 5a642a830d83caff, latency-and-cost 9b2c0ed136988ef4, caching 18adfcb1787054f4, regression-evals-in-ci c7abafbf0031b54b, deploying-the-mcp-server 6cf2e7cebea2b132). Terms follow Modules 2-5 (fragmentos, recuperador, recall, fidelidad, juez, herramienta, línea base, umbral, decimal points as in the earlier Spanish lessons); new terms: traza/spans, caché, barrera (gate), prueba de humo (smoke test), rollback, health check, costo. Code blocks copied verbatim from the English files (scripted check: identical in all five; frontmatter numbers, exercise blocks and heading counts match). Spanish-availability check marker removed. Build passes; unit 112 passed (translation workflow 3 passed); e2e on 4399: 40 passed, no expected failures left; built Spanish pages show no pending or outdated notice. Note for 5.2: the published-curriculum markers were already removed in 4.1 (L13) because those checks passed early; 5.2 only needs that check verified.
+
+Next: task 5.2 (verify the published-curriculum check). 4.3 still waits on the user merging labs PR #7.
