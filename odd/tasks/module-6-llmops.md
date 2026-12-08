@@ -21,7 +21,7 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T4 (OpenSpec 3.2; S3-S4) — inline — done (see L6)
 - T5 (OpenSpec 3.3; S3-S4) — inline — done (see L7)
 - T6 (OpenSpec 3.4; S3-S4) — inline — done (see L8)
-- T7 (OpenSpec 3.5; S3-S4) — inline — in progress: labs cc207cb, b09f60f (not pushed); CI on a labs PR pending (see L9)
+- T7 (OpenSpec 3.5; S3-S4) — inline — done: labs cc207cb, b09f60f; CI passed on labs PR #7 (see L9-L10)
 - T8-T9 (OpenSpec 3.6-3.7; S3-S4) — inline — pending
 - T10-T13 (OpenSpec 4.1-4.4; S3-S4) — inline — pending
 - T14-T15 (OpenSpec 5.1-5.2; S3-S4) — inline — pending
@@ -52,4 +52,6 @@ L8 (2026-12-07): "push and go for 3.4" — both branches pushed (`feat/module-6-
 
 L9 (2026-12-07): "Go with 3.5" — labs `module-06-llmops/04-regression-gate/` (`regression_gate.py` with `live`, `live --inject-regression`, `live --update-baseline`, `check <outputs.json>`; `baseline.json`, `recorded-outputs.json`, `recorded-regression.json`) and `.github/workflows/tests.yml` (pull_request + push to main, contents: read, ubuntu-24.04, actions/checkout@v7.0.1, astral-sh/setup-uv@v10.4.2 with uv 0.13.10 and Python 3.12, `uv sync --locked`, Modules 4-6 tests in separate commands, gate `check` on recorded outputs). Module 6's `bootstrap.load_module4()` now returns (spike, LangGraph exercise) like Module 5's, so Module 5's `run_mcp_agent`/`run_from_messages` are reused; exercises 01-03 updated and smoke-run (exit 0). Live baseline matches Module 5's MCP results exactly (recall 0.6667, 12/18, faithfulness 5/7, refusal 0/1). Injected regression (tool description "Look up today's weather forecast for a city."): tool calls 1.0 -> 0.5, recall 0.6667 -> 0.2778, faithfulness 0.7143 -> 0.5; gate exit 1. Reverted live run: identical to baseline, gate passed (exit 0). Review: whole-branch candidate stopped `lens_context_budget_exceeded` (6,023 lines incl. uv.lock); narrowed to cc207cb, user granted, lenses risk+reliability, review-8902467a79e380f8 approved and acknowledged (authority burned). Advisory findings fixed in b09f60f: cited_answer_rate counted answerable refusals (rose under regression) -> now answerable cited answers only (0.3889 baseline, 0.2222 regression, fails); refusal_rate removed (baseline 0, could never fail); score() rejects empty/foreign outputs; bootstrap test checks the LangGraph exercise. Not addressed: R1 suggestion to pin actions by commit SHA (workflow has contents: read, no secrets, pull_request trigger). Tests: Module 6 36 passed.
 
-Next: push labs and open a labs PR so the workflow runs (user decision), then tick 3.5.
+L10 (2026-12-07): user chose "Push and open draft PR". Labs pushed; draft PR #7 (https://github.com/carrizoja/becoming-an-ai-engineer-labs/pull/7). Workflow run 47972860809 (pull_request): success in 81 s; every step passed (install, Modules 4-6 tests, gate on recorded outputs). 3.5 ticked.
+
+Next: task 3.6.
