@@ -21,7 +21,7 @@ S4. Treat `openspec/changes/learner-progress-dashboard/` (proposal, spec delta, 
 - T4 (OpenSpec 3.1; S1-S2, S4) — inline — done (see L6)
 - T5 (OpenSpec 3.2; S4) — inline — done (see L7)
 - T6 (OpenSpec 4.1; S1, S4) — inline — done (see L8)
-- T7 (OpenSpec 5.1; S4) — inline — pending
+- T7 (OpenSpec 5.1; S4) — inline — done (see L9)
 - T8 (OpenSpec 5.2; S4) — inline — pending
 
 ## Log
@@ -83,4 +83,13 @@ L8 (2026-12-08): "Go ahead" — T6:
   - Full Vitest: 32 files, 163 passed. Full Playwright: 60 passed. `tsc --noEmit` exit 0. Screenshots checked.
 - Risk: none. The course home and module pages are shared, but the changes are additive, the new prop is optional, and every existing course-home, module-page, and curriculum check passes.
 
-Next: T7 (OpenSpec 5.1, integration: build, suites, and base-path link crawl).
+L9 (2026-12-08): "Go with 5.1" — T7, on 23396d5:
+- Build: exit 0, 90 pages (88 + the 2 dashboards). The only warning is the pre-existing "chunks larger than 500 kB" for the RAG playground's `PlaygroundError` chunk (1,092 kB), noted in Module 6's L19.
+- Suites: Vitest 32 files, 163 passed; Playwright 60 passed.
+- GitHub Pages build (`BASE_PATH=/becoming-an-ai-engineer`, scratch `ASTRO_OUT_DIR`): 90 pages.
+- Crawl of every root-relative href/src: 1,174 internal links, 0 broken. The header links to `/becoming-an-ai-engineer/progress` and `/becoming-an-ai-engineer/es/progress`.
+- Crawler validated with a probe page: it reported the missing target and the link without the base, and accepted a valid Spanish lesson link (2 broken).
+- The dashboard's client-side links (island props, not static HTML): 43 per language (7 modules + 36 lessons), all base-prefixed, all resolving to built pages.
+- Scratch build and crawler removed.
+
+Next: T8 (OpenSpec 5.2) after the user pushes, merges, and the site deploys.
