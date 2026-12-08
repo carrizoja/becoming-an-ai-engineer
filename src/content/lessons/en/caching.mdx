@@ -1,0 +1,105 @@
+---
+module: 6
+order: 3
+title: "Caching"
+summary: "Cache the agent at four layers: model calls, final answers, embeddings, and similar questions. Measure what each saves, see why the model cache misses half its calls, and watch a semantic cache return a confident wrong answer."
+published: true
+readingTime: 8
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/03-caching"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+[Latency and Cost](/lessons/latency-and-cost) showed that the model calls take almost all of an answer's time and drive its cost. The cheapest model call is the one you do not make. When the same work repeats, a cache stores the result the first time and returns it the next, in milliseconds and for free. The hard parts are deciding what counts as "the same", and knowing when a stored result is no longer right.
+
+## What a cache key decides
+
+Every cache is a lookup table: a key computed from the request, and the stored result. The key decides everything:
+
+- If the key includes something that changes on every request, such as a timestamp or a random id, the cache never hits.
+- If the key leaves out something that changes the right result, such as the model, the prompt, or the lessons the answer came from, the cache hits when it should not, and returns a stale or wrong result.
+
+There is a third concern: **invalidation**, removing entries once what produced them changes. A cache of answers built on last month's lessons is wrong the day the lessons change, and nothing in the cache knows it.
+
+This lesson caches the agent at four layers, from the narrowest to the broadest, and measures each one on Module 2's 19 questions.
+
+## Layer 1: the model calls
+
+LangChain can cache every model call with one line. The key is the full prompt, meaning every message sent, plus the model and its settings:
+
+```python
+from langchain_community.cache import SQLiteCache
+from langchain_core.globals import set_llm_cache
+
+set_llm_cache(SQLiteCache(database_path="model-cache.db"))
+```
+
+The exercise answers the 19 questions twice with the cache on. Every question takes 2 model calls, so each pass makes 38. You would expect the second pass to hit all 38. It hits 19.
+
+The cache table shows why. The first model call of each question sends only the system prompt and the question, which are identical in both passes, so it hits. The second call sends the whole conversation so far, including the first call's reply and the tool's result, and two fields in it differ between the passes:
+
+- The MCP adapter gives each tool-result block a fresh id, such as `lc_c6d1aeff-…`, on every call.
+- A reply served from the cache carries `"total_cost": 0` in its usage metadata, which the original reply did not have.
+
+Either difference changes the key, so the second call never hits, however many times you repeat the question. This is the first rule in practice: a key built from data that contains ids or bookkeeping fields misses. A generic model cache works for single prompts; for an agent, cache at a layer whose key you control.
+
+## Layer 2: the final answer
+
+The most direct cache stores the agent's final answer, keyed on the question. The exercise normalizes the question first, so that case, extra spaces, and the final question mark do not make a different key:
+
+```python
+def normalize(question):
+    return re.sub(r"\s+", " ", question).strip().rstrip("?!. ").casefold()
+```
+
+The second pass answers every question from the cache without calling the agent at all: no model, no tool, no server. It is the biggest saving of the four, and also the one that most needs invalidation. The exercise's key is only the question, which is enough for one run. A production key also needs the version of everything that shaped the answer: the model, the system prompt, and the corpus. Then a change to any of them starts a fresh cache instead of serving old answers.
+
+## Layer 3: the embeddings
+
+Every search embeds the query, and every semantic cache lookup does too. An embedding depends only on the embedding model and the exact text, so it is the safest thing to cache: the same input always gives the same vector, and nothing else can make it stale. The key is a hash of both:
+
+```python
+def _key(self, text):
+    return hashlib.sha256(f"{self.model}\n{text}".encode()).hexdigest()
+```
+
+Putting the model in the key matters: vectors from two embedding models are not comparable, and a cache keyed on the text alone would mix them after a model change.
+
+## Layer 4: similar questions
+
+An exact cache misses on a paraphrase: "classification or extraction" and "extraction or classification" are different keys. A **semantic cache** compares the embedding of the new question with those of the questions already answered, and returns the stored answer of the most similar one when the cosine similarity reaches a threshold, 0.95 in the exercise.
+
+It works on a paraphrase. It also fails in the way that makes it dangerous. The exercise asks "Roughly how many characters is one token of Spanish text?". The 19 questions include the same question about English text, and the two embeddings are so close that their similarity rounds to 1.0000. The cache returns the answer about English text, about 4 characters per token. The agent itself, asked without the cache, answers that its sources do not cover it, which is right: the lessons say nothing about Spanish.
+
+The similarity of the wrong hit is higher than that of the correct paraphrase, so no threshold separates them. An embedding captures what a question is about, not the one word that changes its answer. A semantic cache trades correctness for speed; use one only where a near answer is acceptable, and never for questions where one word changes the facts.
+
+## Key takeaways
+
+- A cache key must include everything that changes the result and nothing that changes on every request.
+- A generic model cache misses an agent's later calls, because their prompts carry ids and bookkeeping that differ every time.
+- Cache final answers with a key that includes the model, prompt, and corpus versions, so a change invalidates them.
+- Embeddings are the safest thing to cache: the same model and text always give the same vector.
+- A semantic cache returns confident wrong answers for questions that differ in one word that matters, and no threshold fixes that.
+
+## Exercise
+
+The exercise runs the four layers on the 19 questions, each cache in a temporary folder that is removed at the end:
+
+| Layer | First pass | Second pass | Hits |
+|-------|------------|-------------|------|
+| Model calls | 2.83 s per question | 2.16 s per question | 0 then 19 of 38 calls |
+| Final answers | 2.83 s per question | under 1 ms | 19 of 19 |
+| Embeddings (19 questions) | 0.386 s | 0.002 s | 19 of 19 |
+
+Answers were identical between the passes for both the model cache and the answer cache, 19 of 19. The model cache's second pass is only 0.67 s faster, because only the first model call of each question hits; the exercise prints the two differing fields of the second call's key, `total_cost` and the tool-result id.
+
+The semantic cache, at a threshold of 0.95:
+
+| New question | Most similar cached question | Similarity | Result |
+|--------------|------------------------------|------------|--------|
+| Which temperature should I use for classification or extraction? | …for extraction or classification? | 0.9983 | correct hit |
+| Roughly how many characters is one token of Spanish text? | …of English text? | 1.0000 | wrong hit |
+| Which temperature should I use for brainstorming or creative writing? | …for extraction or classification? | 0.7566 | miss |
+
+Asked the Spanish question directly, the agent answered `NOT_IN_SOURCES`. Set `THRESHOLD` to try another threshold, and `MAX_QUESTIONS` to run fewer questions.
