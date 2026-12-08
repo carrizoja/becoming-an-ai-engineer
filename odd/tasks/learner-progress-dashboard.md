@@ -19,7 +19,7 @@ S4. Treat `openspec/changes/learner-progress-dashboard/` (proposal, spec delta, 
 - T2 (OpenSpec 1.2; S1, S4) — inline — done (see L4)
 - T3 (OpenSpec 2.1; S3-S4) — inline — done (see L5)
 - T4 (OpenSpec 3.1; S1-S2, S4) — inline — done (see L6)
-- T5 (OpenSpec 3.2; S4) — inline — pending
+- T5 (OpenSpec 3.2; S4) — inline — done (see L7)
 - T6 (OpenSpec 4.1; S1, S4) — inline — pending
 - T7 (OpenSpec 5.1; S4) — inline — pending
 - T8 (OpenSpec 5.2; S4) — inline — pending
@@ -64,4 +64,11 @@ L6 (2026-12-08): "Go ahead" — T4:
   - Full Vitest: 31 files, 158 passed. Full Playwright: 52 passed. `tsc --noEmit` exit 0. Screenshots of desktop, dialog, and 375 px checked.
 - Risk: none. The header layout is shared by every page, but the change is visual, and every existing layout, language-switcher, and navigation check passes.
 
-Next: T5 (OpenSpec 3.2, no-network check).
+L7 (2026-12-08): "Go ahead with 3.2" — T5: `tests/e2e/progress-privacy.spec.ts`.
+- The check: mark two lessons complete (one English, one Spanish), open both dashboards, and reset, then check every request's URL, headers, and body for the storage key, the stored JSON (raw and URL-encoded), and each stored date (raw and URL-encoded). Lesson slugs are not markers, because they appear in page URLs. It also checks that no request goes to another origin, no request sends a cookie, and the context has no cookies.
+- The control: a second test sends the stored value on purpose (`fetch('/?leak=...')`) and confirms the detector catches it, so the first check is not vacuous.
+- The first run failed on my test's English button label on the Spanish page; fixed.
+- Full Playwright: 54 passed.
+- Risk: none (tests only).
+
+Next: T6 (OpenSpec 4.1, module-page checkmarks and course-home counts).

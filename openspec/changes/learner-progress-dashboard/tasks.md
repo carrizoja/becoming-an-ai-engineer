@@ -12,7 +12,7 @@
 ## 3. Dashboard
 
 - [x] 3.1 Add `/progress` and `/es/progress` with the dashboard island (overall bar, per-module bars in order, Continue link, course-complete message, reset with confirmation, "kept in this browser only" note, no-JavaScript message) and the header link in both languages; add e2e checks for a new learner, a partial learner, reset confirm and cancel, and the Spanish header link; verify `npm run test:e2e` passes.
-- [ ] 3.2 Add an e2e check that marking lessons and opening the dashboard sends no network request carrying progress data; verify it passes.
+- [x] 3.2 Add an e2e check that marking lessons and opening the dashboard sends no network request carrying progress data; verify it passes.
 
 ## 4. Course pages
 
