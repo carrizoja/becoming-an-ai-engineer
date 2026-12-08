@@ -21,7 +21,7 @@
 ## 5. Integration
 
 - [x] 5.1 Run the build, Vitest, and Playwright suites, and crawl the GitHub Pages base-path build for broken internal links (the dashboard pages included); verify all pass and 0 links are broken.
-- [ ] 5.2 After merge and deploy, on the live site in English and Spanish: mark a lesson complete, check the module page, the course home, and the dashboard, then reset; confirm each step behaves as specified.
+- [x] 5.2 After merge and deploy, on the live site in English and Spanish: mark a lesson complete, check the module page, the course home, and the dashboard, then reset; confirm each step behaves as specified.
 
 ## Workflow follow-up
 
