@@ -3,7 +3,7 @@
 ## 1. Progress store and summary
 
 - [x] 1.1 Add `src/lib/progress/store.ts` (load, mark, unmark, reset, subscribe; versioned JSON under one key; malformed or unknown-version data reads as empty; blocked storage reported as unavailable), with Vitest tests for each behaviour including blocked storage and another tab's `storage` event; verify `npm test` passes.
-- [ ] 1.2 Add `src/lib/progress/summary.ts` (overall and per-module completed/total from the catalog's published lessons, the first lesson not completed, unknown slugs ignored), with Vitest tests including the new-learner, partial, course-complete, and unpublished-slug cases; verify `npm test` passes.
+- [x] 1.2 Add `src/lib/progress/summary.ts` (overall and per-module completed/total from the catalog's published lessons, the first lesson not completed, unknown slugs ignored), with Vitest tests including the new-learner, partial, course-complete, and unpublished-slug cases; verify `npm test` passes.
 
 ## 2. Lesson page control
 
