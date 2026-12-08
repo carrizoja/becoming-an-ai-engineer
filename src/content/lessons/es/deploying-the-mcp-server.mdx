@@ -1,0 +1,141 @@
+---
+module: 6
+order: 5
+title: "Desplegar el servidor MCP"
+summary: "Empaqueta el servidor del curso del Módulo 5 como contenedor, ejecútalo con Docker Compose junto a Ollama y dale lo que necesita un servicio desplegado: configuración desde el entorno, un health check, logs en JSON, apagado ordenado y versiones etiquetadas a las que puedes volver."
+published: true
+sourceHash: "6cf2e7cebea2b132"
+readingTime: 9
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/05-deploying-the-server"
+  accessPaths: "both"
+  languages: ["python"]
+  services: ["docker"]
+---
+
+Hasta ahora el servidor del curso se ejecutaba como un proceso que iniciabas a mano, o que un cliente iniciaba por stdio. Un servicio desplegado es distinto: se ejecuta sin ti, en una máquina que no está configurada como la tuya, se reinicia cuando falla y lo reemplazas por una versión nueva sin adivinar qué cambió. Esta lección empaqueta el servidor del Módulo 5 en un contenedor y le da las piezas que necesita todo servicio desplegado. El código del servidor sigue siendo el del Módulo 5; un pequeño envoltorio añade solo lo que exige el despliegue.
+
+## La imagen
+
+Una imagen de contenedor contiene el servidor y todo lo que necesita para ejecutarse: la versión de Python, los paquetes fijados y el código. Se ejecuta igual en tu portátil, en un runner de CI o en una máquina en la nube. La imagen se construye a partir de un `Dockerfile`:
+
+```dockerfile
+FROM python:3.12-slim
+
+COPY module-06-llmops/05-deploying-the-server/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+RUN useradd --create-home --shell /usr/sbin/nologin server
+WORKDIR /app
+COPY module-02-rag-vector-databases/rag module-02-rag-vector-databases/rag
+COPY module-05-mcp/course_server.py module-05-mcp/bootstrap.py module-05-mcp/
+COPY module-06-llmops/05-deploying-the-server/server.py module-06-llmops/05-deploying-the-server/healthcheck.py ./
+
+USER server
+HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=3 CMD ["python", "healthcheck.py"]
+CMD ["python", "server.py"]
+```
+
+Cada decisión tiene un motivo:
+
+- **Paquetes fijados.** `requirements.txt` lista versiones exactas, las mismas que el archivo de bloqueo de los labs; una prueba comprueba que coinciden. Una imagen construida el mes que viene instala el mismo código.
+- **Dependencias antes que el código.** Docker guarda en caché cada paso. Instalar los paquetes antes de copiar el código hace que un cambio de código se reconstruya en segundos en lugar de reinstalarlo todo.
+- **Un usuario sin privilegios de root.** Si alguien entra en el servidor, obtiene un usuario que no puede cambiar el sistema.
+- **`CMD` en forma exec.** Escrito como lista, el comando ejecuta Python directamente como primer proceso del contenedor, así que recibe él mismo la señal de parada. Escrito como cadena, primero se ejecuta un shell, que puede tragarse la señal.
+
+## Configuración desde el entorno
+
+La misma imagen debe ejecutarse en todos los entornos, así que nada que cambie entre ellos va dentro. El servidor lee su configuración de variables de entorno: el transporte, el puerto, el nivel de log, el token que deben enviar los clientes, la versión que informa y dónde está Ollama. Las valida al arrancar y se niega a arrancar cuando alguna es incorrecta. Por HTTP también se niega a arrancar sin `AUTH_TOKEN`, porque un secreto que falta debería detener un despliegue, no desactivar la autenticación en silencio.
+
+Hay un ajuste que cambia por el contenedor. El servidor del Módulo 5 escucha en `127.0.0.1`, que dentro de un contenedor significa el propio contenedor: nada de fuera puede alcanzarlo. En el contenedor escucha en `0.0.0.0`, y la decisión sobre quién puede alcanzarlo pasa al lugar donde se publica el puerto. El servidor sigue aceptando solo solicitudes cuya cabecera `Host` sea `127.0.0.1` o `localhost`, lo que lo protege de ataques de DNS rebinding desde páginas web en un navegador.
+
+## Compose: el servidor y su dependencia
+
+El servidor necesita Ollama para calcular los embeddings de las consultas. Docker Compose describe los dos en un archivo y los inicia en el orden correcto:
+
+```yaml
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    restart: unless-stopped
+  ollama-pull:
+    image: ollama/ollama:0.40.21
+    entrypoint: ["ollama", "pull", "nomic-embed-text"]
+    depends_on:
+      ollama: {condition: service_healthy}
+  server:
+    image: course-server:${SERVER_TAG:?set SERVER_TAG to the image tag to deploy}
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      AUTH_TOKEN: ${AUTH_TOKEN:?set AUTH_TOKEN; the server refuses to start without one}
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      ollama-pull: {condition: service_completed_successfully}
+    restart: unless-stopped
+    stop_grace_period: 15s
+```
+
+El servidor indexa los 79 fragmentos al arrancar, así que necesita el modelo de embeddings antes de ejecutarse. Un servicio de un solo uso, `ollama-pull`, descarga el modelo cuando Ollama está sano, y el servidor espera a que ese servicio termine con éxito. Ollama se ejecuta aquí en la CPU, lo que basta para calcular embeddings de consultas cortas.
+
+La línea del puerto es la decisión de seguridad. `127.0.0.1:8765:8765` publica el servidor solo en la dirección de loopback del host, así que solo los programas de la misma máquina pueden alcanzarlo. Escribir `8765:8765` lo publicaría en todas las interfaces de red del host, accesible para cualquiera en la misma red.
+
+## Health checks
+
+Un proceso en ejecución no es un servidor que funciona. Un **health check** le pregunta al servidor si puede hacer su trabajo, y Docker usa la respuesta para marcar el contenedor como sano o no sano. El servidor responde a `GET /health`, que no necesita token, con su versión, el número de fragmentos que indexó y si Ollama responde. Cuando Ollama no está disponible, devuelve 503: el proceso del servidor está bien, pero todas las búsquedas fallarían.
+
+Un health check tiene un límite que conviene conocer: comprueba lo que se te ocurrió comprobar. La sección siguiente muestra una versión que lo supera y aun así no funciona.
+
+## Logs en JSON
+
+En tu máquina lees los logs como texto. Los logs de un servicio desplegado van a un recolector que los busca y los filtra, y eso necesita estructura. El servidor escribe cada línea de log, incluidas las del servidor web y las bibliotecas que usa, como un objeto JSON con la hora en UTC, el nivel, el logger y el mensaje:
+
+```json
+{"time": "2026-12-08T02:54:49.355+00:00", "level": "INFO", "logger": "course_server.deploy", "message": "..."}
+```
+
+La primera línea que registra es su configuración, sin el token, así que cada log empieza diciendo qué versión se ejecutó y con qué ajustes.
+
+## Apagado ordenado
+
+Cuando Docker detiene un contenedor, envía SIGTERM y espera, 15 s aquí, antes de matarlo. Un servidor ordenado aprovecha ese tiempo: deja de aceptar solicitudes nuevas, deja terminar las que están en curso, cierra sus sesiones y sale con código 0. El servidor da a las solicitudes en curso hasta 10 s. Sin eso, cada despliegue cortaría a quien estuviera en medio de una búsqueda.
+
+## Versiones etiquetadas y rollback
+
+Cada imagen recibe una etiqueta de versión, como `course-server:1.0.0`, y el archivo de Compose despliega la etiqueta de `SERVER_TAG`. Desplegar una versión nueva significa iniciar el servidor con la etiqueta nueva; hacer rollback significa iniciarlo con la anterior. Las dos imágenes quedan en la máquina, así que un rollback tarda lo que un reinicio. Nunca despliegues `latest`: nombra una imagen distinta cada vez que construyes, así que no puedes decir qué se está ejecutando ni volver a lo que se ejecutaba antes.
+
+Un despliegue no termina cuando el contenedor está sano. Una **prueba de humo** (smoke test) llama a la herramienta real, con el token real, y comprueba el resultado. La versión 1.1.0 del ejercicio pide cero resultados de búsqueda, el tipo de error que puede introducir un cambio de configuración. Arranca, indexa el corpus y su health check pasa. Solo la prueba de humo ve que `search_course` no devuelve fuentes, y el script de despliegue vuelve a la 1.0.0.
+
+Este despliegue detiene el contenedor antiguo antes de que el nuevo esté listo, así que el servidor no está disponible durante los pocos segundos del arranque. Evitarlo requiere dos copias del servidor detrás de un balanceador de carga, que es una de las cosas que añade una plataforma en la nube.
+
+## Lo que añade un despliegue en la nube
+
+Ejecutar en la nube conserva todo lo de esta lección y añade lo que una sola máquina no puede darte. No harías todo esto para un servidor del curso, pero deberías saber para qué sirve cada pieza:
+
+- **TLS:** HTTPS, para que el token y los resultados no puedan leerse en la red.
+- **Autorización real:** OAuth en lugar de un token compartido, para que cada cliente tenga su propia identidad y el acceso pueda revocarse por cliente. La especificación de MCP define cómo usa OAuth un servidor MCP.
+- **Gestión de secretos:** el token guardado en un servicio de secretos e inyectado al arrancar, nunca en un archivo ni en la imagen.
+- **Escalado y despliegues sin interrupción:** varias copias del servidor detrás de un balanceador de carga, reemplazadas de una en una.
+
+## Ideas clave
+
+- Una imagen fija el entorno de ejecución, los paquetes y el código, para que el servidor se ejecute igual en todas partes. Ejecútala con un usuario sin privilegios de root y con la forma exec de `CMD`.
+- Configura con variables de entorno, valídalas al arrancar y niégate a arrancar sin un secreto obligatorio.
+- Dentro de un contenedor el servidor escucha en `0.0.0.0`; quién puede alcanzarlo se decide donde se publica el puerto. `127.0.0.1:` delante del puerto lo mantiene en el host.
+- Un health check le dice a Docker que el servidor puede funcionar. Una prueba de humo después de cada despliegue te dice que funciona.
+- Escribe logs en JSON, apágate de forma ordenada con SIGTERM, etiqueta cada versión y conserva la etiqueta anterior para volver a ella.
+
+## Ejercicio
+
+El ejercicio construye dos imágenes desde la raíz del repositorio, `course-server:1.0.0` y `course-server:1.1.0`, de 892 MB cada una. La segunda construcción tardó 0.4 s, porque solo cambia un ajuste final y todos los pasos anteriores salieron de la caché. Después ejecuta la secuencia completa con Compose y un token generado:
+
+| Paso | Resultado |
+|------|-----------|
+| Desplegar 1.0.0 | sano a los 10.4 s; prueba de humo: 4 fuentes en 28.5 ms; sin el token: HTTP 401 |
+| Exposición | publicado solo en `127.0.0.1:8765`; accesible por loopback, no por la dirección de red del host |
+| Logs | 24 de 24 líneas son JSON |
+| Desplegar 1.1.0 | sano a los 10.4 s; la prueba de humo falló: 0 fuentes, la herramienta devolvió un error |
+| Rollback a 1.0.0 | 11.6 s; la prueba de humo pasó |
+| Parada (SIGTERM) | 1.1 s, código de salida 0, después de "Application shutdown complete." |
+
+Al final elimina los contenedores y la red, y comprueba que no queda ninguno: 0. Las imágenes y el modelo descargado se quedan, así que la siguiente ejecución arranca rápido. La primera ejecución tarda más y necesita espacio en disco: en disco, la imagen de Ollama ocupa 5.1 GB, la imagen del servidor 892 MB y el modelo 274 MB. `CLEAN=1` también elimina el modelo.

@@ -1,0 +1,106 @@
+---
+module: 6
+order: 3
+title: "Caché"
+summary: "Guarda en caché el agente en cuatro capas: llamadas al modelo, respuestas finales, embeddings y preguntas parecidas. Mide lo que ahorra cada una, descubre por qué la caché del modelo falla en la mitad de sus llamadas y observa cómo una caché semántica devuelve con seguridad una respuesta equivocada."
+published: true
+sourceHash: "18adfcb1787054f4"
+readingTime: 8
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/03-caching"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+[Latencia y costo](/es/lessons/latency-and-cost) mostró que las llamadas al modelo se llevan casi todo el tiempo de una respuesta y marcan su costo. La llamada al modelo más barata es la que no haces. Cuando el mismo trabajo se repite, una caché guarda el resultado la primera vez y lo devuelve las siguientes, en milisegundos y gratis. Lo difícil es decidir qué cuenta como "lo mismo" y saber cuándo un resultado guardado ya no es correcto.
+
+## Lo que decide una clave de caché
+
+Toda caché es una tabla de búsqueda: una clave calculada a partir de la solicitud y el resultado guardado. La clave lo decide todo:
+
+- Si la clave incluye algo que cambia en cada solicitud, como una marca de tiempo o un id aleatorio, la caché nunca acierta.
+- Si la clave deja fuera algo que cambia el resultado correcto, como el modelo, el prompt o las lecciones de las que salió la respuesta, la caché acierta cuando no debería y devuelve un resultado obsoleto o incorrecto.
+
+Hay una tercera preocupación: la **invalidación**, es decir, eliminar entradas cuando cambia lo que las produjo. Una caché de respuestas construida sobre las lecciones del mes pasado es incorrecta el día que cambian las lecciones, y nada en la caché lo sabe.
+
+Esta lección guarda en caché el agente en cuatro capas, de la más estrecha a la más amplia, y mide cada una con las 19 preguntas del Módulo 2.
+
+## Capa 1: las llamadas al modelo
+
+LangChain puede guardar en caché cada llamada al modelo con una línea. La clave es el prompt completo, es decir, todos los mensajes enviados, más el modelo y su configuración:
+
+```python
+from langchain_community.cache import SQLiteCache
+from langchain_core.globals import set_llm_cache
+
+set_llm_cache(SQLiteCache(database_path="model-cache.db"))
+```
+
+El ejercicio responde las 19 preguntas dos veces con la caché activada. Cada pregunta hace 2 llamadas al modelo, así que cada pasada hace 38. Esperarías que la segunda pasada acertara las 38. Acierta 19.
+
+La tabla de la caché muestra por qué. La primera llamada al modelo de cada pregunta envía solo el prompt de sistema y la pregunta, que son idénticos en las dos pasadas, así que acierta. La segunda llamada envía toda la conversación hasta ese momento, incluida la respuesta de la primera llamada y el resultado de la herramienta, y dos campos cambian entre pasadas:
+
+- El adaptador de MCP da a cada bloque de resultado de herramienta un id nuevo, como `lc_c6d1aeff-…`, en cada llamada.
+- Una respuesta servida desde la caché lleva `"total_cost": 0` en sus metadatos de uso, que la respuesta original no tenía.
+
+Cualquiera de las dos diferencias cambia la clave, así que la segunda llamada nunca acierta, por muchas veces que repitas la pregunta. Es la primera regla en la práctica: una clave construida con datos que contienen ids o campos de contabilidad falla. Una caché genérica del modelo funciona para prompts sueltos; para un agente, guarda en caché en una capa cuya clave controlas.
+
+## Capa 2: la respuesta final
+
+La caché más directa guarda la respuesta final del agente, con la pregunta como clave. El ejercicio normaliza antes la pregunta, para que las mayúsculas, los espacios de más y el signo de interrogación final no produzcan otra clave:
+
+```python
+def normalize(question):
+    return re.sub(r"\s+", " ", question).strip().rstrip("?!. ").casefold()
+```
+
+La segunda pasada responde cada pregunta desde la caché sin llamar al agente: ni modelo, ni herramienta, ni servidor. Es el mayor ahorro de las cuatro capas, y también la que más necesita invalidación. La clave del ejercicio es solo la pregunta, lo que basta para una ejecución. Una clave de producción también necesita la versión de todo lo que dio forma a la respuesta: el modelo, el prompt de sistema y el corpus. Así, un cambio en cualquiera de ellos empieza una caché nueva en lugar de servir respuestas antiguas.
+
+## Capa 3: los embeddings
+
+Cada búsqueda calcula el embedding de la consulta, y cada consulta a la caché semántica también. Un embedding depende solo del modelo de embeddings y del texto exacto, así que es lo más seguro de guardar en caché: la misma entrada siempre da el mismo vector y nada más puede dejarlo obsoleto. La clave es un hash de ambos:
+
+```python
+def _key(self, text):
+    return hashlib.sha256(f"{self.model}\n{text}".encode()).hexdigest()
+```
+
+Poner el modelo en la clave importa: los vectores de dos modelos de embeddings no son comparables, y una caché con solo el texto como clave los mezclaría después de un cambio de modelo.
+
+## Capa 4: preguntas parecidas
+
+Una caché exacta falla ante una paráfrasis: "classification or extraction" y "extraction or classification" son claves distintas. Una **caché semántica** compara el embedding de la pregunta nueva con los de las preguntas ya respondidas y devuelve la respuesta guardada de la más parecida cuando la similitud del coseno alcanza un umbral, 0.95 en el ejercicio.
+
+Funciona con una paráfrasis. También falla de la manera que la vuelve peligrosa. El ejercicio pregunta "Roughly how many characters is one token of Spanish text?". Las 19 preguntas incluyen la misma pregunta sobre texto en inglés, y los dos embeddings están tan cerca que su similitud redondeada es 1.0000. La caché devuelve la respuesta sobre el inglés, unos 4 caracteres por token. El propio agente, consultado sin la caché, responde que sus fuentes no lo cubren, y acierta: las lecciones no dicen nada sobre el español.
+
+La similitud del acierto equivocado es mayor que la de la paráfrasis correcta, así que ningún umbral los separa. Un embedding capta de qué trata una pregunta, no la única palabra que cambia su respuesta. Una caché semántica cambia corrección por velocidad; úsala solo donde una respuesta cercana sea aceptable, y nunca para preguntas en las que una palabra cambia los hechos.
+
+## Ideas clave
+
+- Una clave de caché debe incluir todo lo que cambia el resultado y nada que cambie en cada solicitud.
+- Una caché genérica del modelo falla en las llamadas posteriores de un agente, porque sus prompts llevan ids y contabilidad que cambian cada vez.
+- Guarda en caché las respuestas finales con una clave que incluya las versiones del modelo, del prompt y del corpus, para que un cambio las invalide.
+- Los embeddings son lo más seguro de guardar en caché: el mismo modelo y el mismo texto siempre dan el mismo vector.
+- Una caché semántica devuelve con seguridad respuestas equivocadas a preguntas que difieren en una palabra que importa, y ningún umbral lo arregla.
+
+## Ejercicio
+
+El ejercicio ejecuta las cuatro capas sobre las 19 preguntas, cada caché en una carpeta temporal que se elimina al final:
+
+| Capa | Primera pasada | Segunda pasada | Aciertos |
+|------|----------------|----------------|----------|
+| Llamadas al modelo | 2.83 s por pregunta | 2.16 s por pregunta | 0 y después 19 de 38 llamadas |
+| Respuestas finales | 2.83 s por pregunta | menos de 1 ms | 19 de 19 |
+| Embeddings (19 preguntas) | 0.386 s | 0.002 s | 19 de 19 |
+
+Las respuestas fueron idénticas entre pasadas tanto con la caché del modelo como con la de respuestas, 19 de 19. La segunda pasada de la caché del modelo es solo 0.67 s más rápida, porque solo acierta la primera llamada al modelo de cada pregunta; el ejercicio imprime los dos campos que cambian en la clave de la segunda llamada, `total_cost` y el id del resultado de la herramienta.
+
+La caché semántica, con un umbral de 0.95:
+
+| Pregunta nueva | Pregunta guardada más parecida | Similitud | Resultado |
+|----------------|--------------------------------|-----------|-----------|
+| Which temperature should I use for classification or extraction? | …for extraction or classification? | 0.9983 | acierto correcto |
+| Roughly how many characters is one token of Spanish text? | …of English text? | 1.0000 | acierto equivocado |
+| Which temperature should I use for brainstorming or creative writing? | …for extraction or classification? | 0.7566 | fallo |
+
+Con la pregunta sobre el español hecha directamente, el agente respondió `NOT_IN_SOURCES`. Define `THRESHOLD` para probar otro umbral y `MAX_QUESTIONS` para ejecutar menos preguntas.

@@ -1,0 +1,104 @@
+---
+module: 6
+order: 1
+title: "Trazar un agente"
+summary: "Registra cada paso de una ejecución del agente como una traza con OpenTelemetry y OpenInference, síguela a través del límite de MCP hasta el servidor y lee en qué se fue el tiempo."
+published: true
+sourceHash: "5a642a830d83caff"
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/01-tracing"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Cuando el agente del Módulo 4 daba una respuesta incorrecta, imprimías sus mensajes para ver qué había pasado. Eso funciona en tu máquina, para una pregunta, mientras miras. En producción la pregunta ya ocurrió, en la solicitud de otra persona, y el servidor que buscó en las lecciones es otro proceso. Necesitas un registro de cada ejecución que puedas abrir después: qué llamadas al modelo se hicieron, qué herramientas se llamaron y con qué argumentos, qué devolvió cada una y cuánto tardó cada paso. Ese registro es una traza.
+
+## Trazas y spans
+
+Una **traza** es el registro de una solicitud de principio a fin. Está formada por **spans**: un span por unidad de trabajo, con un nombre, una hora de inicio y de fin, atributos como la entrada y la salida, y un padre. Los padres convierten los spans en un árbol, así que una traza muestra tanto qué pasó como qué pasó dentro de qué.
+
+Para una ejecución del agente, el árbol se ve así:
+
+- la ejecución del agente, de la pregunta a la respuesta final;
+  - cada llamada al modelo, con el prompt, la respuesta y el número de tokens;
+  - cada llamada a una herramienta, con sus argumentos y su resultado;
+    - el trabajo que hace la herramienta, como la búsqueda dentro del servidor.
+
+El tiempo de un padre incluye el de sus hijos, así que puedes leer el árbol de arriba abajo: la ejecución tardó esto, casi todo en esta llamada al modelo, y la llamada a la herramienta fue rápida.
+
+## OpenTelemetry, OpenInference y Phoenix
+
+Tres piezas producen las trazas, y cada una tiene una tarea:
+
+- **OpenTelemetry** es el estándar abierto para trazas, el mismo que se usa con servicios web y bases de datos. Define los spans, cómo se exportan y cómo viaja la identidad de una traza entre procesos.
+- **OpenInference** añade convenciones para aplicaciones de IA por encima: tipos de span como `LLM`, `TOOL`, `CHAIN` y `RETRIEVER`, y nombres de atributos para prompts, respuestas y número de tokens. Sus instrumentadores crean esos spans por ti: uno para LangChain y LangGraph, otro para MCP.
+- **Phoenix** recibe los spans, los guarda y los muestra en el navegador. El ejercicio lo inicia en `127.0.0.1` y lo detiene al terminar, así que nada sale de tu máquina.
+
+Como los spans son OpenTelemetry estándar, la misma instrumentación puede enviarlos más adelante a otro backend cambiando el endpoint, no el código.
+
+## Activarlo
+
+Una llamada registra Phoenix como destino y activa todos los instrumentadores de OpenInference que estén instalados:
+
+```python
+from phoenix.otel import register
+
+register(project_name="module-06-tracing", endpoint="http://127.0.0.1:6006/v1/traces",
+         auto_instrument=True, batch=False, verbose=False)
+```
+
+El orden importa. Los instrumentadores envuelven funciones cuando se ejecutan, así que `register` tiene que ejecutarse antes del código que importa LangChain y el adaptador de MCP. Después, el agente del Módulo 4 no cambia: el mismo `create_agent`, el mismo modelo, el mismo prompt de sistema. `batch=False` exporta cada span en cuanto termina, lo que conviene a un script corto; un servicio de larga duración los agrupa. `verbose=False` mantiene la configuración en silencio en stdout, lo que importa para la siguiente parte.
+
+## A través del límite de MCP
+
+El agente obtiene `search_course` del servidor del curso del Módulo 5 por stdio, así que la búsqueda se ejecuta en otro proceso. Para que sus spans se unan a la traza del agente, el cliente tiene que enviar la identidad de la traza con la solicitud, y el servidor tiene que leerla. El instrumentador de MCP de OpenInference hace las dos cosas: el cliente escribe el contexto de la traza actual en el campo `_meta` de la solicitud, y el servidor lo lee antes de atender la llamada. El ejercicio inicia una copia trazada del servidor del curso que envuelve la búsqueda en un span `retrieve`.
+
+Conseguir una sola traza a través del límite exigió dos correcciones, y vale la pena conocer las dos porque el fallo es silencioso: los spans del servidor simplemente empiezan una traza propia.
+
+- **El servidor se quedó con la función antigua.** Importar `phoenix.otel` ya importa el módulo de servidor del SDK de MCP, que guarda su propia referencia al transporte stdio. Después el instrumentador modifica el transporte, pero el servidor sigue con la versión sin modificar, así que nunca lee el contexto. El servidor trazado lo vuelve a apuntar a la función modificada después de `register`.
+- **El cliente no tenía un span actual.** El instrumentador de LangChain registra el span de la herramienta, pero no lo convierte en el span actual de OpenTelemetry mientras el adaptador de MCP envía la solicitud, así que no había contexto que escribir. Un pequeño interceptor de herramientas, pasado a `load_mcp_tools`, convierte el span de la herramienta en el actual mientras dura la llamada:
+
+```python
+async def in_tool_span(request, handler):
+    span = get_current_span()  # OpenInference's current LangChain span
+    with trace.use_span(span, end_on_exit=False):
+        return await handler(request)
+
+tools = await load_mcp_tools(session, tool_interceptors=[in_tool_span])
+```
+
+Las pruebas del ejercicio lo comprueban de extremo a extremo: un cliente y un servidor en dos procesos deben producir una sola traza con el span del servidor bajo el del cliente, y la traza debe romperse cuando el servidor conserva el transporte sin modificar.
+
+## Leer una traza
+
+Una vez que los spans están en Phoenix, puedes abrir la traza en el navegador o leerla mediante la API de Phoenix, como hace el ejercicio para imprimir el árbol. Léela con tres preguntas:
+
+- **¿La forma es la que esperas?** Una pregunta debería ser una llamada al modelo que pide una herramienta, la llamada a la herramienta y una llamada al modelo que responde. Una segunda llamada a la herramienta, o ninguna, se ve antes de leer cualquier texto.
+- **¿En qué se fue el tiempo?** El span más largo es donde mirar primero.
+- **¿Qué vio cada paso?** El span del modelo guarda el prompt exacto, incluidas las fuentes recuperadas, así que puedes distinguir un fallo de recuperación (el fragmento correcto nunca llegó) de un fallo de generación (llegó y la respuesta lo ignoró).
+
+## Ideas clave
+
+- Una traza registra una solicitud como un árbol de spans, cada uno con su tiempo, sus entradas y sus salidas; es lo que abres después de que algo salió mal.
+- OpenTelemetry es el estándar, OpenInference añade los tipos de span y los atributos propios de la IA, y Phoenix guarda y muestra los spans en local.
+- Registra el trazado antes de importar las bibliotecas que instrumenta.
+- Una traza cruza el límite entre procesos solo cuando el cliente envía su contexto y el servidor lo lee; cuando falla cualquiera de los dos lados, obtienes dos trazas sin relación y ningún error.
+- Lee una traza primero por su forma, después por el tiempo y después por lo que vio cada paso.
+
+## Ejercicio
+
+El ejercicio inicia Phoenix y después el servidor del curso trazado por stdio, que tardó 9.9 s incluida la indexación de los 79 fragmentos. Le pregunta al agente "What is a token, and why does it matter for cost?" e imprime la respuesta, que cita las fuentes 1 a 4. La ejecución tardó 3.4 s y produjo una traza de 8 spans:
+
+```text
+LangGraph (CHAIN) 3407.2 ms
+  model (CHAIN) 878.0 ms
+    ChatOllama (LLM) 870.8 ms
+  tools (CHAIN) 49.3 ms
+    search_course (TOOL) 41.9 ms
+      retrieve (RETRIEVER) 32.8 ms
+  model (CHAIN) 2465.0 ms
+    ChatOllama (LLM) 2459.3 ms
+```
+
+El span `retrieve` se ejecutó en el proceso del servidor y está dentro del span de la herramienta del agente, así que la traza cruzó el límite de MCP. La primera llamada al modelo decidió buscar en 0.9 s, la llamada a la herramienta completa tardó 42 ms, de los que 33 ms fueron la búsqueda, y la segunda llamada al modelo escribió la respuesta en 2.5 s. Define `QUESTION` para trazar otra pregunta y `KEEP_PHOENIX=1` para mantener Phoenix abierto en `http://127.0.0.1:6006` y explorar la traza en el navegador.
