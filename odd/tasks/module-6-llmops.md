@@ -82,4 +82,6 @@ L20 (2026-12-08): Pages deploy run 47996808295 (df1f380) succeeded. 6.2 partial 
 
 L21 (2026-12-08): user: "merged now, check again". Labs PR #7 merged at 2026-12-08T14:24:43Z (fecf901). All five exercise links (`tree/main/module-06-llmops/01-tracing` through `05-deploying-the-server`), shared by the English and Spanish lessons, return 200 on labs main. 4.3 and 6.2 ticked; all 17 tasks done.
 
-Next: push `chore/module-6-llmops-close` and open its PR (user's decision); then archive the OpenSpec change and sync its spec.
+L22 (2026-12-08): course PR #17 merged (aa348c9); labs main CI passed on fecf901. User: "Merged". Synced the course-catalog delta (Published curriculum now names Module 6 in the requirement and the production-build scenario; main spec matches the delta, `openspec validate --specs` 4 passed) and archived the change to `openspec/changes/archive/2026-12-08-module-6-llmops/` on branch `chore/archive-module-6-llmops`. Feature complete.
+
+Next: push `chore/archive-module-6-llmops` and open its PR (user's decision).
