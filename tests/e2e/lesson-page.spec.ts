@@ -53,11 +53,10 @@ test.describe('Lesson page navigation', () => {
   test('last lesson of the last published module shows no next link and excludes unpublished lessons', async ({
     page,
   }) => {
-    test.fail(); // Module 6 is now the last published module; OpenSpec task 4.4 moves this check to its last lesson.
-    await page.goto('/lessons/mcp-security');
+    await page.goto('/lessons/deploying-the-mcp-server');
 
-    await expect(page.getByTestId('lesson-module-link')).toHaveAttribute('href', '/modules/model-context-protocol');
-    await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute('href', '/lessons/remote-mcp-and-typescript');
+    await expect(page.getByTestId('lesson-module-link')).toHaveAttribute('href', '/modules/llmops');
+    await expect(page.getByTestId('lesson-prev-link')).toHaveAttribute('href', '/lessons/regression-evals-in-ci');
     await expect(page.getByTestId('lesson-next-link')).toHaveCount(0);
   });
 
@@ -77,5 +76,9 @@ test.describe('Lesson page navigation', () => {
     await page.goto('/lessons/agent-guardrails');
 
     await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/what-mcp-is');
+
+    await page.goto('/lessons/mcp-security');
+
+    await expect(page.getByTestId('lesson-next-link')).toHaveAttribute('href', '/lessons/tracing-an-agent');
   });
 });
