@@ -22,7 +22,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T5 (OpenSpec 3.3; S3-S4) — delegated (Copilot CLI, user request) — done: labs 9c32bef (see L7)
 - T6 (OpenSpec 3.4; S3-S4) — inline — done: labs 276817c (see L8)
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs 5b1d068 (see L9)
-- T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883 (see L10)
+- T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883, 5db4e43 (see L10-L11)
 - T9 (OpenSpec 3.7; S3-S4) — inline — pending
 - T10 (OpenSpec 4.1; S3-S4) — inline — pending
 - T11 (OpenSpec 4.2; S3-S4) — inline — pending
@@ -231,4 +231,30 @@ L10 (2026-12-08): "Go ahead with task 3.6" — T8:
 - Checks: RED (missing file; then 4 RED for cap/repeats/latency), then GREEN: 72 passed, 1 skipped; isolated env 71 passed, 2 skipped.
 - Risk: none (new files). Two Ollama models are left on the machine, as designed.
 
-Next: decide the quantization finding, then T9 (OpenSpec 3.7, labs README and CI).
+L11 (2026-12-08): "Go with option 2, add Q8_0" — T8 follow-up, labs 5db4e43:
+- `serving.py` now quantizes to `QUANTIZATIONS = ("Q4_K_M", "Q8_0")` and creates `module7-qwen-cited-q4_k_m` and `module7-qwen-cited-q8_0` (plus `-adapter`). A test covers the names (RED, then GREEN: 73 passed, 1 skipped; isolated env 72 passed, 2 skipped).
+- Run 3: exit 0, 9 min 10 s.
+  - Q8_0 quantize 3.5 s, 1.647 GB; 8.862 GB of intermediates removed; all answers non-empty.
+
+  | | Q4_K_M | Q8_0 | adapter on Q4 | llama3.1:8b |
+  |---|---|---|---|---|
+  | Memory | 1.41 GB | 2.07 GB | 1.41 GB | 5.46 GB |
+  | Load | 1.01 s | 1.28 s | 1.30 s | 1.61 s |
+  | Median s per answer | 0.90 | 1.05 | 1.44 | 2.26 |
+  | p95 s per answer | 1.66 | 1.31 | 2.25 | 3.19 |
+  | Repeating answers | 2 | 0 | 0 | 0 |
+
+  | | fp32 (exercise 04) | Q4_K_M | Q8_0 | adapter on Q4 |
+  |---|---|---|---|---|
+  | Faithful | 9/15 | 7/17 | 13/16 | 5/18 |
+  | Cited | 16/18 | 17/18 | 16/18 | 18/18 |
+  | Wrong refusals | 2 | 1 | 2 | 0 |
+  | Within three sentences | 13/19 | 16/19 | 19/19 | 11/19 |
+  | format_rate | 0.6842 | 0.8421 | 1.0 | 0.5789 |
+
+  - Gate: Q8_0 passes; Q4_K_M and the adapter route fail. The Q4_K_M numbers are identical to run 2, so the result is reproducible.
+  - Q8_0 scoring above the fp32 transformers run matches exercise 04's finding that the transformers runtime scores lower than Ollama for the same weights; with 19 questions, one answer is about 5 points.
+- `design.md` "Serving through Ollama" now records both levels and the measured result, and recommends Q8_0.
+- Removed the stale Ollama model `module7-qwen-cited` and its `outputs-module7-qwen-cited.json`.
+
+Next: T9 (OpenSpec 3.7, labs README and CI).
