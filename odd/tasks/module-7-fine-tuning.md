@@ -22,7 +22,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T5 (OpenSpec 3.3; S3-S4) — delegated (Copilot CLI, user request) — done: labs 9c32bef (see L7)
 - T6 (OpenSpec 3.4; S3-S4) — inline — done: labs 276817c (see L8)
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs 5b1d068 (see L9)
-- T8 (OpenSpec 3.6; S3-S4) — inline — pending
+- T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883 (see L10)
 - T9 (OpenSpec 3.7; S3-S4) — inline — pending
 - T10 (OpenSpec 4.1; S3-S4) — inline — pending
 - T11 (OpenSpec 4.2; S3-S4) — inline — pending
@@ -195,4 +195,40 @@ L9 (2026-12-08): "Go ahead with task 3.5" — T7, labs 5b1d068:
   - `check` CLI: adapter exit 0, base exit 1, also without torch. A test pins this on the committed outputs. Module 6: 48 passed.
 - Risk: none. New files, plus additions to `evaluation.py` (summarize gains `format_rate`; existing tests pass).
 
-Next: T8 (OpenSpec 3.6, exercise `05-serving`).
+L10 (2026-12-08): "Go ahead with task 3.6" — T8:
+- `05-serving/serving.py`:
+  - Merges on the CPU (fp32 then fp16), runs llama.cpp b13075 `convert_hf_to_gguf.py` (f16), `llama-quantize` Q4_K_M, and `convert_lora_to_gguf.py` (with `--base` from config-only `snapshot_download`).
+  - The Modelfiles copy the TEMPLATE and SYSTEM of Ollama's qwen2.5:1.5b (from `/api/show`) and set `PARAMETER num_predict 200`. It creates `module7-qwen-cited` (merged) and `module7-qwen-cited-adapter` (ADAPTER on qwen2.5:1.5b).
+  - Measures each model loaded alone (load time, memory from `/api/ps`, mean/median/p95 seconds per answer, repeating answers), judges with llama3.1:8b, and runs exercise 04's `check` against the adapter's baseline.
+  - Intermediate files go to a temporary folder, removed in `finally`. It prints download commands when llama.cpp is missing (`LLAMA_CPP_DIR`).
+- Run 1 (no cap): exit 0, but 31 s per answer for the merged model.
+  - Cause: the quantized models looped on a repeated sentence until the context was full (2/19 merged, 1/19 adapter route; up to 36,409 words; median 0.9 s).
+  - The fp32 adapter in exercise 04 never looped and never reached its 200-token cap, so 4-bit quantization introduced the loops.
+  - Fix, test-first: `num_predict` 200 (parity with exercise 04), a `repeats_itself` count, and a `latency` summary (mean/median/p95). Also dropped `ollama_load_duration_s`, which was always 0.
+- Run 2: exit 0, 7 min 2 s.
+  - Steps: merge 8.2 s, convert 4.8 s, quantize 12.4 s, adapter convert 2.5 s, create 2.4 s and 0.1 s.
+  - Sizes: merged f16 3.10 GB, GGUF f16 3.09 GB, Q4_K_M 0.99 GB, adapter GGUF 37 MB (safetensors 74 MB).
+  - 7.216 GB of intermediates removed; the work folder is gone. Both Ollama models answer all 19.
+
+  | | merged Q4 | adapter on Q4 | llama3.1:8b |
+  |---|---|---|---|
+  | Memory | 1.41 GB | 1.41 GB | 5.46 GB |
+  | Load | 0.99 s | 1.27 s | 1.61 s |
+  | Seconds per answer (mean/median/p95) | 1.03/0.90/1.66 | 1.40/1.44/2.53 | 2.28/2.31/3.34 |
+  | Repeating answers | 2 | 0 | 0 |
+
+  | | fp32 adapter (exercise 04) | merged Q4 | adapter on Q4 |
+  |---|---|---|---|
+  | Faithful | 9/15 | 7/17 | 5/18 |
+  | Cited | 16/18 | 17/18 | 18/18 |
+  | Wrong refusals | 2 | 1 | 0 |
+  | Within three sentences | 13/19 | 16/19 | 11/19 |
+  | format_rate | 0.6842 | 0.8421 | 0.5789 |
+
+- Gate against the adapter's baseline: merged fails (faithfulness 0.4118 < 0.60 - 0.12); the adapter route fails (faithfulness 0.2778, format 0.5789).
+  - Run 1 had passed the merged model at 8/15 faithful, so with 19 questions the merged result sits at the tolerance edge.
+  - The design's expectation that the evaluation "shows that quantization kept the quality" does not hold for faithfulness. Citations and refusals held. Open decision.
+- Checks: RED (missing file; then 4 RED for cap/repeats/latency), then GREEN: 72 passed, 1 skipped; isolated env 71 passed, 2 skipped.
+- Risk: none (new files). Two Ollama models are left on the machine, as designed.
+
+Next: decide the quantization finding, then T9 (OpenSpec 3.7, labs README and CI).
