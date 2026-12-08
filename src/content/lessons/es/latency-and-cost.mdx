@@ -1,0 +1,97 @@
+---
+module: 6
+order: 2
+title: "Latencia y costo"
+summary: "Ejecuta las 19 preguntas con el trazado activado y mide lo que notan los usuarios y los presupuestos: latencia p50 y p95, tiempo hasta el primer token, en qué se va el tiempo, tokens por pregunta y lo que costarían esos mismos tokens en modelos alojados."
+published: true
+sourceHash: "9b2c0ed136988ef4"
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/02-latency-and-cost"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+[Trazar un agente](/es/lessons/tracing-an-agent) mostró en qué se fue el tiempo para una pregunta. Una pregunta es una anécdota. Para decidir si el agente es lo bastante rápido, o cuánto costaría ejecutarlo, necesitas las mismas mediciones sobre muchas solicitudes, resumidas como las viven los usuarios y los presupuestos. Esta lección pasa las 19 preguntas etiquetadas del Módulo 2 por el mismo agente y lee los números de las trazas.
+
+## Percentiles, no promedios
+
+La latencia no es un solo número. La mayoría de las solicitudes están cerca de lo típico y unas pocas son mucho más lentas, así que el promedio oculta justamente las solicitudes de las que la gente se queja. Informa percentiles en su lugar:
+
+- **p50**, la mediana: la mitad de las solicitudes son más rápidas. Es la experiencia típica.
+- **p95**: el 95% de las solicitudes están en ese valor o por debajo. Es la experiencia lenta que recibe una de cada veinte solicitudes.
+
+El ejercicio usa el percentil por rango más cercano: ordena los valores y toma el de la posición ⌈p/100 × n⌉. Con 19 preguntas, el p95 es la posición 19, la ejecución más lenta. Es honesto, y también es una advertencia: un p95 calculado sobre 19 muestras es una sola medición. Los paneles de producción lo calculan sobre miles de solicitudes.
+
+## Tiempo hasta el primer token
+
+La respuesta de un agente llega por streaming, así que el usuario empieza a leer antes de que termine. El **tiempo hasta el primer token** es cuánto espera hasta la primera palabra, y en una interfaz de chat importa más que el total. El ejercicio recibe cada ejecución por streaming con `astream` de LangGraph y detiene el reloj en el primer fragmento de texto de respuesta del nodo del modelo.
+
+En este agente, la primera llamada al modelo no escribe texto: pide `search_course`. No aparece nada hasta que la herramienta responde y la segunda llamada al modelo empieza a escribir. Cada llamada a una herramienta que el agente hace antes de responder se suma a la espera, un costo de los agentes que un prompt único no tiene.
+
+## En qué se va el tiempo
+
+La traza ya contiene el desglose, así que el ejercicio no añade temporizadores. Para cada ejecución suma los spans por tipo:
+
+```python
+def time_breakdown(spans):
+    total = sum(span.ms for span in spans if span.name == "LangGraph")
+    model = sum(span.ms for span in spans if span.kind == "LLM")
+    tool = sum(span.ms for span in spans if span.kind == "TOOL")
+    search = sum(span.ms for span in spans if span.kind == "RETRIEVER")
+    return {"total": total, "model": model, "search": search,
+            "transport": tool - search, "agent": total - model - tool}
+```
+
+El **transporte** es la llamada a la herramienta menos la búsqueda que contiene: el costo de enviar la solicitud por MCP a otro proceso y recibir la respuesta. La parte del **agente** es el resto: la contabilidad propia de LangGraph entre pasos.
+
+Esto te dice qué vale la pena optimizar. Si el modelo se lleva casi todo el tiempo, un almacén vectorial más rápido o un transporte distinto no cambian nada que un usuario pueda notar; un modelo más pequeño, menos llamadas al modelo o un prompt más corto, sí.
+
+## ¿El trazado cambia los números?
+
+Medir añade trabajo: cada span se crea, se rellena y se exporta. El ejercicio responde las mismas 19 preguntas dos veces, una sin trazado y otra con él, y compara la latencia media y las respuestas. Con temperatura 0 las respuestas deberían ser idénticas, así que cualquier diferencia de tiempo viene del propio trazado.
+
+## Tokens y precio
+
+Ejecutar `llama3.1:8b` en Ollama no cuesta dinero por solicitud, pero no es gratis: pagas en hardware y en la velocidad que acabas de medir. Para comparar con un modelo alojado, el ejercicio cuenta los tokens de cada ejecución a partir de los metadatos de uso del modelo, sumados en las dos llamadas, y les pone precio con una tabla de precios por token publicados:
+
+```python
+def cost(input_tokens, output_tokens, price):
+    return (input_tokens * price["input_per_million"]
+            + output_tokens * price["output_per_million"]) / 1_000_000
+```
+
+Dominan los tokens de entrada. Cada llamada al modelo reenvía el prompt de sistema, la pregunta y, en la segunda llamada, las cuatro fuentes recuperadas, mientras que la respuesta es corta. Fuentes más cortas, menos fuentes o una llamada al modelo en lugar de dos bajan la factura más que una respuesta más corta.
+
+Los precios cambian, así que la tabla vive en un archivo, `prices.json`, con la fecha en que se revisó y un enlace a cada fuente. Antes de citar una cifra, revisa las fuentes y actualiza el archivo.
+
+El número de tokens de otra familia de modelos no es exacto: cada modelo tiene su propio tokenizador, así que el mismo texto da una cantidad de tokens algo distinta. La estimación te da el orden de magnitud, que es lo que necesita una decisión entre construir y comprar.
+
+## Ideas clave
+
+- Informa la latencia con percentiles: p50 para la solicitud típica y p95 para la lenta. Ten presente cuántas muestras sostienen un percentil.
+- El tiempo hasta el primer token es lo que espera un usuario de chat, y cada llamada a una herramienta antes de la respuesta lo alarga.
+- Los spans de la traza ya contienen el desglose del tiempo; súmalos por tipo en lugar de añadir temporizadores.
+- Optimiza lo que domina: aquí, las llamadas al modelo se llevan casi todo el tiempo.
+- Convierte los tokens en dinero con una tabla de precios fechada, y espera que el costo lo marquen los tokens de entrada, no la respuesta.
+
+## Ejercicio
+
+El ejercicio responde las 19 preguntas sin trazado, después con trazado hacia Phoenix, e imprime el resumen. Cada pregunta hizo 2 llamadas al modelo, con 997.9 tokens de entrada y 82.1 de salida por pregunta en promedio.
+
+| Medida | p50 | p95 |
+|--------|-----|-----|
+| Latencia | 2.87 s | 3.71 s |
+| Tiempo hasta el primer token | 1.53 s | 1.67 s |
+
+De los 2,666 ms que tardó una pregunta en promedio, las llamadas al modelo se llevaron 2,610 ms (97.9%), la búsqueda del servidor 24 ms (0.9%), el transporte MCP 7 ms (0.3%) y los pasos propios del agente 26 ms (1.0%). El trazado subió la latencia media de 2.58 s a 2.67 s, alrededor de un 3%, y las 19 respuestas fueron idénticas con y sin él.
+
+Con 10,000 preguntas al día, 300,000 al mes, los mismos tokens costarían, con precios revisados el 2026-12-07:
+
+| Modelo | Por pregunta | Por mes |
+|--------|--------------|---------|
+| Claude Haiku 5.5 | $0.000141 | $42.24 |
+| Claude Sonnet 5.5 | $0.002816 | $844.89 |
+| gpt-6.2-astra | $0.011265 | $3,379.58 |
+
+Define `QUESTIONS_PER_DAY` para calcular el precio de otro volumen y `MAX_QUESTIONS` para ejecutar menos preguntas.

@@ -1,0 +1,96 @@
+---
+module: 6
+order: 2
+title: "Latency and Cost"
+summary: "Run the 19 questions with tracing on and measure what users and budgets feel: p50 and p95 latency, time to first token, where the time goes, tokens per question, and what the same tokens would cost on hosted models."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/02-latency-and-cost"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+[Tracing an Agent](/lessons/tracing-an-agent) showed where the time went for one question. One question is an anecdote. To decide whether the agent is fast enough, or what it would cost to run, you need the same measurements over many requests, summarized the way users and budgets experience them. This lesson runs Module 2's 19 labelled questions through the same agent and reads the numbers from the traces.
+
+## Percentiles, not averages
+
+Latency is not one number. Most requests are close to typical, and a few are much slower, so the average hides exactly the requests people complain about. Report percentiles instead:
+
+- **p50**, the median: half the requests are faster than this. It is the typical experience.
+- **p95**: 95% of requests are at or below it. It is the slow experience that one request in twenty gets.
+
+The exercise uses the nearest-rank percentile: sort the values and take the one at rank ⌈p/100 × n⌉. With 19 questions, p95 is rank 19, the slowest run. That is honest, and it is also a warning: a p95 from 19 samples is one measurement. Production dashboards compute it over thousands of requests.
+
+## Time to first token
+
+An agent's answer streams, so the user starts reading before it ends. **Time to first token** is how long they wait for the first word, and for a chat interface it matters more than the total. The exercise streams each run with LangGraph's `astream` and stops the clock at the first piece of answer text from the model node.
+
+For this agent, the first model call writes no text at all: it asks for `search_course`. Nothing appears until the tool returns and the second model call starts writing. Every tool call the agent makes before answering adds to the wait, which is a cost of agents that a single prompt does not have.
+
+## Where the time goes
+
+The trace already holds the breakdown, so the exercise does not add timers. For each run it sums the spans by kind:
+
+```python
+def time_breakdown(spans):
+    total = sum(span.ms for span in spans if span.name == "LangGraph")
+    model = sum(span.ms for span in spans if span.kind == "LLM")
+    tool = sum(span.ms for span in spans if span.kind == "TOOL")
+    search = sum(span.ms for span in spans if span.kind == "RETRIEVER")
+    return {"total": total, "model": model, "search": search,
+            "transport": tool - search, "agent": total - model - tool}
+```
+
+The **transport** is the tool call minus the search inside it: the cost of sending the request over MCP to another process and getting the answer back. The **agent** share is the rest: LangGraph's own bookkeeping between steps.
+
+This tells you what is worth optimizing. If the model takes almost all the time, a faster vector store or a different transport changes nothing a user can feel; a smaller model, fewer model calls, or a shorter prompt does.
+
+## Does tracing change the numbers?
+
+Measuring adds work: every span is created, filled, and exported. The exercise answers the same 19 questions twice, once without tracing and once with it, and compares the mean latency and the answers. At temperature 0 the answers should be identical, so any difference in time comes from the tracing itself.
+
+## Tokens and price
+
+Running `llama3.1:8b` on Ollama costs no money per request, but it is not free: you pay in hardware and in the speed you just measured. To compare with a hosted model, the exercise counts the tokens of each run from the model's usage metadata, summed over both model calls, and prices them with a table of published per-token prices:
+
+```python
+def cost(input_tokens, output_tokens, price):
+    return (input_tokens * price["input_per_million"]
+            + output_tokens * price["output_per_million"]) / 1_000_000
+```
+
+Input tokens dominate. Each model call resends the system prompt, the question, and, in the second call, the four retrieved sources, while the answer itself is short. Shorter sources, fewer sources, or one model call instead of two lower the bill more than a shorter answer does.
+
+Prices change, so the table lives in a file, `prices.json`, with the date it was checked and a link to each source. Before you quote a figure, check the sources and update the file.
+
+Token counts from a different model family are not exact: each model has its own tokenizer, so the same text is a slightly different number of tokens. The estimate tells you the order of magnitude, which is what a build-or-buy decision needs.
+
+## Key takeaways
+
+- Report latency as percentiles: p50 for the typical request, p95 for the slow one. Know how many samples a percentile rests on.
+- Time to first token is what a chat user waits for, and every tool call before the answer adds to it.
+- The trace's spans already hold the time breakdown; sum them by kind instead of adding timers.
+- Optimize what dominates: here the model calls take almost all the time.
+- Turn tokens into money with a dated price table, and expect input tokens, not the answer, to drive the cost.
+
+## Exercise
+
+The exercise answers the 19 questions without tracing, then with tracing into Phoenix, and prints the summary. Every question took 2 model calls, with 997.9 input and 82.1 output tokens per question on average.
+
+| Measure | p50 | p95 |
+|---------|-----|-----|
+| Latency | 2.87 s | 3.71 s |
+| Time to first token | 1.53 s | 1.67 s |
+
+Of the 2,666 ms an average question took, the model calls took 2,610 ms (97.9%), the server's search 24 ms (0.9%), the MCP transport 7 ms (0.3%), and the agent's own steps 26 ms (1.0%). Tracing raised the mean latency from 2.58 s to 2.67 s, about 3%, and all 19 answers were identical with and without it.
+
+At 10,000 questions a day, 300,000 a month, the same tokens would cost, at prices checked on 2026-12-07:
+
+| Model | Per question | Per month |
+|-------|--------------|-----------|
+| Claude Haiku 5.5 | $0.000141 | $42.24 |
+| Claude Sonnet 5.5 | $0.002816 | $844.89 |
+| gpt-6.2-astra | $0.011265 | $3,379.58 |
+
+Set `QUESTIONS_PER_DAY` to price another volume, and `MAX_QUESTIONS` to run fewer questions.

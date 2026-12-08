@@ -9,7 +9,7 @@ test.describe('Course home page', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
 
     const moduleItems = page.getByTestId('module-list').getByRole('listitem');
-    await expect(moduleItems).toHaveCount(6);
+    await expect(moduleItems).toHaveCount(7);
 
     await expect(moduleItems.nth(0)).toContainText('Module 0: Foundations');
     await expect(moduleItems.nth(0)).toContainText(
@@ -46,5 +46,10 @@ test.describe('Course home page', () => {
     await expect(
       moduleItems.nth(5).getByRole('link', { name: 'Module 5: Model Context Protocol (MCP)' })
     ).toHaveAttribute('href', '/modules/model-context-protocol');
+
+    await expect(moduleItems.nth(6)).toContainText('Module 6: LLMOps');
+    await expect(
+      moduleItems.nth(6).getByRole('link', { name: 'Module 6: LLMOps' })
+    ).toHaveAttribute('href', '/modules/llmops');
   });
 });

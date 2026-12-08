@@ -1,0 +1,13 @@
+---
+number: 6
+title: "LLMOps"
+summary: "Lleva a producción el agente del Módulo 4 y el servidor MCP del Módulo 5: traza cada paso, mide la latencia y el costo, guarda en caché lo que se repite, condiciona los cambios a evaluaciones en CI y despliega el servidor como contenedor."
+published: true
+sourceHash: "52dd15acc7625631"
+---
+
+Un agente que responde bien en tu máquina todavía no es un servicio. En producción necesitas ver qué hizo en cada solicitud, saber cuánto tarda y cuánto costaría, no pagar dos veces por el mismo trabajo, detectar un cambio que lo empeora antes de publicarlo y ejecutar el servidor en un lugar donde pueda reiniciarse, informar de su estado y volver a la versión anterior. Esas prácticas son LLMOps: operaciones para aplicaciones construidas sobre modelos de lenguaje.
+
+Este módulo las aplica a lo que ya construiste. El agente es el del Módulo 4, la herramienta llega del servidor del curso del Módulo 5 mediante MCP y la evaluación reutiliza los 79 fragmentos y las 19 preguntas etiquetadas del Módulo 2. No se reconstruye nada: cada lección añade una práctica y mide lo que cambia.
+
+Todos los ejercicios se ejecutan en local con Ollama, con `nomic-embed-text` y `llama3.1:8b` de los Módulos 2 y 4. El trazado usa Phoenix, que los ejercicios inician en tu máquina, y la lección 5 necesita Docker. Sin cuenta y sin API key. Los ejercicios son en Python.

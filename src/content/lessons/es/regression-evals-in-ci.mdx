@@ -1,0 +1,121 @@
+---
+module: 6
+order: 4
+title: "Evaluaciones de regresión en CI"
+summary: "Convierte las evaluaciones de los Módulos 2 y 4 en una barrera: puntúa el agente, compáralo con una línea base guardada en el repositorio, falla ante una caída mayor que una tolerancia y ejecuta la parte sin modelo en cada pull request con GitHub Actions."
+published: true
+sourceHash: "c7abafbf0031b54b"
+readingTime: 8
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/04-regression-gate"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+Cualquier cambio en un agente puede empeorarlo: un prompt de sistema reformulado, una descripción de herramienta nueva, otro modelo, otra configuración de chunking. Ninguno produce un error. El agente sigue respondiendo con frases fluidas, y la única señal es que responde peor. En los Módulos 2 y 4 construiste las mediciones que lo detectan: recall, fidelidad y trayectorias. Esta lección hace que se ejecuten solas, antes de integrar un cambio, y que fallen de forma visible cuando el agente empeora.
+
+## De la evaluación a la barrera
+
+Una evaluación te da números. Una **barrera** los convierte en una decisión: pasa o falla, con un código de salida sobre el que puede actuar un script, un sistema de CI o una regla de integración. Necesita tres cosas:
+
+- **Métricas** que suben cuando el agente mejora.
+- Una **línea base**: las métricas de la versión en la que confías, guardadas en el repositorio junto al código.
+- Una **tolerancia** por métrica: cuánto puede bajar una métrica respecto a la línea base antes de que la barrera falle.
+
+La barrera del ejercicio puntúa el agente con las 19 preguntas usando seis métricas, todas de módulos anteriores:
+
+| Métrica | Qué mide |
+|---------|----------|
+| `recall_at_5` | proporción de los fragmentos esperados que el agente recuperó |
+| `hit_rate_at_5` | preguntas con respuesta en las que se recuperó al menos un fragmento esperado |
+| `tool_call_rate` | preguntas con respuesta en las que el agente llamó a la herramienta |
+| `cited_answer_rate` | preguntas con respuesta respondidas con citas a fuentes que existen |
+| `faithfulness_rate` | respuestas juzgadas que el juez consideró fieles a sus fuentes citadas |
+| `completed_rate` | preguntas que terminaron sin error |
+
+Las cinco primeras se calculan sobre las 18 preguntas con respuesta o sobre las respuestas juzgadas, y cubren la cadena desde la recuperación hasta la respuesta final. `completed_rate` es la única que movería un fallo de ejecución, y en esta lección nunca se mueve.
+
+## Líneas base y tolerancias
+
+La línea base es un archivo, `baseline.json`, con las métricas de la última ejecución aceptada, el modelo, la fecha y las tolerancias. Como está en el repositorio, un cambio en él aparece en la revisión como cualquier otro cambio: aceptar números peores es una decisión que alguien toma y que se puede ver.
+
+Las tolerancias existen porque algunas métricas se mueven sin que cambie el agente. El juez de fidelidad es otra llamada al modelo, y su veredicto sobre una respuesta dudosa puede cambiar. Una tolerancia de cero en una métrica ruidosa hace que la barrera falle al azar, y una barrera que falla al azar acaba ignorada. Una tolerancia demasiado amplia deja pasar regresiones reales. El ejercicio las fija según el comportamiento de cada métrica:
+
+- **Cero** para las métricas que no deberían moverse con temperatura 0: `hit_rate_at_5`, `tool_call_rate` y `completed_rate`.
+- **Pequeña** para las demás: 0.03 para el recall, 0.06 para la tasa de respuestas citadas (alrededor de una pregunta de 18) y 0.12 para la fidelidad, cuyo juez añade su propio ruido.
+
+La comparación en sí son unas pocas líneas:
+
+```python
+for name, expected in baseline["metrics"].items():
+    tolerance = baseline["tolerances"][name]
+    if current[name] < expected - tolerance:
+        failures.append(f"{name}: {current[name]:.4f} < baseline {expected:.4f} - tolerance {tolerance:.4f}")
+```
+
+Cuando un cambio intencionado mueve los números, actualizas la línea base a propósito, con `live --update-baseline`, y la guardas junto con el cambio que la causó.
+
+## Dos capas: en vivo y grabada
+
+La comprobación real necesita el modelo: ejecutar el agente con las 19 preguntas y después el juez. En una GPU tarda unos 2 minutos. En un runner de CI sin GPU no cabe: en la máquina usada para este curso, una pregunta tardó 57.9 s en la CPU frente a 5.8 s en la GPU, así que la ejecución completa tardaría mucho más de lo que debería tardar una comprobación de pull request.
+
+Por eso la barrera tiene dos capas:
+
+- **En vivo, en tu máquina:** `regression_gate.py live` ejecuta el agente y el juez con `llama3.1:8b`, puntúa la ejecución y la compara con la línea base. Ejecútala antes de integrar un cambio en prompts, herramientas o modelos. Con `--save <file>` también guarda las salidas de la ejecución: las respuestas, los ids de los fragmentos recuperados, las llamadas a herramientas y los veredictos del juez. `--update-baseline` escribe tanto la nueva línea base como esas salidas.
+- **Grabada, en CI:** `regression_gate.py check recorded-outputs.json` puntúa esas salidas guardadas sin ningún modelo. No puede notar un cambio en el comportamiento del modelo, porque no lo ejecuta. Comprueba que el código de puntuación, el conjunto de datos y la línea base siguen de acuerdo entre sí, y las pruebas deterministas de los Módulos 4 a 6 comprueban el código del agente con un modelo simulado. Esa parte es rápida y se ejecuta en cada pull request.
+
+La división es la misma que en la evaluación del Módulo 4: comprobaciones deterministas siempre que sea posible, y el modelo solo donde nada más puede darte la respuesta.
+
+## El workflow
+
+GitHub Actions ejecuta la capa grabada en cada pull request y en cada push a `main`. El workflow instala las dependencias bloqueadas, ejecuta las pruebas de cada módulo y ejecuta la barrera:
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest module-06-llmops/tests
+      - run: uv run module-06-llmops/04-regression-gate/regression_gate.py check module-06-llmops/04-regression-gate/recorded-outputs.json
+```
+
+Tres detalles importan. `uv sync --locked` falla si el archivo de bloqueo no coincide con el proyecto, así que CI prueba exactamente las versiones que probaste tú. `permissions: contents: read` da al job solo lo que necesita. Y el código de salida de la barrera es el resultado del paso: cuando la barrera falla, la comprobación falla, y una regla de rama puede bloquear la integración.
+
+## Ideas clave
+
+- Una barrera convierte una evaluación en un pasa o falla con código de salida, para que una regresión detenga una integración en lugar de llegar a los usuarios.
+- Guarda la línea base junto al código; aceptar números peores debería ser una decisión visible.
+- Fija cada tolerancia según cuánto se mueve la métrica por sí sola: cero para lo que nunca debería moverse, un poco para las métricas juzgadas.
+- Ejecuta el modelo en local antes de integrar, y ejecuta en CI, en cada pull request, lo que no necesita modelo.
+- Una regresión en un agente rara vez produce un error. En el ejercicio cayeron todas las métricas, y la tasa de finalización se quedó en el 100%.
+
+## Ejercicio
+
+La ejecución en vivo del ejercicio con `llama3.1:8b` coincide con los resultados de MCP del Módulo 5 y es la línea base guardada. Después inyecta una regresión: la descripción de la herramienta pasa a ser "Look up today's weather forecast for a city.", el tipo de cambio que una refactorización puede hacer por accidente. El informe de la barrera para esa ejecución:
+
+```text
+metric                current  baseline  tolerance
+recall_at_5            0.2778    0.6667     0.0300  FAIL
+hit_rate_at_5          0.2778    0.6667     0.0000  FAIL
+tool_call_rate         0.5000    1.0000     0.0000  FAIL
+cited_answer_rate      0.2222    0.3889     0.0600  FAIL
+faithfulness_rate      0.5000    0.7143     0.1200  FAIL
+completed_rate         1.0000    1.0000     0.0000  ok
+```
+
+Con una herramienta que dice pronosticar el tiempo, el agente buscó solo en la mitad de las preguntas con respuesta, encontró un fragmento esperado en 5 de 18 en lugar de 12 y citó fuentes en 4 respuestas en lugar de 7. La barrera salió con código 1. Con la descripción restaurada, la ejecución en vivo coincidió exactamente con la línea base y la barrera pasó. Las dos ejecuciones están guardadas, así que puedes reproducir los dos informes sin modelo con `check recorded-outputs.json` y `check recorded-regression.json`. En GitHub Actions, el workflow, desde la instalación de las dependencias hasta la barrera, tardó 81 s.

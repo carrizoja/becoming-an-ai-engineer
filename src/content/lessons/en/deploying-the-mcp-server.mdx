@@ -1,0 +1,140 @@
+---
+module: 6
+order: 5
+title: "Deploying the MCP Server"
+summary: "Package Module 5's course server as a container, run it with Docker Compose next to Ollama, and give it what a deployed service needs: configuration from the environment, a health check, JSON logs, graceful shutdown, and tagged releases you can roll back."
+published: true
+readingTime: 9
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/05-deploying-the-server"
+  accessPaths: "both"
+  languages: ["python"]
+  services: ["docker"]
+---
+
+So far the course server ran as a process you started by hand, or that a client started over stdio. A deployed service is different: it runs without you, on a machine that is not set up like yours, it restarts when it fails, and you replace it with a new version without guessing what changed. This lesson packages Module 5's server in a container and gives it the pieces every deployed service needs. The server's code stays Module 5's; a small wrapper adds only what deployment requires.
+
+## The image
+
+A container image holds the server and everything it needs to run: the Python version, the pinned packages, and the code. It runs the same on your laptop, a CI runner, or a cloud machine. The image is built from a `Dockerfile`:
+
+```dockerfile
+FROM python:3.12-slim
+
+COPY module-06-llmops/05-deploying-the-server/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+RUN useradd --create-home --shell /usr/sbin/nologin server
+WORKDIR /app
+COPY module-02-rag-vector-databases/rag module-02-rag-vector-databases/rag
+COPY module-05-mcp/course_server.py module-05-mcp/bootstrap.py module-05-mcp/
+COPY module-06-llmops/05-deploying-the-server/server.py module-06-llmops/05-deploying-the-server/healthcheck.py ./
+
+USER server
+HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=3 CMD ["python", "healthcheck.py"]
+CMD ["python", "server.py"]
+```
+
+Each choice has a reason:
+
+- **Pinned packages.** `requirements.txt` lists exact versions, the same ones as the labs' lock file; a test checks that they agree. An image built next month installs the same code.
+- **Dependencies before code.** Docker caches each step. Installing packages before copying the code means a code change rebuilds in seconds instead of reinstalling everything.
+- **A non-root user.** If someone breaks into the server, they get a user that cannot change the system.
+- **Exec-form `CMD`.** Written as a list, the command runs Python directly as the container's first process, so it receives the stop signal itself. Written as a string, a shell runs first and can swallow the signal.
+
+## Configuration from the environment
+
+The same image must run in every environment, so nothing that differs between them is built in. The server reads its settings from environment variables: the transport, the port, the log level, the token clients must send, the version it reports, and where Ollama is. It validates them at startup and refuses to start when one is wrong. Over HTTP it also refuses to start without `AUTH_TOKEN`, because a missing secret should stop a deployment, not quietly turn authentication off.
+
+One setting changes because of the container. Module 5's server listens on `127.0.0.1`, which inside a container means the container itself: nothing outside can reach it. In the container it listens on `0.0.0.0`, and the decision about who can reach it moves to where the port is published. The server still accepts only requests whose `Host` header is `127.0.0.1` or `localhost`, which protects it from DNS-rebinding attacks by web pages in a browser.
+
+## Compose: the server and its dependency
+
+The server needs Ollama to embed queries. Docker Compose describes both in one file and starts them in the right order:
+
+```yaml
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    restart: unless-stopped
+  ollama-pull:
+    image: ollama/ollama:0.40.21
+    entrypoint: ["ollama", "pull", "nomic-embed-text"]
+    depends_on:
+      ollama: {condition: service_healthy}
+  server:
+    image: course-server:${SERVER_TAG:?set SERVER_TAG to the image tag to deploy}
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      AUTH_TOKEN: ${AUTH_TOKEN:?set AUTH_TOKEN; the server refuses to start without one}
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      ollama-pull: {condition: service_completed_successfully}
+    restart: unless-stopped
+    stop_grace_period: 15s
+```
+
+The server indexes the 79 chunks when it starts, so it needs the embedding model before it runs. A one-shot `ollama-pull` service downloads the model once Ollama is healthy, and the server waits until that service has finished successfully. Ollama runs on the CPU here, which is enough to embed short queries.
+
+The port line is the security decision. `127.0.0.1:8765:8765` publishes the server on the host's loopback address only, so only programs on the same machine can reach it. Writing `8765:8765` would publish it on every network interface of the host, reachable by anyone on the same network.
+
+## Health checks
+
+A running process is not a working server. A **health check** asks the server whether it can do its job, and Docker uses the answer to mark the container healthy or unhealthy. The server answers `GET /health`, which needs no token, with its version, the number of chunks it indexed, and whether Ollama answers. When Ollama is unreachable, it returns 503: the server process is fine, but every search would fail.
+
+A health check has a limit worth knowing: it checks what you thought to check. The next section shows a release that passes it and still does not work.
+
+## JSON logs
+
+On your machine you read logs as text. A deployed service's logs go to a collector that searches and filters them, and that needs structure. The server writes every log line, including those of the web server and the libraries it uses, as one JSON object with the time in UTC, the level, the logger, and the message:
+
+```json
+{"time": "2026-12-08T02:54:49.355+00:00", "level": "INFO", "logger": "course_server.deploy", "message": "..."}
+```
+
+The first line it logs is its configuration, without the token, so every log starts by saying which version ran with which settings.
+
+## Graceful shutdown
+
+When Docker stops a container, it sends SIGTERM and waits, 15 s here, before killing it. A graceful server uses that time: it stops accepting new requests, lets the requests in flight finish, closes its sessions, and exits with code 0. The server gives requests in flight up to 10 s. Without that, every deployment would cut off whoever was in the middle of a search.
+
+## Tagged releases and rollback
+
+Every image gets a version tag, such as `course-server:1.0.0`, and the Compose file deploys the tag in `SERVER_TAG`. Deploying a new version means starting the server with the new tag; rolling back means starting it with the old one. Both images stay on the machine, so a rollback takes as long as a restart. Never deploy `latest`: it names a different image every time you build, so you cannot say what is running or go back to what ran before.
+
+A deployment is not finished when the container is healthy. A **smoke test** calls the real tool, with the real token, and checks the result. The exercise's release 1.1.0 asks for zero search results, the kind of mistake a configuration change can make. It starts, it indexes the corpus, and its health check passes. Only the smoke test sees that `search_course` returns no sources, and the deploy script rolls back to 1.0.0.
+
+This deployment stops the old container before the new one is ready, so the server is unavailable for the few seconds of startup. Avoiding that takes two copies of the server behind a load balancer, which is one of the things a cloud platform adds.
+
+## What a cloud deployment adds
+
+Running in the cloud keeps everything in this lesson and adds what one machine cannot give you. You would not do all of it for a course server, but you should know what each piece is for:
+
+- **TLS:** HTTPS, so the token and the results cannot be read on the network.
+- **Real authorization:** OAuth instead of one shared token, so each client has its own identity and access can be revoked per client. The MCP specification defines how an MCP server uses OAuth.
+- **Secrets management:** the token stored in a secrets service and injected at startup, never in a file or the image.
+- **Scaling and zero-downtime deploys:** several copies of the server behind a load balancer, replaced one at a time.
+
+## Key takeaways
+
+- An image pins the runtime, the packages, and the code, so the server runs the same everywhere. Run it as a non-root user, with the exec form of `CMD`.
+- Configure with environment variables, validate them at startup, and refuse to start without a required secret.
+- Inside a container the server listens on `0.0.0.0`; who can reach it is decided where the port is published. `127.0.0.1:` in front of the port keeps it on the host.
+- A health check tells Docker the server can work. A smoke test after each deployment tells you it does.
+- Log JSON, shut down gracefully on SIGTERM, tag every release, and keep the previous tag to roll back to.
+
+## Exercise
+
+The exercise builds two images from the repository root, `course-server:1.0.0` and `course-server:1.1.0`, each 892 MB. The second build took 0.4 s, because only a final setting differs and every earlier step came from the cache. It then runs the whole sequence with Compose and a generated token:
+
+| Step | Result |
+|------|--------|
+| Deploy 1.0.0 | healthy after 10.4 s; smoke test: 4 sources in 28.5 ms; without the token: HTTP 401 |
+| Exposure | published only on `127.0.0.1:8765`; reachable on loopback, not on the host's network address |
+| Logs | 24 of 24 lines are JSON |
+| Deploy 1.1.0 | healthy after 10.4 s; smoke test failed: 0 sources, the tool returned an error |
+| Roll back to 1.0.0 | 11.6 s; smoke test passed |
+| Stop (SIGTERM) | 1.1 s, exit code 0, after "Application shutdown complete." |
+
+At the end it removes the containers and the network, and checks that none is left: 0. The images and the downloaded model stay, so the next run starts fast. The first run takes longer and needs disk space: on disk, the Ollama image takes 5.1 GB, the server image 892 MB, and the model 274 MB. `CLEAN=1` removes the model too.

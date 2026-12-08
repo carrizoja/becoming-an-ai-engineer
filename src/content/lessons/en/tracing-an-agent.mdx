@@ -1,0 +1,103 @@
+---
+module: 6
+order: 1
+title: "Tracing an Agent"
+summary: "Record every step of one agent run as a trace with OpenTelemetry and OpenInference, follow it across the MCP boundary into the server, and read where the time went."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-06-llmops/01-tracing"
+  accessPaths: "both"
+  languages: ["python"]
+---
+
+When Module 4's agent gave a wrong answer, you printed its messages to see what happened. That works on your machine, for one question, while you watch. In production the question already happened, on someone else's request, and the server that searched the lessons is a different process. You need a record of each run that you can open afterwards: which model calls were made, which tools were called with which arguments, what each returned, and how long each step took. That record is a trace.
+
+## Traces and spans
+
+A **trace** is the record of one request from start to end. It is made of **spans**: one span per unit of work, with a name, a start and end time, attributes such as the input and output, and a parent. The parents turn the spans into a tree, so a trace shows both what happened and what happened inside what.
+
+For one agent run the tree looks like this:
+
+- the agent run, from the question to the final answer;
+  - each model call, with the prompt, the reply, and the token counts;
+  - each tool call, with its arguments and result;
+    - the work the tool does, such as the search inside the server.
+
+The time of a parent includes its children, so you can read the tree top-down: the run took this long, most of it in this model call, and the tool call was fast.
+
+## OpenTelemetry, OpenInference, and Phoenix
+
+Three pieces make the traces, and each has one job:
+
+- **OpenTelemetry** is the open standard for traces, the same one used for web services and databases. It defines spans, how they are exported, and how a trace's identity travels between processes.
+- **OpenInference** adds conventions for AI applications on top of it: span kinds such as `LLM`, `TOOL`, `CHAIN`, and `RETRIEVER`, and attribute names for prompts, replies, and token counts. Its instrumentors create those spans for you: one for LangChain and LangGraph, one for MCP.
+- **Phoenix** receives the spans, stores them, and shows them in a browser. The exercise starts it on `127.0.0.1` and stops it when it ends, so nothing leaves your machine.
+
+Because the spans are standard OpenTelemetry, the same instrumentation can send them to another backend later by changing the endpoint, not the code.
+
+## Turning it on
+
+One call registers Phoenix as the destination and turns on every OpenInference instrumentor that is installed:
+
+```python
+from phoenix.otel import register
+
+register(project_name="module-06-tracing", endpoint="http://127.0.0.1:6006/v1/traces",
+         auto_instrument=True, batch=False, verbose=False)
+```
+
+Order matters. Instrumentors wrap functions when they run, so `register` has to run before the code that imports LangChain and the MCP adapter. After that, Module 4's agent is unchanged: the same `create_agent`, the same model, the same system prompt. `batch=False` exports each span as soon as it ends, which suits a short script; a long-running service batches them. `verbose=False` keeps the setup quiet on stdout, which matters for the next part.
+
+## Across the MCP boundary
+
+The agent gets `search_course` from Module 5's course server over stdio, so the search runs in another process. For its spans to join the agent's trace, the client has to send the trace's identity with the request, and the server has to read it. OpenInference's MCP instrumentor does both: the client writes the current trace context into the request's `_meta` field, and the server reads it back before it handles the call. The exercise starts a traced copy of the course server that wraps the search in a `retrieve` span.
+
+Getting one trace across took two fixes, and both are worth knowing because the failure is silent: the server's spans simply start a trace of their own.
+
+- **The server bound the old function.** Importing `phoenix.otel` already imports the MCP SDK's server module, which keeps its own reference to the stdio transport. The instrumentor then patches the transport, but the server still holds the unpatched one, so it never reads the context. The traced server points it back at the patched function after `register`.
+- **The client had no current span.** The LangChain instrumentor records the tool span, but it does not make it the current OpenTelemetry span while the MCP adapter sends the request, so there was no context to write. A small tool interceptor, passed to `load_mcp_tools`, makes the tool span current for the duration of the call:
+
+```python
+async def in_tool_span(request, handler):
+    span = get_current_span()  # OpenInference's current LangChain span
+    with trace.use_span(span, end_on_exit=False):
+        return await handler(request)
+
+tools = await load_mcp_tools(session, tool_interceptors=[in_tool_span])
+```
+
+The exercise's tests check this end to end: a client and a server in two processes must produce one trace with the server's span under the client's, and the trace must break when the server keeps the unpatched transport.
+
+## Reading a trace
+
+Once the spans are in Phoenix, you can open the trace in the browser or read it back through Phoenix's API, as the exercise does to print the tree. Read it with three questions:
+
+- **Is the shape what you expect?** One question should be a model call that asks for a tool, the tool call, and a model call that answers. A second tool call, or none, is visible before you read any text.
+- **Where did the time go?** The longest span is where to look first.
+- **What did each step see?** The model span holds the exact prompt, including the retrieved sources, so you can tell a retrieval failure (the right chunk never arrived) from a generation failure (it arrived and the answer ignored it).
+
+## Key takeaways
+
+- A trace records one request as a tree of spans, each with its timing, inputs, and outputs; it is what you open after something went wrong.
+- OpenTelemetry is the standard, OpenInference adds the AI-specific span kinds and attributes, and Phoenix stores and shows the spans locally.
+- Register tracing before importing the libraries it instruments.
+- A trace crosses a process boundary only when the client sends its context and the server reads it; when either side misses, you get two unrelated traces and no error.
+- Read a trace for its shape first, then for time, then for what each step saw.
+
+## Exercise
+
+The exercise starts Phoenix, then the traced course server over stdio, which took 9.9 s including indexing the 79 chunks. It asks the agent "What is a token, and why does it matter for cost?" and prints the answer, which cites sources 1 to 4. The run took 3.4 s and produced one trace of 8 spans:
+
+```text
+LangGraph (CHAIN) 3407.2 ms
+  model (CHAIN) 878.0 ms
+    ChatOllama (LLM) 870.8 ms
+  tools (CHAIN) 49.3 ms
+    search_course (TOOL) 41.9 ms
+      retrieve (RETRIEVER) 32.8 ms
+  model (CHAIN) 2465.0 ms
+    ChatOllama (LLM) 2459.3 ms
+```
+
+The `retrieve` span ran in the server process and sits inside the agent's tool span, so the trace crossed the MCP boundary. The first model call decided to search in 0.9 s, the whole tool call took 42 ms, of which 33 ms was the search, and the second model call wrote the answer in 2.5 s. Set `QUESTION` to trace another question, and `KEEP_PHOENIX=1` to keep Phoenix open at `http://127.0.0.1:6006` and explore the trace in the browser.
