@@ -1,0 +1,12 @@
+---
+number: 6
+title: "LLMOps"
+summary: "Take Module 4's agent and Module 5's MCP server to production: trace every step, measure latency and cost, cache what repeats, gate changes on evaluations in CI, and deploy the server as a container."
+published: true
+---
+
+An agent that answers correctly on your machine is not yet a service. In production you need to see what it did on each request, know how long it takes and what it would cost, avoid paying twice for the same work, catch a change that makes it worse before it ships, and run the server somewhere it can restart, report its health, and roll back. Those practices are LLMOps: operations for applications built on language models.
+
+This module applies them to what you already built. The agent is Module 4's, the tool comes from Module 5's course server over MCP, and the evaluation reuses Module 2's 79 chunks and 19 labelled questions. Nothing is rebuilt: each lesson adds one practice and measures what it changes.
+
+Every exercise runs locally with Ollama, with `nomic-embed-text` and `llama3.1:8b` from Modules 2 and 4. Tracing uses Phoenix, which the exercises start on your machine, and lesson 5 needs Docker. No account and no API key. The exercises are in Python.
