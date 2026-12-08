@@ -92,4 +92,6 @@ L9 (2026-12-08): "Go with 5.1" — T7, on 23396d5:
 - The dashboard's client-side links (island props, not static HTML): 43 per language (7 modules + 36 lessons), all base-prefixed, all resolving to built pages.
 - Scratch build and crawler removed.
 
-Next: T8 (OpenSpec 5.2) after the user pushes, merges, and the site deploys.
+L10 (2026-12-08): "Push and open the PR" — pushed `feat/learner-progress-dashboard` (8 commits, 32 files, +2,009/-11) and opened PR #19 as one PR, as asked (over the ~400-line slice size; commits are the review slices).
+
+Next: T8 (OpenSpec 5.2) after the user merges PR #19 and the Pages deploy finishes.
