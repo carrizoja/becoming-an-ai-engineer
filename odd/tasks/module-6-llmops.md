@@ -30,7 +30,8 @@ S4. Treat `openspec/changes/module-6-llmops/` (proposal, design, tasks) as the i
 - T13 (OpenSpec 4.4; S3-S4) — inline — done (see L16)
 - T14 (OpenSpec 5.1; S3-S4) — inline — done (see L17)
 - T15 (OpenSpec 5.2; S3-S4) — inline — done (see L18)
-- T16-T17 (OpenSpec 6.1-6.2; S3-S4) — inline — pending
+- T16 (OpenSpec 6.1; S3-S4) — inline — done (see L19)
+- T17 (OpenSpec 6.2; S3-S4) — inline — pending
 
 ## Log
 
@@ -75,4 +76,6 @@ L17 (2026-12-08): "Go with 5.1" — Spanish module page `src/content/modules/es/
 
 L18 (2026-12-08): "Go with 5.2" — `tests/e2e/published-curriculum.spec.ts` has no `test.fail` (removed in 4.1 and 5.1). Run on port 4399: 3 passed, unmarked (/ and /es/ list Module 0-6 in order; every published English lesson is available in Spanish with no notice). No code change needed.
 
-Next: 4.3 waits on the user merging labs PR #7; then 6.1-6.2.
+L19 (2026-12-08): user: "merged". Checked: course PR #16 merged (df1f380, head 7eec5f1, all commits); labs PR #7 still OPEN, so the five module-06-llmops exercise links still return 404 on labs main and 4.3 stays unticked. "Go with" 6.1 on origin/main (df1f380): build exit 0; Vitest 27 files, 112 passed; Playwright (scratch config, port 4399) 40 passed with no `test.fail` left; GitHub Pages build (`BASE_PATH=/becoming-an-ai-engineer`, scratch `ASTRO_OUT_DIR`): 88 pages, crawl of every root-relative href/src: 1,042 internal links, 0 broken. Crawler validated with a probe page: it reported a missing target and a link without the base path, and accepted a valid Spanish lesson link. The build prints one Vite warning, "Some chunks are larger than 500 kB" for the RAG playground's `PlaygroundError` chunk (1,090 kB); pre-existing: the Module 6 merge changes no file outside src/content, odd, openspec, and tests. Scratch builds removed.
+
+Next: 6.2 after the Pages deploy of df1f380 finishes; exercise links need labs PR #7 merged.
