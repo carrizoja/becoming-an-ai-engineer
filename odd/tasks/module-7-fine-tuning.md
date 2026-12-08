@@ -20,7 +20,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T3 (OpenSpec 3.1; S3-S4) — inline — done: labs 867ce16 (see L5)
 - T4 (OpenSpec 3.2; S3-S4) — inline — done: labs 6b99633 (see L6)
 - T5 (OpenSpec 3.3; S3-S4) — delegated (Copilot CLI, user request) — done: labs 9c32bef (see L7)
-- T6 (OpenSpec 3.4; S3-S4) — inline — pending
+- T6 (OpenSpec 3.4; S3-S4) — inline — done: labs 276817c (see L8)
 - T7 (OpenSpec 3.5; S3-S4) — inline — pending
 - T8 (OpenSpec 3.6; S3-S4) — inline — pending
 - T9 (OpenSpec 3.7; S3-S4) — inline — pending
@@ -128,4 +128,31 @@ L7 (2026-12-08): "Tell agy CLI to do task 3.3", then "Try to tell Copilot CLI to
 - Open: refusals are 13/166 (7.8%), so refusal behaviour may be under-trained; decide before or at T6.
 - Risk: none (new files).
 
-Next: T6 (OpenSpec 3.4, exercise `03-lora`).
+L8 (2026-12-08): "Yes, go ahaed." (train on the set as it is, 13/166 refusals) — T6, labs 276817c:
+- `03-lora/lora.py`:
+  - SFTTrainer with the prompt-completion format (loss on the answer only), LoRA from `models.LORA_SETTINGS`;
+  - float32, batch 1 with accumulation 2, gradient checkpointing, seed 0;
+  - 5 epochs, evaluating and checkpointing every 25 steps, then loading the best model at the end;
+  - re-evaluates the kept model and exits 1 unless its loss is the lowest on the curve;
+  - unloads Ollama's models first;
+  - writes `adapter/` (74 MB safetensors plus PEFT's auto-generated README), `results.json`, and `loss-curves.svg` (pure SVG, no matplotlib);
+  - `STEPS>0 PRECISION=...` runs a timing-only comparison into `results.json`.
+- `models.py`: fp16 is back in `PRECISIONS` (the design's lesson 3 compares it), GPU only.
+- Bug caught by a 12-step smoke run: exercise 02 stores `messages` as [user, assistant], so the answer was also in the prompt (loss 0.04 at step 5, eval loss 0.0000, token accuracy 1.0). A RED test with the real row shape pinned it; the fix drops the assistant message from the prompt. The re-run smoke was realistic: 0.90 → 0.68, eval 0.63.
+- Full run: exit 0, 17 min 12 s.
+  - 18,464,768 of 1,562,179,072 parameters trainable (1.18%); 375 steps at 2.41 s per step; about 200 s per epoch; peak GPU memory 6.91 GB.
+  - Validation loss 0.5958 at step 25, lowest 0.5727 at step 50 (kept), then rising to 1.2101 at step 375 (rise 0.6374) while training loss falls toward 0.
+  - The kept checkpoint re-evaluates to 0.5727, the lowest. Chart checked visually.
+- Precision comparison over 20 steps:
+
+  | Precision | Seconds per step | Peak memory |
+  |---|---|---|
+  | fp32 | 2.47 | 6.89 GB |
+  | fp16 | 5.42 | 6.93 GB |
+  | nf4 | 3.22 | 2.25 GB |
+
+  nf4 counts 907M total parameters, because 4-bit weights are packed two per byte, so its 2.04% trainable share is not comparable.
+- Checks: RED (missing exercise; fp16 rejected; prompt with the answer), then GREEN: 47 passed, 1 skipped.
+- Risk: none. New files, plus a widened `check_settings` whose existing cases are still tested.
+
+Next: T7 (OpenSpec 3.5, exercise `04-evaluating`).
