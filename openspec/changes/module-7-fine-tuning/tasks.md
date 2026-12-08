@@ -2,7 +2,7 @@
 
 ## 1. Spike
 
-- [ ] 1.1 Spike in the labs repository on the course GPU. Fill in the "Spike checklist" section of `design.md`:
+- [x] 1.1 Spike in the labs repository on the course GPU. Fill in the "Spike checklist" section of `design.md`:
   - Find a PyTorch CUDA build that runs on the GTX 1080 Ti (sm_61), and pin it with `transformers`, `peft`, `trl`, and `datasets` alongside the existing pins; confirm `uv sync` resolves them and a tensor operation runs on the GPU.
   - Choose the base model (ungated, a licence that allows the adapter to be redistributed, convertible to GGUF, LoRA in float32 within 11 GB); record its size, licence, and chat template.
   - Measure the base model and `llama3.1:8b` on the 19 questions with Module 2's pipeline (faithfulness, citation, refusal, time per question) to confirm there is a gap worth closing.
