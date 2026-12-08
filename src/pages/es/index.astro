@@ -1,14 +1,26 @@
 ---
 import { getCollection } from 'astro:content';
 import CourseHomePage from '../../components/CourseHomePage.astro';
-import { getCourseHomePath, getLocalizedModules } from '../../lib/catalog';
+import { getCourseHomePath, getLocalizedLessonsForModule, getLocalizedModules } from '../../lib/catalog';
 
 const allModules = await getCollection('modules');
 const publishedModules = getLocalizedModules(allModules, 'es');
+const allLessons = await getCollection('lessons');
+const lessonSlugsByModule = Object.fromEntries(
+  publishedModules.map((mod) => [
+    mod.number,
+    getLocalizedLessonsForModule(allLessons, mod.number, 'es').map((lesson) => lesson.slug),
+  ])
+);
 const alternateLinks = [
   { hreflang: 'en-US', href: getCourseHomePath('en') },
   { hreflang: 'es', href: getCourseHomePath('es') },
 ];
 ---
 
-<CourseHomePage locale="es" modules={publishedModules} alternateLinks={alternateLinks} />
+<CourseHomePage
+  locale="es"
+  modules={publishedModules}
+  alternateLinks={alternateLinks}
+  lessonSlugsByModule={lessonSlugsByModule}
+/>

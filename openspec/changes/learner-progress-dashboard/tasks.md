@@ -16,7 +16,7 @@
 
 ## 4. Course pages
 
-- [ ] 4.1 Show ✓ (with a text alternative) for completed lessons on module pages and completed/total per module on the course home, in both languages; add e2e checks for both; verify `npm run test:e2e` passes.
+- [x] 4.1 Show ✓ (with a text alternative) for completed lessons on module pages and completed/total per module on the course home, in both languages; add e2e checks for both; verify `npm run test:e2e` passes.
 
 ## 5. Integration
 

@@ -35,11 +35,9 @@ Completion is keyed by lesson slug (the entry id without its locale), so English
 ### Pure functions for the numbers, islands for the display
 `src/lib/progress/summary.ts` computes, from the catalog's ordered modules and the stored slugs, the overall and per-module completed/total counts and the first lesson not completed. It is pure and unit-tested.
 
-The display pieces are small React islands, `client:load` for the lesson-page control and `client:idle` elsewhere:
-- the lesson "Mark as complete" control;
-- the dashboard body;
-- the module-page check marks;
-- the course-home counts.
+The display pieces:
+- **React islands** (`client:load`) for the parts with their own state: the lesson "Mark as complete" control and the dashboard body.
+- **One small script** (`src/lib/progress/marks.ts`) for the module-page check marks and the course-home counts. The build renders the marks hidden and each module's total ("5 lessons") with `data-progress-*` attributes; the script shows the marks and replaces the totals with "2 of 5 lessons completed". It replaces what were going to be islands, one per lesson or module, which would only have shown a ✓ or a number.
 
 Each island receives only what the build already knows (slugs, titles, URLs, localized strings) as props. Without JavaScript, the pages show the curriculum with no completion state, and the dashboard says that progress needs JavaScript.
 

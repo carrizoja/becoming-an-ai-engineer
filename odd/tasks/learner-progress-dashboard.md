@@ -20,7 +20,7 @@ S4. Treat `openspec/changes/learner-progress-dashboard/` (proposal, spec delta, 
 - T3 (OpenSpec 2.1; S3-S4) — inline — done (see L5)
 - T4 (OpenSpec 3.1; S1-S2, S4) — inline — done (see L6)
 - T5 (OpenSpec 3.2; S4) — inline — done (see L7)
-- T6 (OpenSpec 4.1; S1, S4) — inline — pending
+- T6 (OpenSpec 4.1; S1, S4) — inline — done (see L8)
 - T7 (OpenSpec 5.1; S4) — inline — pending
 - T8 (OpenSpec 5.2; S4) — inline — pending
 
@@ -71,4 +71,16 @@ L7 (2026-12-08): "Go ahead with 3.2" — T5: `tests/e2e/progress-privacy.spec.ts
 - Full Playwright: 54 passed.
 - Risk: none (tests only).
 
-Next: T6 (OpenSpec 4.1, module-page checkmarks and course-home counts).
+L8 (2026-12-08): "Go ahead" — T6:
+- `src/lib/progress/marks.ts` (`applyProgressMarks`, `startProgressMarks`).
+- `ModulePageView.astro`: a hidden "✓ Completed" per lesson, with ✓ `aria-hidden`.
+- `CourseHomePage.astro`: each module's build-time total ("5 lessons") with `data-progress-*`, and a new optional prop `lessonSlugsByModule` passed by `src/pages/index.astro` and `src/pages/es/index.astro`. The module number column now spans 3 rows.
+- Two UI strings per language: "Completed"/"Completada", "{total} lessons"/"{total} lecciones".
+- Decision: one script instead of per-item React islands for these two pages; design.md updated.
+- Checks:
+  - RED: 5 tests in `tests/unit/progress-marks.test.ts` failed with the module missing. GREEN: 5 passed.
+  - e2e `tests/e2e/progress-marks.spec.ts`: 6 checks (module page, lesson to module page, Spanish module page, course home, Spanish course home, no-JS totals). Two test bugs fixed: trailing whitespace in a regex, and hidden marks counted by `getByText`.
+  - Full Vitest: 32 files, 163 passed. Full Playwright: 60 passed. `tsc --noEmit` exit 0. Screenshots checked.
+- Risk: none. The course home and module pages are shared, but the changes are additive, the new prop is optional, and every existing course-home, module-page, and curriculum check passes.
+
+Next: T7 (OpenSpec 5.1, integration: build, suites, and base-path link crawl).

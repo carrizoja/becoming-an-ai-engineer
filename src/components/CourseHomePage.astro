@@ -2,15 +2,18 @@
 import type { CollectionEntry } from 'astro:content';
 import BaseLayout, { type AlternateLink } from '../layouts/BaseLayout.astro';
 import { getModulePath, type CatalogModule, type Locale } from '../lib/catalog';
+import { fillTemplate } from '../lib/progress/format';
 import { getUiStrings } from '../lib/ui-strings';
 
 interface Props {
   locale: Locale;
   modules: readonly CatalogModule<CollectionEntry<'modules'>>[];
   alternateLinks?: readonly AlternateLink[];
+  /** Published lesson slugs per module number, for the completed/total counts. */
+  lessonSlugsByModule?: Readonly<Record<number, readonly string[]>>;
 }
 
-const { locale, modules, alternateLinks = [] } = Astro.props;
+const { locale, modules, alternateLinks = [], lessonSlugsByModule = {} } = Astro.props;
 const ui = getUiStrings(locale);
 const pageTitle = ui.siteTitle;
 const introText = ui.homeIntro;
@@ -49,7 +52,7 @@ const modulePrefix = ui.modulePrefix;
           <li class="grid grid-cols-[3.5rem_1fr] gap-x-4 py-6 sm:grid-cols-[5rem_1fr]">
             <span
               aria-hidden="true"
-              class="row-span-2 font-mono text-3xl leading-none font-semibold text-accent sm:text-4xl"
+              class="row-span-3 font-mono text-3xl leading-none font-semibold text-accent sm:text-4xl"
             >
               {String(mod.number).padStart(2, '0')}
             </span>
@@ -62,9 +65,25 @@ const modulePrefix = ui.modulePrefix;
               </a>
             </h3>
             <p class="mt-2 max-w-2xl text-base text-muted">{mod.summary}</p>
+            {lessonSlugsByModule[mod.number] && (
+              <p
+                data-progress-module
+                data-progress-lessons={lessonSlugsByModule[mod.number].join(' ')}
+                data-progress-template={ui.progressLessonsCount}
+                class="mt-2 text-sm text-muted"
+              >
+                {fillTemplate(ui.progressLessonTotal, { total: lessonSlugsByModule[mod.number].length })}
+              </p>
+            )}
           </li>
         ))
       }
     </ol>
   </section>
 </BaseLayout>
+
+<script>
+  import { startProgressMarks } from '../lib/progress/marks';
+
+  startProgressMarks();
+</script>
