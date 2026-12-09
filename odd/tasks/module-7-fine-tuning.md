@@ -24,7 +24,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs 5b1d068 (see L9)
 - T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883, 5db4e43 (see L10-L11)
 - T9 (OpenSpec 3.7; S3-S4) — inline — done: labs ea75ef7; CI passed on labs PR #8 (see L12-L13)
-- T10 (OpenSpec 4.1; S3-S4) — inline — pending
+- T10 (OpenSpec 4.1; S3-S4) — inline — done: course 00deb09 (see L15)
 - T11 (OpenSpec 4.2; S3-S4) — inline — pending
 - T12 (OpenSpec 4.3; S3-S4) — inline — pending
 - T13 (OpenSpec 4.4; S3-S4) — inline — pending
@@ -273,4 +273,16 @@ L13 (2026-12-08): "Push the labs branch", then "YEs" (open the PR):
 
 L14 (2026-12-08): "Merged" — labs PR #8 merged as 851bd2b. Local labs main is fast-forwarded; the feature branch is deleted locally and on the remote. CI on main at 851bd2b: success.
 
-Next: T10 (OpenSpec 4.x, English lessons).
+L15 (2026-12-08): "Go ahead with task 4.1" — T10, course 00deb09:
+- Added `modules/en/fine-tuning.mdx` (number 7) and lessons `when-to-fine-tune` (order 1) and `building-a-training-set` (order 2), both with `languages: ["python"]` and `accessPaths: "ollama"`.
+- Numbers come from labs `01-when-to-fine-tune/results.json`, `02-training-set/generation-settings.json`, and the jsonl files (train 149 = 137 + 12, validation 17 = 16 + 1).
+- Finding stated in lesson 2: the training set keeps "Why does a large language model sometimes give different answers to the same prompt?", which asks the same as evaluation question 1 at similarity 0.707 (in the review band, not dropped). Lesson 4 should mention it when discussing question 1.
+- Design said lesson 2 checks a sample of pairs with the faithfulness judge; exercise 02 does not do this, so the lesson does not claim it (the format filter and the teacher's 16/18 from lesson 1 are cited instead).
+- e2e:
+  - course-home `test.fail()` removed (now passes);
+  - the curriculum list marker is narrowed to `/es/` (`/` passes now);
+  - Spanish-availability gets `test.fail()` until 5.1-5.2;
+  - the last-lesson check gets `test.fail()` until 4.4 (the Module 6 precedent, c0b0097).
+- Checks: `npm test` 163 passed (32 files); `npm run build` 0 errors, 0 warnings, and the module and lesson pages built; `npx playwright test` 60 passed, including 3 expected failures.
+
+Next: T11 (OpenSpec 4.2, lessons 3-4).
