@@ -83,12 +83,14 @@ The adapter's results become a new baseline, and Module 6's `check` compares the
 Ten general prompts that are unrelated to the course are answered by both the base model and the fine-tuned one and judged side by side, to show what the adapter cost outside its task.
 
 ### Serving through Ollama
-Lesson 5 merges the adapter into the base weights, converts the result to GGUF with llama.cpp's converter, and quantizes it (for example `Q4_K_M`). The exercise then:
+Lesson 5 merges the adapter into the base weights, converts the result to GGUF with llama.cpp's converter, and quantizes it twice, to `Q4_K_M` and `Q8_0`. The exercise then:
 1. creates an Ollama model from a Modelfile that sets the chat template;
-2. reruns lesson 4's evaluation through Ollama, to show that quantization kept the quality;
+2. reruns lesson 4's evaluation through Ollama, to measure what each quantization level cost in quality;
 3. reports load time, memory, and time per question against `llama3.1:8b`.
 
 The lesson also shows the alternative to merging: the adapter converted to GGUF (37 MB in float16) and loaded with `ADAPTER` on top of `qwen2.5:1.5b`. The safetensors adapter does not load in Ollama for this model. The trade-off: the adapter is small and shares the base model, but it was trained on full-precision weights and is applied to a 4-bit base, so the lesson measures both ways.
+
+Measured at task 3.6: `Q4_K_M` (0.99 GB) lost faithfulness (7/17 against 9/15 for the float32 adapter), and 2 of 19 answers looped on a repeated sentence until the output cap. The gate fails it. `Q8_0` (1.65 GB, 2.07 GB loaded) kept the quality: 13/16 faithful, every answer in format, no loops, and the gate passes. Both Modelfiles cap answers at 200 tokens (`num_predict`), the same cap lesson 4 used, because an uncapped looping answer runs until the context is full. Q8_0 is the model the lesson recommends serving; Q4_K_M shows the cost of going further.
 
 *Alternative considered:* serving with `transformers` or vLLM. Rejected. The course already serves every model through Ollama, and vLLM needs a newer GPU than the reference machine.
 
