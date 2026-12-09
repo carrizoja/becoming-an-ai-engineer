@@ -271,4 +271,6 @@ L13 (2026-12-08): "Push the labs branch", then "YEs" (open the PR):
 - Labs branch pushed; PR #8 opened: https://github.com/carrizoja/becoming-an-ai-engineer-labs/pull/8
 - CI run 48193474257, job `deterministic`: pass in 1m49s. All steps succeeded: Modules 4-7 tests, Module 6 gate, and the Module 7 gates on the adapter and Q8_0 recorded outputs. 3.7 ticked.
 
-Next: T10 (OpenSpec 4.x, English lessons). PR #8's merge is the user's decision.
+L14 (2026-12-08): "Merged" — labs PR #8 merged as 851bd2b. Local labs main is fast-forwarded; the feature branch is deleted locally and on the remote. CI on main at 851bd2b: success.
+
+Next: T10 (OpenSpec 4.x, English lessons).
