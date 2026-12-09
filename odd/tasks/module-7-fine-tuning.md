@@ -1,7 +1,7 @@
 # Module 7: Fine-tuning
 
-Objective: apply the OpenSpec change `module-7-fine-tuning` across the course and labs repositories. Branch: `feat/module-7-fine-tuning` in both. Delivery: `ask-on-risk`; test runners: the commands specified by each OpenSpec task.
-Forecast: over 400 authored changed lines across 17 tasks; local work-unit commits only, with publishing left to the user.
+Objective: apply the OpenSpec change `module-7-fine-tuning` across the course and labs repositories. Delivery: `ask-on-risk`, resolved to `feature-branch-chain`; tracker PR #21 and child PRs #22-#27. Test runners: the commands specified by each OpenSpec task.
+Forecast: over 400 authored changed lines across 17 tasks. Published as six dependent review slices, each within the 400-line review budget; merge and live verification remain user-controlled.
 
 ## Specs
 
@@ -28,9 +28,9 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T11 (OpenSpec 4.2; S3-S4) — inline — done: course c153fad (see L16)
 - T12 (OpenSpec 4.3; S3-S4) — inline — done: course c9871ba (see L17)
 - T13 (OpenSpec 4.4; S3-S4) — inline — done: course 522e779 (see L18)
-- T14 (OpenSpec 5.1; S3-S4) — inline — pending
-- T15 (OpenSpec 5.2; S3-S4) — inline — pending
-- T16 (OpenSpec 6.1; S3-S4) — inline — pending
+- T14 (OpenSpec 5.1; S3-S4) — inline — done: course 9908870, 2f213e9 (see L19)
+- T15 (OpenSpec 5.2; S3-S4) — inline — done: course ef6b9ea (see L20)
+- T16 (OpenSpec 6.1; S3-S4) — inline — done (see L21)
 - T17 (OpenSpec 6.2; S3-S4) — inline — pending
 
 ## Log
@@ -311,3 +311,40 @@ L18 (2026-12-09): "Yes, go ahead." — T13, course 522e779:
 - Risk: none (test-only navigation expectations).
 
 Next: T14 (OpenSpec 5.1, Spanish translations).
+
+L19 (2026-12-09): T14, course 9908870, 2f213e9:
+- Added the Spanish Module 7 page and all five Spanish lessons, with neutral terminology aligned to the earlier modules and `sourceHash` values recorded for every source.
+- Kept code blocks, commands, paths, URLs, numbers, model names, and exercise frontmatter aligned with the English sources.
+- Removed the expected-failure marker from the Spanish lesson-availability check.
+- Checks: focused translation/content Vitest suite 15 passed; `npm run build` built 102 pages with 0 errors (3 deprecation hints and the known large-chunk warning); the targeted Spanish-availability Playwright check passed.
+- Investigation: the first focused Vitest run failed because the Codex sandbox suppressed output from nested Node/Astro child processes. Running the exact command with child-process permission passed without code or test changes.
+- Risk: none (passive translated content and removal of an expected-failure marker after the check passed).
+
+Next: T15 (OpenSpec 5.2, publish Module 7 on the Spanish curriculum list).
+
+L20 (2026-12-09): T15, course ef6b9ea:
+- Removed the final `test.fail` marker from the published-curriculum test.
+- Checks: `grep -rn "test.fail" tests/e2e` returned no matches; the English and Spanish curriculum Playwright checks both passed (2 passed).
+- Risk: none (test expectation enabled after the translated curriculum passed).
+
+Next: T16 (OpenSpec 6.1, full integration verification and GitHub Pages base-path crawl).
+
+L21 (2026-12-09): T16:
+- `npm run build`: exit 0; 102 pages built, 0 errors, 3 deprecation hints, and the known Vite warning for a chunk larger than 500 kB.
+- `npm test`: 32 files and 163 tests passed.
+- `npm run test:e2e`: 60 tests passed with no expected-failure markers remaining.
+- GitHub Pages build with `BASE_PATH=/becoming-an-ai-engineer`: exit 0; 102 pages built.
+- The throwaway crawler was kept outside the repository. Its probe detected both an injected link outside the base path and an injected missing target. The real crawl checked 1,328 root-relative `href`/`src` references across 102 HTML pages and found 0 broken links.
+- Removed the scratch builds, crawler, and probe directories.
+- Risk: none (verification and task bookkeeping only).
+
+Next: leave T17/OpenSpec 6.2 pending until the course branch is merged and deployed.
+
+L22 (2026-12-09): "Yes, use a feature-branch chain" — publication:
+- Draft tracker PR #21 targets `main` and carries the OpenSpec proposal.
+- Child PRs are ordered and depend on their immediate predecessor: #22 spike (113 lines), #23 labs record and e2e scaffold (285), #24 English lessons 1-4 (377), #25 serving and navigation (140), #26 Spanish module and lessons 1-2 (160), and #27 Spanish lessons 3-5 plus final verification (327 before this log entry).
+- Split the original 445-line Spanish translation commit into two cohesive commits, 9908870 and 2f213e9, without rewriting the original `feat/module-7-fine-tuning` branch.
+- The repository has no PR template, approved-issue workflow, or `type:*` labels; the chain follows the repository's existing PR convention and includes explicit dependency diagrams and review budgets.
+- GitHub reported no automated checks for these branches. Local verification remains the evidence in L21.
+
+Next: review and integrate PRs #22-#27 in order, then merge tracker #21. After deployment, complete T17/OpenSpec 6.2.

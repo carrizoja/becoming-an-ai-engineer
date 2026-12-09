@@ -1,0 +1,102 @@
+---
+module: 7
+order: 5
+title: "Servicio del adaptador"
+summary: "Fusiona el adaptador con el modelo base, conviértelo a GGUF, cuantízalo a 4 y 8 bits, sírvelo mediante Ollama y mide el costo de cada paso en calidad, memoria y velocidad."
+published: true
+readingTime: 9
+sourceHash: "5c88383482e56a62"
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/05-serving"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+El adaptador de la lección 4 se ejecuta en `transformers`, con float32 y sobre una GPU. Esa es una configuración de entrenamiento, no una forma de servir un modelo. El resto del curso sirve todos los modelos mediante Ollama, así que esta lección lleva allí también el modelo con ajuste fino. Cada paso del recorrido modifica un poco el modelo, por lo que la lección vuelve a medir el resultado con la evaluación de la lección 4 en vez de suponer que sobrevivió.
+
+## Dos formas de servir un adaptador
+
+**Fusiónalo.** Las matrices de bajo rango del adaptador pueden multiplicarse y sumarse a los pesos base, lo que produce un modelo ordinario que ya incorpora el ajuste fino. Después, el modelo sigue el camino habitual hacia Ollama: se convierte a **GGUF**, el formato de archivo de llama.cpp que ejecuta Ollama, y se **cuantiza**, almacenando los pesos con menos bits.
+
+**Mantenlo separado.** Convierte únicamente el adaptador a GGUF y cárgalo sobre un modelo base que Ollama ya tenga. El adaptador sigue siendo pequeño y el modelo base se comparte, algo importante cuando sirves varios adaptadores. La dificultad es que el adaptador se entrenó sobre pesos de precisión completa y aquí se aplica al `qwen2.5:1.5b` de 4 bits de Ollama.
+
+El ejercicio aplica ambos métodos y cuantiza el modelo fusionado en dos niveles, por lo que hay tres modelos con ajuste fino para comparar.
+
+## El pipeline
+
+1. **Fusionar** en la CPU, con float32, y guardar el resultado en float16: 8 segundos y 3.10 GB.
+2. **Convertir** a GGUF con `convert_hf_to_gguf.py` de llama.cpp, todavía en float16: 3.09 GB.
+3. **Cuantizar** con `llama-quantize` a **Q4_K_M**, mayormente de 4 bits (0.99 GB), y a **Q8_0**, de 8 bits (1.65 GB).
+4. **Convertir el adaptador** por separado con `convert_lora_to_gguf.py`: 37 MB en float16 frente a los 74 MB que ocupaba en float32. El archivo original del adaptador no se carga en Ollama para este modelo, por lo que este paso es obligatorio.
+5. **Crear los modelos de Ollama** a partir de un **Modelfile** para cada uno.
+
+Los archivos intermedios ocupan 8.9 GB, de modo que el ejercicio los escribe en una carpeta temporal y la elimina al terminar. Solo permanecen los modelos de Ollama.
+
+## El Modelfile
+
+Un Modelfile indica a Ollama qué cargar y cómo comunicarse con el modelo:
+
+```text
+FROM ./model-q8_0.gguf
+TEMPLATE """..."""
+SYSTEM """..."""
+PARAMETER num_predict 200
+```
+
+La ruta del adaptador usa `FROM qwen2.5:1.5b` y una línea `ADAPTER` que apunta al adaptador convertido.
+
+La **plantilla** es la parte importante. Un archivo GGUF convertido desde tus propios pesos puede no incluir la plantilla de chat que Ollama necesita; sin ella, el modelo recibe texto con una disposición que nunca vio durante el entrenamiento, deshaciendo el cuidado de la lección 2. El ejercicio copia la plantilla y la línea de sistema del propio `qwen2.5:1.5b` de Ollama, que coinciden con las usadas por el texto de entrenamiento.
+
+`num_predict 200` limita cada respuesta a 200 tokens, el mismo límite de la lección 4. La primera ejecución no tenía límite y demostró por qué hace falta: dos respuestas del modelo fusionado de 4 bits y una de la ruta del adaptador repitieron la misma oración hasta llenar el contexto. La más larga superó las 36,000 palabras y el modelo fusionado promedió 31 segundos por respuesta. Los modelos pequeños cuantizados pueden caer en ciclos como este, por lo que el ejercicio limita la salida y cuenta las respuestas que repiten una oración tres veces o más.
+
+## El costo de la cuantización en calidad
+
+Las mismas 19 preguntas, la misma recuperación y el mismo juez `llama3.1:8b` que en la lección 4:
+
+| | Adaptador, float32 (lección 4) | Fusionado, Q4_K_M | Fusionado, Q8_0 | Adaptador sobre base Q4 |
+|---|---|---|---|---|
+| Fieles | 9/15 | 7/17 | 13/16 | 5/18 |
+| Respuestas con citas | 16/18 | 17/18 | 16/18 | 18/18 |
+| Preguntas respondibles rechazadas | 2 | 1 | 2 | 0 |
+| No superan tres oraciones | 13/19 | 16/19 | 19/19 | 11/19 |
+| Tasa de formato | 0.68 | 0.84 | 1.00 | 0.58 |
+| Puerta | baseline | falla | pasa | falla |
+
+La puerta de la lección 4, con el adaptador float32 como baseline, produce estos veredictos:
+- **Q4_K_M** falla por fidelidad: 0.41, por debajo del baseline de 0.60 menos su tolerancia de 0.12. Conservó las citas, pero 2 de sus 19 respuestas todavía se repiten hasta que el límite las detiene.
+- **Q8_0** pasa. Todas sus respuestas cumplen el formato.
+- **El adaptador sobre la base Q4** falla por fidelidad (0.28) y por formato (0.58). Cita todo, pero las respuestas se alejan de sus fuentes y son demasiado largas.
+
+Dos advertencias al interpretar esta tabla. Primero, que Q8_0 obtenga una puntuación mayor que el adaptador float32 no significa que la cuantización haya mejorado el modelo. La lección 4 ya descubrió que el mismo modelo base obtuvo una puntuación menor en `transformers` que en Ollama, de modo que las dos columnas difieren en más que la precisión. Segundo, 13 de 16 frente a 9 de 15 es una diferencia de pocas respuestas sobre un conjunto pequeño. El resultado firme aparece en la otra dirección: reducir a 4 bits tuvo un costo de calidad que 8 bits evitó, y aplicar un adaptador de precisión completa a una base de 4 bits tuvo el mayor costo.
+
+## El costo de servir
+
+Cada modelo se carga por separado y se mide sobre las 19 preguntas:
+
+| | Q4_K_M | Q8_0 | Adaptador sobre base Q4 | `llama3.1:8b` |
+|---|---|---|---|---|
+| Memoria | 1.41 GB | 2.07 GB | 1.41 GB | 5.46 GB |
+| Tiempo de carga | 1.01 s | 1.28 s | 1.30 s | 1.61 s |
+| Mediana de segundos por respuesta | 0.90 | 1.05 | 1.44 | 2.26 |
+| p95 de segundos por respuesta | 1.66 | 1.31 | 2.25 | 3.19 |
+| Respuestas que entran en un ciclo | 2 | 0 | 0 | 0 |
+
+Vale la pena leer el **p95**, el tiempo por debajo del cual permanece el 95% de las respuestas, junto a la mediana. Q4_K_M tiene la mediana más rápida, pero sus ciclos hacen que sus respuestas más lentas superen a las de Q8_0.
+
+## La decisión
+
+Q8_0 es el modelo que conviene servir. Supera la puerta, mantiene todas las respuestas en el formato y responde en la mitad de tiempo que `llama3.1:8b` con menos de la mitad de su memoria. Q4_K_M muestra el precio de ir más lejos: 0.66 GB menos de memoria a cambio de respuestas que la puerta rechaza.
+
+Q8_0 todavía no es el profesor. En la lección 4, `llama3.1:8b` fue fiel en 16 de 17 respuestas. Que el modelo pequeño sea suficientemente bueno depende del costo de una respuesta infiel en tu aplicación y de cuánto importen 3 GB de memoria y un segundo por respuesta con tu tráfico. Ese es el intercambio que ofrece el ajuste fino: un modelo menor, más rápido y más barato para una tarea, comprado con entrenamiento, evaluación y una puerta que continúa comprobándolo.
+
+## Ideas clave
+
+- Servir un modelo con ajuste fino es un pipeline: fusionar, convertir a GGUF, cuantizar y escribir un Modelfile con la plantilla de chat usada en el entrenamiento.
+- Cada paso puede cambiar las respuestas. Repite la evaluación después de cada uno y somete el resultado a una puerta.
+- Limita la longitud de salida: los modelos pequeños cuantizados pueden repetir hasta llenar el contexto.
+- Los 8 bits conservaron la calidad de este modelo; los 4 bits no. Mide antes de elegir el archivo más pequeño.
+- Un adaptador separado es pequeño y comparte el modelo base, pero puede perder gran parte de lo aprendido si se aplica a una base cuantizada.
+
+## Ejercicio
+
+El ejercicio ejecuta todo el pipeline en unos 9 minutos y deja tres modelos de Ollama: `module7-qwen-cited-q4_k_m`, `module7-qwen-cited-q8_0` y `module7-qwen-cited-adapter`. Necesita llama.cpp b13075 e imprime los comandos de descarga cuando no lo encuentra en `LLAMA_CPP_DIR`. Define `WORK_DIR` si tu carpeta temporal no tiene los 9 GB de espacio. Prueba el modelo servido con `ollama run module7-qwen-cited-q8_0` y elimina los tres cuando termines con `ollama rm`. La fusión se ejecuta en la CPU, así que esta lección no necesita GPU.

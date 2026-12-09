@@ -35,12 +35,12 @@
 
 ## 5. Translation
 
-- [ ] 5.1 Translate the Module 7 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2-6 translations and keeping code blocks identical; remove the expected-failure marker from the Spanish-availability check; verify the translation workflow test and that check pass.
-- [ ] 5.2 Remove the expected-failure marker from the published-curriculum check; verify it passes.
+- [x] 5.1 Translate the Module 7 page and the five lessons to Spanish with `sourceHash` recorded, using the terms from the Module 2-6 translations and keeping code blocks identical; remove the expected-failure marker from the Spanish-availability check; verify the translation workflow test and that check pass.
+- [x] 5.2 Remove the expected-failure marker from the published-curriculum check; verify it passes.
 
 ## 6. Integration
 
-- [ ] 6.1 Run the build, Vitest, and Playwright suites, and crawl the GitHub Pages base-path build for broken internal links; verify all pass and 0 links are broken.
+- [x] 6.1 Run the build, Vitest, and Playwright suites, and crawl the GitHub Pages base-path build for broken internal links; verify all pass and 0 links are broken.
 - [ ] 6.2 After merge and deploy, open Module 7 on the live site in English and Spanish; confirm every lesson loads with no translation notice and every exercise link resolves.
 
 ## Workflow follow-up

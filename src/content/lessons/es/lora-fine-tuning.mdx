@@ -1,0 +1,88 @@
+---
+module: 7
+order: 3
+title: "Ajuste fino con LoRA"
+summary: "Entrena un adaptador LoRA sobre un modelo de 1.5B con PEFT y TRL, calcula la pérdida solo sobre la respuesta, observa la pérdida de validación para detectar sobreajuste y compara el entrenamiento en float32, float16 y 4 bits."
+published: true
+readingTime: 8
+sourceHash: "28bcb3c61745ff10"
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/03-lora"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+La lección 2 produjo 149 pares de entrenamiento y 17 pares de validación. Esta lección entrena `Qwen2.5-1.5B-Instruct` con ellos. Entrenar los 1,500 millones de pesos requeriría varias veces el tamaño del modelo en memoria de GPU para los gradientes y el estado del optimizador. **LoRA** (adaptación de bajo rango) evita ese costo: congela todos los pesos originales y entrena un pequeño conjunto de pesos nuevos junto a ellos. El resultado es un **adaptador**, un archivo de unas pocas decenas de megabytes que modifica el comportamiento del modelo base.
+
+## Cómo funciona LoRA
+
+Una capa del modelo multiplica su entrada por una matriz de pesos grande. LoRA deja esa matriz congelada y añade junto a ella el producto de dos matrices delgadas: una proyecta la entrada hacia `r` dimensiones y la otra la proyecta de vuelta. Solo se entrenan las matrices delgadas. Con `r` = 16, una proyección de 1,536 × 1,536 tiene unos 49,000 pesos entrenables en lugar de 2.4 millones.
+
+El ejercicio usa la configuración inicial de muchas guías de LoRA:
+- **rango** `r` = 16 y **alpha** = 32, que escala la salida del adaptador (alpha dividido por `r`);
+- el adaptador en cada proyección de atención (`q`, `k`, `v`, `o`) y en cada proyección del MLP (`gate`, `up`, `down`);
+- dropout de 0.05 en el adaptador.
+
+Esto produce 18,464,768 parámetros entrenables de un total de 1,562,179,072: el 1.18% del modelo. Las herramientas son `peft` de Hugging Face, que añade el adaptador, y `SFTTrainer` de `trl`, que ejecuta el ajuste fino supervisado.
+
+## Entrena con la respuesta, no con el prompt
+
+Cada ejemplo contiene el prompt que enviará la evaluación, con sus fuentes recuperadas, y la respuesta del profesor. El modelo debe aprender a escribir la respuesta, no a predecir las fuentes. Por eso el ejercicio entrega a `SFTTrainer` cada ejemplo como un **prompt y una finalización**, y calcula la pérdida únicamente sobre los tokens de la finalización.
+
+Es fácil equivocarse en este paso, y el ejercicio lo hizo. La lección 2 almacena cada par como una conversación completa, incluida la respuesta, y la primera ejecución corta pasó la conversación entera como prompt. La respuesta ya estaba en la entrada, así que el modelo solo tenía que copiarla: la pérdida de entrenamiento cayó a 0.04 en 5 pasos y la pérdida de validación llegó a 0.0000. Una pérdida tan buena y tan rápida es un error, no un resultado. La corrección elimina la respuesta del prompt, y ahora una prueba con una fila real fija ese comportamiento.
+
+## Observa la pérdida de validación
+
+La pérdida de entrenamiento mide qué tan bien se ajusta el modelo a los ejemplos con los que entrena. Continúa bajando mientras se prolonga el entrenamiento porque el modelo puede memorizarlos. La **pérdida de validación** mide los 17 pares con los que nunca entrena. Cuando deja de bajar y comienza a subir, el modelo memoriza en vez de aprender la tarea: está **sobreajustando**.
+
+El ejercicio entrena durante 5 épocas a propósito, más de lo conveniente, para mostrarlo. Con un tamaño de lote de 1 y acumulación de gradiente de 2 pasos, una época son 75 pasos del optimizador y la validación se ejecuta cada 25:
+
+| Paso | Pérdida de validación |
+|---|---|
+| 25 | 0.596 |
+| 50 | **0.573** (mínima) |
+| 75 | 0.591 |
+| 100 | 0.663 |
+| 175 | 0.930 |
+| 250 | 1.043 |
+| 375 | 1.210 |
+
+Mientras tanto, la pérdida de entrenamiento baja de 0.90 en el paso 5 a 0.01 en el paso 375. El modelo aprendió casi de memoria los 149 ejemplos y empeoró en los que no había visto. El entrenador guarda un checkpoint en cada evaluación y conserva el de menor pérdida de validación: el paso 50, a dos tercios de la primera época. Después, el ejercicio vuelve a evaluar el adaptador conservado y termina con error si su pérdida no es la mínima de la curva, para que un checkpoint equivocado no pase inadvertido.
+
+Con un conjunto de entrenamiento pequeño, la detención temprana de este tipo es la principal defensa contra el sobreajuste. La lección 4 comprueba si la pérdida mínima también produce las mejores respuestas.
+
+## El costo del entrenamiento
+
+En la GPU de referencia del curso, una GTX 1080 Ti con 11 GB:
+- 375 pasos a 2.41 segundos por paso, unos 200 segundos por época y 17 minutos en total;
+- un pico de 6.91 GB de memoria de GPU, con gradient checkpointing activado (recalcula las activaciones en vez de almacenarlas; sin él, un tamaño de lote de 2 agotó la memoria);
+- un archivo de adaptador de 74 MB.
+
+El ejercicio descarga de la GPU los modelos de Ollama antes de comenzar, porque un modelo cargado ocupa la memoria que necesita el entrenamiento.
+
+## Float32, float16 o 4 bits
+
+Reducir a la mitad la precisión de los pesos es la forma habitual de entrenar más rápido y con menos memoria. El ejercicio la mide durante los mismos 20 pasos:
+
+| Precisión | Segundos por paso | Pico de memoria de GPU |
+|---|---|---|
+| float32 | 2.47 | 6.89 GB |
+| float16 (precisión mixta) | 5.42 | 6.93 GB |
+| NF4 de 4 bits (QLoRA) | 3.22 | 2.25 GB |
+
+Aquí float16 es más lento, no más rápido: las GPU Pascal como la 1080 Ti ejecutan lentamente la aritmética float16 y no tienen bfloat16; además, la precisión mixta conserva copias en float32, de modo que tampoco ahorra memoria. En una GPU más reciente, bfloat16 es la opción habitual y es más rápido que float32.
+
+**QLoRA** almacena los pesos congelados del modelo base en 4 bits y entrena el adaptador con mayor precisión. El pico de memoria se reduce a un tercio a cambio de un 30% más de tiempo por paso, por lo que el mismo entrenamiento cabe en una GPU de 4 GB. El adaptador se entrena de todos modos sobre un modelo que no es exactamente el original, algo que importa cuando más tarde lo fusionas (lección 5).
+
+Sin una GPU NVIDIA, el ejercicio se ejecuta en la CPU únicamente con float32. Tarda unos 65 segundos por ejemplo, de modo que las 5 épocas tomarían unas 13 horas. El adaptador entrenado está incluido en el repositorio de laboratorios, por lo que las lecciones 4 y 5 se ejecutan sin entrenamiento.
+
+## Ideas clave
+
+- LoRA congela el modelo y entrena matrices pequeñas de bajo rango junto a él; aquí representan el 1.18% de los parámetros y se guardan como un adaptador de 74 MB.
+- Calcula la pérdida solo sobre la respuesta. Una pérdida cercana a cero después de pocos pasos significa que la respuesta se filtró a la entrada.
+- La pérdida de entrenamiento siempre baja. La pérdida de validación indica cuándo detenerse; conserva el checkpoint donde sea mínima.
+- Una precisión menor no siempre es más rápida: mídela en tu hardware. QLoRA de 4 bits intercambia algo de velocidad por usar un tercio de la memoria.
+
+## Ejercicio
+
+El ejercicio entrena el adaptador, escribe `results.json` con la configuración, el costo y ambas curvas de pérdida, dibuja las curvas en `loss-curves.svg` y guarda el adaptador elegido. Ejecútalo con `PRECISION=fp16` o `PRECISION=nf4` y `STEPS=20` para repetir la comparación de precisión, y define `OUTPUT_DIR` para mantener tu ejecución separada del adaptador incluido. El entrenamiento usa una semilla fija, pero la aritmética de la GPU no es completamente determinista, por lo que tus pérdidas diferirán ligeramente en los últimos decimales.
