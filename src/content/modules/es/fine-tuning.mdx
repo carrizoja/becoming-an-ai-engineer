@@ -1,0 +1,15 @@
+---
+number: 7
+title: "Módulo 7: Ajuste fino"
+summary: "Decide cuándo entrenar supera a mejorar el prompt, destila un conjunto de entrenamiento desde un modelo mayor, entrena un adaptador LoRA sobre un modelo pequeño, compruébalo con las evaluaciones que ya tienes y sírvelo mediante Ollama."
+published: true
+sourceHash: "3249e9823e14bcf2"
+---
+
+Hasta ahora, cada módulo cambió lo que entra al modelo: el prompt, las fuentes recuperadas, las herramientas y la caché. El modelo en sí nunca cambió. El ajuste fino es el paso que lo cambia: entrenas los pesos de un modelo con ejemplos del comportamiento que buscas, para que adopte ese comportamiento sin que tengas que indicárselo cada vez.
+
+Es fácil recurrir a ese paso demasiado pronto. El ajuste fino no incorpora conocimiento de forma confiable, exige un nuevo entrenamiento cada vez que cambia la tarea y puede empeorar el modelo en todo lo demás. Por eso este módulo parte de una brecha medida y un objetivo acotado. El pipeline del Módulo 2 pide a `llama3.1:8b` respuestas breves que citen sus fuentes y rechacen responder cuando las fuentes no contienen la respuesta. Un modelo cinco veces más pequeño, `qwen2.5:1.5b`, es más rápido, pero rompe ese formato. El módulo enseña el formato al modelo pequeño mediante un adaptador LoRA y comprueba si mantiene la calidad usando una fracción de la memoria y el tiempo.
+
+Las lecciones recorren el proceso completo: decidir si conviene realizar ajuste fino, construir el conjunto de entrenamiento, entrenar, evaluar y servir. Reutilizan los 79 fragmentos y las 19 preguntas etiquetadas del Módulo 2, su juez de fidelidad y la puerta de regresión del Módulo 6, para medir cada afirmación de la misma manera que antes.
+
+Las lecciones 1, 2 y 5 no necesitan GPU: sus modelos se ejecutan mediante Ollama. El entrenamiento y la evaluación de las lecciones 3 y 4 necesitan una GPU NVIDIA con unos 7 GB de memoria; el adaptador entrenado y todos los resultados están incluidos en el repositorio de laboratorios, por lo que puedes leer y ejecutar las lecciones posteriores sin entrenar. Sin cuenta y sin API key. Los ejercicios están en Python.

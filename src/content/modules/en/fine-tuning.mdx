@@ -1,0 +1,14 @@
+---
+number: 7
+title: "Fine-tuning"
+summary: "Decide when training beats prompting, distil a training set from a larger model, train a LoRA adapter on a small model, check it with the evaluations you already have, and serve it through Ollama."
+published: true
+---
+
+Every module so far changed what goes into the model: the prompt, the retrieved sources, the tools, the cache. The model itself never changed. Fine-tuning is the step that changes it: you train a model's weights on examples of the behaviour you want, so it does that behaviour without being told each time.
+
+That step is easy to reach for too early. Fine-tuning does not add knowledge reliably, it costs a training run every time the task changes, and it can make a model worse at everything else. So this module starts from a measured gap and a narrow goal. Module 2's pipeline asks `llama3.1:8b` for short answers that cite their sources and refuse when the sources do not hold the answer. A model five times smaller, `qwen2.5:1.5b`, is faster but breaks that format. The module teaches the small model the format, with a LoRA adapter, and checks whether it now holds the quality at a fraction of the memory and time.
+
+The lessons follow the whole path: deciding whether to fine-tune, building the training set, training, evaluating, and serving. They reuse Module 2's 79 chunks and 19 labelled questions, Module 2's faithfulness judge, and Module 6's regression gate, so every claim is measured the same way as before.
+
+Lessons 1, 2, and 5 need no GPU: their models run through Ollama. Training and the evaluation in lessons 3 and 4 need an NVIDIA GPU with about 7 GB of memory; the trained adapter and every result are committed to the labs repository, so you can read and run the later lessons without training. No account and no API key. The exercises are in Python.

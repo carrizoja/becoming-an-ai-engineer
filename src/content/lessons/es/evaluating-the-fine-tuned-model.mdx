@@ -1,0 +1,94 @@
+---
+module: 7
+order: 4
+title: "Evaluación del modelo con ajuste fino"
+summary: "Ejecuta la evaluación de RAG del curso sobre el modelo base, el modelo con ajuste fino y el profesor; identifica qué corrigió el adaptador y qué no, somételo a la puerta de regresión del Módulo 6 y mide su costo fuera de la tarea."
+published: true
+readingTime: 9
+sourceHash: "6e953d8288237ebe"
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/04-evaluating"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+Una pérdida de validación menor indica que el modelo predice mejor los tokens del profesor. No indica que las respuestas hayan mejorado. Esta lección responde esa pregunta con la evaluación que ya tiene el curso: las 19 preguntas del Módulo 2, la misma recuperación y un juez LLM, ejecutados en paralelo sobre tres modelos. Luego coloca el resultado detrás de la puerta de regresión del Módulo 6 y comprueba qué hizo el adaptador con el resto de las capacidades del modelo.
+
+## Compara en igualdad de condiciones
+
+Los tres modelos que responden son:
+- el modelo **base**, `Qwen2.5-1.5B-Instruct` sin el adaptador;
+- el **adaptador**, el mismo modelo con el adaptador de la lección 3 cargado;
+- el **profesor**, `llama3.1:8b`, que representa el límite del conjunto de entrenamiento.
+
+El modelo base y el adaptador se ejecutan en el mismo lugar: en `transformers`, con float32 y decodificación voraz, de modo que el adaptador es la única diferencia entre ellos. Por eso los números del modelo base no coinciden con los de la lección 1. Allí, `qwen2.5:1.5b` se ejecutó mediante Ollama, como modelo de 4 bits y con un runtime diferente, y obtuvo mejores resultados: 12 de 15 respuestas fieles frente a 5 de 9 aquí. Una comparación solo es justa cuando todo salvo lo que cambiaste permanece fijo. La recuperación forma parte de esto: todos los modelos reciben las mismas fuentes y recall@5 es 0.72 para los tres.
+
+## El juez importa
+
+El Módulo 2 juzgó la fidelidad con `llama3.2`. Falló con estas respuestas: calificó como fieles solo 3 de 17 respuestas de `llama3.1:8b`, y las "afirmaciones no respaldadas" que enumeró eran oraciones de las fuentes, no de las respuestas. Con `llama3.1:8b` como juez, las mismas respuestas registradas obtuvieron 16 de 17. Por eso este módulo usa `llama3.1:8b` como juez.
+
+Esa elección tiene un costo que debes recordar: el juez también es el profesor. Puede favorecer respuestas que suenen como las suyas, que es precisamente lo que se entrenó al adaptador para escribir. Un juez de otra familia de modelos eliminaría esa duda al precio de otra descarga.
+
+## Resultados
+
+| | Base | Adaptador | Profesor |
+|---|---|---|---|
+| Fieles | 5/9 | 9/15 | 16/17 |
+| Respuestas con citas | 9/18 | 16/18 | 18/18 |
+| Preguntas respondibles rechazadas | 9 | 2 | 0 |
+| Rechazo mezclado con una respuesta | 5 | 0 | 0 |
+| La respuesta comienza con una cita | 4 | 0 | 0 |
+| No superan tres oraciones | 15/19 | 13/19 | 19/19 |
+| Pregunta sin respuesta rechazada | 1/1 | 1/1 | 1/1 |
+| Promedio de palabras por respuesta | 29 | 69 | 50 |
+| Segundos por respuesta | 1.30 | 4.15 | 2.36 |
+
+Los recuentos de fidelidad tienen denominadores diferentes porque solo cuentan las respuestas juzgadas. Los rechazos no se juzgan; tampoco una respuesta que cita una fuente no proporcionada ni una que el juez no pudo calificar. El modelo base rechazó 9 preguntas respondibles, así que solo se juzgaron 9 de sus respuestas.
+
+## Qué corrigió el adaptador y qué no
+
+**Corrigió el comportamiento para el que se lo entrenó.** El modelo base rechazó la mitad de las preguntas respondibles, mezcló `NOT_IN_SOURCES` en cinco respuestas y comenzó cuatro con una cita. El adaptador rechazó 2, no mezcló ninguna, no comenzó ninguna con una cita y citó 16 de 18 respuestas. Sigue rechazando la pregunta sin respuesta, por lo que 13 ejemplos de rechazo bastaron para conservar ese comportamiento.
+
+**No alcanzó la fidelidad del profesor.** 9 de 15 es 60%, frente al 94% del profesor. El 56% del modelo base no es una comparación justa porque solo cubre las 9 preguntas que no rechazó. Con 19 preguntas, una respuesta mueve una tasa 5 puntos o más, así que la lectura honesta es la siguiente: el adaptador responde muchas más preguntas, con una fidelidad aproximadamente igual.
+
+**Escribe demasiado.** Las respuestas del adaptador promedian 69 palabras, más que las 50 del profesor, y 6 de 19 superan tres oraciones. También tardan 4.15 segundos porque generar más tokens toma más tiempo. Una causa posible es que el checkpoint conservado corresponda al paso 50, a dos tercios de la primera época, y quizá haya aprendido a responder y citar antes de aprender a ser breve. Es una hipótesis que el ejercicio no prueba: el ejercicio 03 conserva únicamente el checkpoint con menor pérdida. Probarla exige conservar uno posterior, evaluarlo de la misma manera y aceptar una pérdida de validación mayor si las respuestas mejoran.
+
+Esto produce una **tasa de formato** mixta: la proporción de respuestas con el formato entrenado, ya sea un `NOT_IN_SOURCES` sin texto adicional o una respuesta con citas de hasta tres oraciones que no comienza con una cita. Es 0.68 para ambos modelos, por razones distintas: el modelo base alcanza esa cifra con 5 rechazos puros, 4 de ellos incorrectos, y el adaptador con más respuestas citadas, menos las que son demasiado largas.
+
+**La pregunta 1 no cuenta.** El adaptador responde fielmente la pregunta de evaluación 1 y el modelo base la rechazó. Pero, como descubrió la lección 2, el conjunto de entrenamiento contiene una pregunta que plantea lo mismo con otras palabras. Esa respuesta puede ser memoria, no capacidad, así que exclúyela al valorar el resultado.
+
+## Somete el adaptador a una puerta
+
+El Módulo 6 convirtió una evaluación en una puerta de regresión: un baseline incluido, una tolerancia por métrica y un comando `check` que falla cuando una ejecución cae por debajo del baseline más que la tolerancia permitida. Las puntuaciones del adaptador se convierten en el baseline del Módulo 7, con las tolerancias del Módulo 6 más 0.10 para la tasa de formato.
+
+La puerta demuestra la mejora en ambas direcciones. La ejecución del adaptador pasa. La del modelo base falla:
+
+```text
+cited_answer_rate      0.5000    0.8333     0.0600  FAIL
+```
+
+Un adaptador futuro que perdiera sus citas fallaría de la misma forma. `check` lee las respuestas registradas, por lo que no necesita GPU ni modelo, y el CI del repositorio de laboratorios lo ejecuta en cada pull request y cada push a `main`.
+
+## El costo fuera de la tarea
+
+El ajuste fino sobre una tarea puede perjudicar capacidades que el modelo ya desempeñaba bien. El ejercicio formula a ambos modelos 10 prompts ajenos al curso, como escribir un haiku o explicar la recursión a un niño, y el juez elige la mejor respuesta de cada par. Juzga cada par dos veces, intercambiando qué respuesta aparece primero, porque los jueces tienden a preferir una posición; un modelo gana solo cuando ambos órdenes coinciden.
+
+El modelo base ganó 3, el adaptador 1 y hubo 6 empates. Ninguno filtró a estas respuestas el formato de la tarea, como citas o `NOT_IN_SOURCES`. Diez prompts solo permiten detectar una pérdida grande y no aparece ninguna; un modelo destinado a muchos usuarios necesita una comprobación más amplia.
+
+## Ideas clave
+
+- La pérdida de validación no es calidad. Evalúa el modelo con ajuste fino usando las métricas de la tarea, frente al modelo base y al profesor.
+- Cambia una sola cosa por vez: ejecuta el modelo base y el adaptador en el mismo runtime, con la misma recuperación y el mismo juez.
+- Comprueba el juez antes de confiar en sus puntuaciones y señala cuando también sea el profesor.
+- Interpreta cada métrica junto con el tamaño de su muestra; con 19 preguntas, una respuesta equivale a 5 puntos.
+- Somete el modelo con ajuste fino a una puerta como cualquier otro cambio y compruébalo fuera de su tarea.
+
+## Ejercicio
+
+El ejercicio genera en la GPU las respuestas del modelo base y del adaptador, libera la GPU y luego deja que `llama3.1:8b` responda y juzgue. Escribe `results.json`, las respuestas de ambos modelos y `baseline.json`, y la ejecución tarda unos 15 minutos. Para ejecutar solo la puerta sobre las respuestas registradas, sin GPU:
+
+```bash
+uv run module-07-fine-tuning/04-evaluating/evaluating.py check module-07-fine-tuning/04-evaluating/outputs-adapter.json
+```
+
+Ejecútalo sobre `outputs-base.json` para ver cómo falla.

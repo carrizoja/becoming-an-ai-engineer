@@ -1,0 +1,93 @@
+---
+module: 7
+order: 4
+title: "Evaluating the Fine-tuned Model"
+summary: "Run the course's RAG evaluation on the base model, the fine-tuned one, and the teacher, read what the adapter fixed and what it did not, gate it with Module 6's regression check, and measure what it cost outside its task."
+published: true
+readingTime: 9
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/04-evaluating"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+A lower validation loss says the model predicts the teacher's tokens better. It does not say the answers got better. This lesson answers that question with the evaluation the course already has: Module 2's 19 questions, the same retrieval, and an LLM judge, run on three models side by side. Then it puts the result behind Module 6's regression gate, and checks what the adapter did to everything else the model can do.
+
+## Compare like with like
+
+The three answering models are:
+- the **base** model, `Qwen2.5-1.5B-Instruct` without the adapter;
+- the **adapter**, the same model with lesson 3's adapter loaded;
+- the **teacher**, `llama3.1:8b`, the ceiling the training data set.
+
+The base model and the adapter run in the same place: in `transformers`, in float32, with greedy decoding, so the adapter is the only difference between them. That is why the base numbers here are not lesson 1's. Lesson 1 ran `qwen2.5:1.5b` through Ollama, a 4-bit model with a different runtime, and it did better: 12 of 15 answers faithful against 5 of 9 here. A comparison is only fair when everything but the thing you changed stays fixed. Retrieval is part of that: every model gets the same sources, and recall@5 is 0.72 for all three.
+
+## The judge matters
+
+Module 2 judged faithfulness with `llama3.2`. On these answers it failed: it scored `llama3.1:8b` 3 of 17 faithful, and the "unsupported claims" it listed were sentences from the sources, not from the answers. With `llama3.1:8b` as the judge, the same recorded answers scored 16 of 17. So this module judges with `llama3.1:8b`.
+
+That choice has a cost you should keep in mind: the judge is also the teacher. It may favour answers that sound like its own, which is what the adapter was trained to write. A judge from another model family would remove that doubt, at the price of another download.
+
+## Results
+
+| | Base | Adapter | Teacher |
+|---|---|---|---|
+| Faithful | 5/9 | 9/15 | 16/17 |
+| Cited answers | 9/18 | 16/18 | 18/18 |
+| Answerable questions refused | 9 | 2 | 0 |
+| Refusal mixed into an answer | 5 | 0 | 0 |
+| Answer starts with a citation | 4 | 0 | 0 |
+| Within three sentences | 15/19 | 13/19 | 19/19 |
+| Unanswerable question refused | 1/1 | 1/1 | 1/1 |
+| Average words per answer | 29 | 69 | 50 |
+| Seconds per answer | 1.30 | 4.15 | 2.36 |
+
+The faithful counts have different denominators because only judged answers count. Refusals are not judged, nor is an answer that cites a source it was not given, nor one the judge failed to rate. The base model refused 9 answerable questions, so only 9 of its answers were judged.
+
+## What the adapter fixed, and what it did not
+
+**It fixed the behaviour it was trained on.** The base model refused half the answerable questions, mixed `NOT_IN_SOURCES` into five answers, and opened four with a citation. The adapter refused 2, mixed none, opened none with a citation, and cited 16 of 18 answers. It still refuses the unanswerable question, so 13 refusal examples were enough to keep that.
+
+**It did not reach the teacher's faithfulness.** 9 of 15 is 60%, against 94% for the teacher. The base model's 56% is not a fair comparison, because it covers only the 9 questions it did not refuse. With 19 questions, one answer moves a rate by 5 points or more, so the honest reading is: the adapter answers far more questions, at about the same faithfulness.
+
+**It writes too much.** The adapter's answers average 69 words, longer than the teacher's 50, and 6 of 19 run past three sentences. They also take 4.15 seconds, because generating more tokens takes longer. One likely cause: the kept checkpoint is from step 50, two-thirds of the first epoch, and may have learned to answer and cite before it learned to be brief. This is a hypothesis, and the exercise does not test it: exercise 03 keeps only the lowest-loss checkpoint. Testing it means keeping a later one, evaluating it the same way, and accepting a higher validation loss if the answers improve.
+
+That gives a mixed **format rate**: the share of answers in the trained format, either a bare `NOT_IN_SOURCES` or a cited answer of at most three sentences that does not open with a citation. It is 0.68 for both models, for different reasons: the base model gets there with 5 bare refusals, 4 of them wrong, and the adapter with more cited answers, minus the ones that are too long.
+
+**Question 1 does not count.** The adapter answers evaluation question 1 faithfully, and the base model refused it. But, as lesson 2 found, the training set holds a question that asks the same thing in other words. That answer may be memory, not skill, so leave it out when you weigh the result.
+
+## Gate the adapter
+
+Module 6 turned an evaluation into a regression gate: a committed baseline, a tolerance per metric, and a `check` command that fails when a run drops below the baseline by more than its tolerance. The adapter's scores become Module 7's baseline, with Module 6's tolerances plus 0.10 for the format rate.
+
+The gate then shows the improvement in both directions. The adapter's run passes. The base model's run fails:
+
+```text
+cited_answer_rate      0.5000    0.8333     0.0600  FAIL
+```
+
+A future adapter that lost its citations would fail the same way. `check` reads the recorded answers, so it needs no GPU and no model, and the labs repository's CI runs it on every pull request and every push to `main`.
+
+## What it cost outside the task
+
+Fine-tuning on one task can damage what the model did well before. The exercise asks both models 10 prompts unrelated to the course, such as a haiku or explaining recursion to a child, and the judge picks the better answer of each pair. It judges every pair twice, swapping which answer comes first, because judges tend to prefer one position; a model wins only when both orders agree.
+
+The base model won 3, the adapter 1, and 6 were ties. Neither model leaked the task's format, such as citations or `NOT_IN_SOURCES`, into these answers. Ten prompts can only flag a large loss, and there is no sign of one; a model you ship to many users needs a broader check.
+
+## Key takeaways
+
+- Validation loss is not quality. Evaluate the fine-tuned model with the task's own metrics, against the base model and the teacher.
+- Change one thing at a time: run the base model and the adapter in the same runtime, with the same retrieval and the same judge.
+- Check the judge before trusting its scores, and note when it is also the teacher.
+- Read every metric with its sample size; with 19 questions, one answer is 5 points.
+- Gate the fine-tuned model like any other change, and check it outside its task.
+
+## Exercise
+
+The exercise generates the base model's and the adapter's answers on the GPU, frees it, then lets `llama3.1:8b` answer and judge. It writes `results.json`, the answers of both models, and `baseline.json`, and the run takes about 15 minutes. To run only the gate on the recorded answers, without a GPU:
+
+```bash
+uv run module-07-fine-tuning/04-evaluating/evaluating.py check module-07-fine-tuning/04-evaluating/outputs-adapter.json
+```
+
+Run it on `outputs-base.json` to see it fail.

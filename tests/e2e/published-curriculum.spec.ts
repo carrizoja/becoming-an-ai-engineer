@@ -14,6 +14,7 @@ const CURRICULUM = {
     'Module 4: AI Agents',
     'Module 5: Model Context Protocol (MCP)',
     'Module 6: LLMOps',
+    'Module 7: Fine-tuning',
   ],
   '/es/': [
     'Módulo 0: Fundamentos',
@@ -23,12 +24,13 @@ const CURRICULUM = {
     'Módulo 4: Agentes de IA',
     'Módulo 5: Protocolo de Contexto de Modelo (MCP)',
     'Módulo 6: LLMOps',
+    'Módulo 7: Ajuste fino',
   ],
 } as const;
 
 test.describe('Published curriculum', () => {
   for (const [home, modules] of Object.entries(CURRICULUM)) {
-    test(`${home} lists exactly Module 0 through Module 6 in order`, async ({ page }) => {
+    test(`${home} lists exactly Module 0 through Module 7 in order`, async ({ page }) => {
       await page.goto(home);
       const items = page.getByTestId('module-list').getByRole('listitem');
       await expect(items).toHaveCount(modules.length);

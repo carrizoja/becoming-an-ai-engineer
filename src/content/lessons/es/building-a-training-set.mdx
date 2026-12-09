@@ -1,0 +1,66 @@
+---
+module: 7
+order: 2
+title: "Construcción de un conjunto de entrenamiento"
+summary: "Destila pares de preguntas y respuestas desde un modelo mayor, conserva solo los que cumplen el formato objetivo, sepáralos para que la validación sea honesta y mantén las preguntas de evaluación fuera del entrenamiento."
+published: true
+readingTime: 8
+sourceHash: "e2982457cf9887a3"
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/02-training-set"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+El ajuste fino aprende de ejemplos: una entrada y el resultado que buscas para ella. En este módulo, una entrada es una pregunta con sus fuentes recuperadas, y el resultado es una respuesta breve con citas, o `NOT_IN_SOURCES` cuando las fuentes no contienen la respuesta. Necesitas más de cien ejemplos. Escribirlos a mano es lento, así que una alternativa común consiste en usar un modelo mayor que ya realiza bien la tarea para escribir los ejemplos y entrenar al modelo pequeño con ellos. Eso es **destilación**, y esta lección construye el conjunto de entrenamiento de esa forma, incluidas las comprobaciones que preservan su integridad.
+
+## La destilación y su riesgo
+
+El profesor es `llama3.1:8b`, que la lección 1 ya midió: 16 de 18 respuestas fieles y todas las respuestas con el formato correcto. El estudiante aprende todo lo que escribe el profesor, incluidos sus errores, por lo que la calidad del profesor limita lo que puede alcanzar el entrenamiento. Dos hábitos reducen el daño: conservar solo los ejemplos que superan comprobaciones automatizables y comparar después al estudiante con el profesor sobre la misma evaluación (lección 4).
+
+## Haz que la entrada de entrenamiento coincida con la inferencia
+
+Los ejemplos deben parecerse exactamente a lo que verá el modelo cuando responda de verdad. Por eso el pipeline no se limita a pedir al profesor una pregunta y una respuesta: para cada pregunta recupera los 4 mejores fragmentos con la recuperación del Módulo 2, construye su prompt y deja que el profesor responda con temperatura 0. La entrada de entrenamiento es exactamente ese prompt y el objetivo es la respuesta del profesor. Un modelo entrenado con otra disposición del prompt, o con fuentes donde la correcta siempre está presente, aprende una tarea que nunca recibirá.
+
+Luego, el par se formatea con la **plantilla de chat** del estudiante: los tokens especiales que Qwen usa para marcar la línea de sistema, el mensaje del usuario y la respuesta del asistente. Un texto de entrenamiento con la plantilla equivocada enseña al modelo a esperar marcadores que nunca verá durante la inferencia.
+
+## Los pasos
+
+1. **Fragmentos.** De los 79 fragmentos, 21 son fuentes esperadas de las 19 preguntas de evaluación. Nunca se usan para escribir preguntas, de modo que el conjunto se construye con los otros 58.
+2. **Pares respondibles.** El profesor escribe 3 preguntas por fragmento y responde cada una a partir de las fuentes recuperadas. Se descartan las respuestas que incumplen el formato: un rechazo, la cita de una fuente no proporcionada, más de tres oraciones o una respuesta que comienza con una cita.
+3. **Pares sin respuesta.** El profesor escribe 1 pregunta por fragmento que ese fragmento no responde. El par se conserva solo si el profesor, al recibir las fuentes recuperadas, también responde `NOT_IN_SOURCES`; esa respuesta se convierte en el objetivo. El conjunto de entrenamiento debe contener rechazos o el estudiante aprenderá a responder todo.
+4. **Plantilla, deduplicación y división.** Cada par se formatea con la plantilla de chat, se eliminan las preguntas duplicadas y los pares se dividen 90/10 entre entrenamiento y validación **por fragmento**, para que ningún fragmento aparezca en ambos conjuntos. Dividir por par colocaría preguntas casi idénticas en ambos lados y haría que la pérdida de validación pareciera mejor de lo que es.
+
+## Mantén la evaluación fuera del entrenamiento
+
+Si el entrenamiento contiene las preguntas de evaluación, la evaluación mide memoria, no capacidad. La primera capa son los fragmentos excluidos. La segunda es una comprobación con embeddings: cada pregunta de entrenamiento se representa con `nomic-embed-text` y se descarta si su similitud coseno con alguna pregunta de evaluación es 0.75 o más.
+
+Un umbral no basta por sí solo, porque dos preguntas pueden plantear lo mismo con palabras diferentes y quedar por debajo. Por eso la comprobación también enumera las preguntas de entrenamiento entre 0.65 y 0.75 para que una persona las lea. Ninguna regla automática reemplaza esa revisión.
+
+## Ideas clave
+
+- La destilación entrena un modelo pequeño con ejemplos escritos por uno mayor; la calidad del profesor limita la del estudiante.
+- Construye cada entrada de entrenamiento exactamente como se hará la inferencia: misma recuperación, mismo prompt y misma plantilla de chat.
+- Filtra las respuestas del profesor con comprobaciones automatizables y conserva rechazos en el conjunto.
+- Divide entrenamiento y validación por fuente, no por par, para que la validación sea honesta.
+- Mantén la evaluación fuera mediante fuentes excluidas y un umbral de similitud, y luego revisa personalmente los casos cercanos.
+
+## Ejercicio
+
+El ejercicio imprime los recuentos de cada paso y escribe el conjunto, junto con su configuración, en el repositorio de laboratorios, para que las lecciones siguientes usen los mismos datos:
+
+| Paso | Resultado |
+|---|---|
+| Fragmentos | 79, de los cuales se excluyen 21 fuentes de evaluación: se usan 58 |
+| Preguntas respondibles | 174 escritas, 164 conservadas: 8 descartadas como rechazos, 1 por citar una fuente no proporcionada y 1 por superar tres oraciones |
+| Preguntas sin respuesta | 58 escritas, 13 conservadas: el profesor respondió las otras 45 a partir de las fuentes recuperadas |
+| Deduplicación | 177 pares, ninguno duplicado |
+| División por fragmento | 160 pares de entrenamiento de 52 fragmentos y 17 pares de validación de 6 fragmentos |
+| Comprobación de contaminación | 11 preguntas de entrenamiento descartadas por alcanzar 0.75 o más; 78 enumeradas para revisión entre 0.65 y 0.75 |
+| Conjunto final | 149 pares de entrenamiento (137 respondibles y 12 sin respuesta) y 17 pares de validación (16 y 1) |
+
+Vale la pena examinar de cerca dos resultados. La mayoría de las preguntas "sin respuesta" sí tenían respuesta: el profesor escribió preguntas que el fragmento no contestaba, pero la recuperación encontró otros fragmentos que sí lo hacían, de modo que solo 13 de 58 se convirtieron en ejemplos de rechazo. Eso deja los rechazos en 13 de 166 pares, una proporción pequeña que la lección 4 vigila.
+
+La lista de revisión demuestra por qué debe leerla una persona. Una pregunta de entrenamiento, "Why does a large language model sometimes give different answers to the same prompt?", plantea lo mismo que la pregunta de evaluación 1, "Why does asking the same thing twice give me different answers?", con una similitud de solo 0.707. El conjunto incluido en el repositorio la conserva, así que interpreta el resultado de la lección 4 sobre esa pregunta teniendo esto en cuenta; para una medición estricta, elimina esos pares y vuelve a entrenar. La mayoría de las otras 77 entradas comparten un tema con alguna pregunta de evaluación, no la pregunta en sí.
+
+El profesor muestrea preguntas con temperatura 0.7, por lo que una nueva ejecución genera un conjunto diferente; el conjunto incluido permite que todas las lecciones posteriores partan de los mismos datos. Define `MAX_CHUNKS` junto con `OUTPUT_DIR` para una ejecución corta que no altere el conjunto incluido.
