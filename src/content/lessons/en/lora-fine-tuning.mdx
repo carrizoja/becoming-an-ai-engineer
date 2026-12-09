@@ -1,0 +1,87 @@
+---
+module: 7
+order: 3
+title: "LoRA Fine-tuning"
+summary: "Train a LoRA adapter on a 1.5B model with PEFT and TRL, compute the loss on the answer only, watch the validation loss to catch overfitting, and compare float32, float16, and 4-bit training."
+published: true
+readingTime: 8
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/03-lora"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+Lesson 2 produced 149 training pairs and 17 validation pairs. This lesson trains `Qwen2.5-1.5B-Instruct` on them. Training all 1.5 billion weights would need several times the model's size in GPU memory for gradients and optimizer state. **LoRA** (low-rank adaptation) avoids that: it freezes every original weight and trains a small set of new ones beside them. The result is an **adapter**, a file of a few tens of megabytes that changes how the base model behaves.
+
+## How LoRA works
+
+A layer in the model multiplies its input by a large weight matrix. LoRA leaves that matrix frozen and adds the product of two thin matrices next to it: one projects the input down to `r` dimensions, the other projects it back up. Only the thin matrices train. With `r` = 16, a 1,536 × 1,536 projection gets about 49,000 trainable weights instead of 2.4 million.
+
+The exercise uses the settings most LoRA guides start from:
+- **rank** `r` = 16, and **alpha** = 32, which scales the adapter's output (alpha divided by `r`);
+- the adapter on every attention projection (`q`, `k`, `v`, `o`) and every MLP projection (`gate`, `up`, `down`);
+- dropout 0.05 on the adapter.
+
+That makes 18,464,768 trainable parameters out of 1,562,179,072: 1.18% of the model. The tools are Hugging Face's `peft`, which adds the adapter, and `trl`'s `SFTTrainer`, which runs supervised fine-tuning.
+
+## Train on the answer, not the prompt
+
+Each example is the prompt the evaluation will send, with its retrieved sources, and the teacher's answer. The model should learn to write the answer, not to predict the sources. So the exercise gives `SFTTrainer` each example as a **prompt and a completion**, and the loss is computed on the completion's tokens only.
+
+This step is easy to get wrong, and the exercise did. Lesson 2 stores each pair as a whole conversation, answer included, and the first short run passed the whole conversation as the prompt. The answer was in the input, so the model only had to copy it: training loss fell to 0.04 within 5 steps, and validation loss reached 0.0000. A loss that good, that fast, is a bug, not a result. The fix drops the answer from the prompt, and a test with a real row now pins it.
+
+## Watch the validation loss
+
+Training loss measures how well the model fits the examples it trains on. It keeps falling as long as training runs, because the model can memorise them. **Validation loss** measures the 17 pairs it never trains on. When it stops falling and starts rising, the model is memorising instead of learning the task: it is **overfitting**.
+
+The exercise trains for 5 epochs on purpose, longer than it should, to show it. With batch size 1 and 2-step gradient accumulation, an epoch is 75 optimizer steps, and validation runs every 25:
+
+| Step | Validation loss |
+|---|---|
+| 25 | 0.596 |
+| 50 | **0.573** (lowest) |
+| 75 | 0.591 |
+| 100 | 0.663 |
+| 175 | 0.930 |
+| 250 | 1.043 |
+| 375 | 1.210 |
+
+Meanwhile, training loss falls from 0.90 at step 5 to 0.01 at step 375. The model learned the 149 examples almost by heart, and got worse at the ones it had not seen. The trainer saves a checkpoint at every evaluation and keeps the one with the lowest validation loss: step 50, two-thirds of the way through the first epoch. The exercise then re-evaluates the kept adapter and exits with an error unless its loss is the lowest on the curve, so a wrong checkpoint cannot pass silently.
+
+With a small training set, early stopping like this is the main defence against overfitting. Lesson 4 checks whether the lowest loss also means the best answers.
+
+## What training costs
+
+On the course's reference GPU, a GTX 1080 Ti with 11 GB:
+- 375 steps at 2.41 seconds per step, about 200 seconds per epoch, and 17 minutes in total;
+- a peak of 6.91 GB of GPU memory, with gradient checkpointing on (it recomputes activations instead of storing them; without it, batch size 2 ran out of memory);
+- an adapter file of 74 MB.
+
+The exercise unloads Ollama's models before it starts, because a loaded model holds GPU memory that training needs.
+
+## Float32, float16, or 4-bit
+
+Halving the precision of the weights is the usual way to train faster and in less memory. The exercise measures it over the same 20 steps:
+
+| Precision | Seconds per step | Peak GPU memory |
+|---|---|---|
+| float32 | 2.47 | 6.89 GB |
+| float16 (mixed precision) | 5.42 | 6.93 GB |
+| 4-bit NF4 (QLoRA) | 3.22 | 2.25 GB |
+
+Float16 is slower here, not faster: Pascal GPUs like the 1080 Ti run float16 arithmetic slowly and have no bfloat16, and mixed precision still keeps float32 copies, so it saves no memory either. On a newer GPU, bfloat16 is the usual choice and is faster than float32.
+
+**QLoRA** stores the frozen base weights in 4 bits and trains the adapter in higher precision. Peak memory falls to a third, at 30% more time per step, so the same training fits on a 4 GB GPU. The adapter is still trained against a model that is not quite the original, which matters when you later merge it (lesson 5).
+
+Without an NVIDIA GPU, the exercise runs on the CPU in float32 only. It takes about 65 seconds per example, so the 5 epochs would take about 13 hours. The trained adapter is committed to the labs repository, so lessons 4 and 5 run without training.
+
+## Key takeaways
+
+- LoRA freezes the model and trains small low-rank matrices beside it; here that is 1.18% of the parameters, saved as a 74 MB adapter.
+- Compute the loss on the answer only. A loss near zero after a few steps means the answer leaked into the input.
+- Training loss always falls. Validation loss tells you when to stop; keep the checkpoint where it is lowest.
+- Lower precision is not automatically faster: measure on your hardware. 4-bit QLoRA trades some speed for a third of the memory.
+
+## Exercise
+
+The exercise trains the adapter, writes `results.json` with the settings, the cost, and both loss curves, draws the curves to `loss-curves.svg`, and saves the kept adapter. Run it with `PRECISION=fp16` or `PRECISION=nf4` and `STEPS=20` to repeat the precision comparison, and set `OUTPUT_DIR` to keep your run apart from the committed adapter. Training uses a fixed seed, but GPU arithmetic is not fully deterministic, so your losses will differ slightly in the later decimals.
