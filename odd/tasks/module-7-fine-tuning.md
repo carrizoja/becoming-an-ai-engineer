@@ -23,7 +23,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T6 (OpenSpec 3.4; S3-S4) — inline — done: labs 276817c (see L8)
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs 5b1d068 (see L9)
 - T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883, 5db4e43 (see L10-L11)
-- T9 (OpenSpec 3.7; S3-S4) — inline — pending
+- T9 (OpenSpec 3.7; S3-S4) — inline — done locally: labs ea75ef7; CI on a labs pull request pending (see L12)
 - T10 (OpenSpec 4.1; S3-S4) — inline — pending
 - T11 (OpenSpec 4.2; S3-S4) — inline — pending
 - T12 (OpenSpec 4.3; S3-S4) — inline — pending
@@ -257,4 +257,14 @@ L11 (2026-12-08): "Go with option 2, add Q8_0" — T8 follow-up, labs 5db4e43:
 - `design.md` "Serving through Ollama" now records both levels and the measured result, and recommends Q8_0.
 - Removed the stale Ollama model `module7-qwen-cited` and its `outputs-module7-qwen-cited.json`.
 
-Next: T9 (OpenSpec 3.7, labs README and CI).
+L12 (2026-12-08): "Go with 3.7" — T9, labs ea75ef7:
+- README Section 9 "Module 7 setup: fine-tuning" covers: the Ollama models, with the llama3.1:8b judge rationale from the spike (llama3.2 6/18 against 14/17); the GPU needs (03 and 04 only; about 7 GB peak); the `fine-tuning` group and its pins, plus llama.cpp b13075 with download commands; disk (about 25 GB at the peak); per-exercise times and settings; the CPU-only time for 03 (65 s per example from the spike, so about 13 h for 5 epochs and 3 h for 1); the gate commands; and the exercise 05 models.
+- Also: 5 coverage-matrix rows, the layout entry, and the CI paragraph.
+- CI (`tests.yml`) adds Module 7 tests, plus the gate `check` on `04-evaluating/outputs-adapter.json` and on `05-serving/outputs-module7-qwen-cited-q8_0.json`.
+- `lora.py`'s `save_adapter` drops PEFT's empty model card (RED test, then GREEN); `03-lora/adapter/README.md` was removed. serving.py's docstring now says about 9 GB of intermediates.
+- Checks:
+  - All relative README links resolve.
+  - Every CI step ran locally in `uv run --isolated --locked` (default groups only, as `uv sync --locked`): Module 7 73 passed, 2 skipped; Module 4 18; Module 5 33; Module 6 48; Module 6 gate exit 0; both Module 7 gate checks exit 0; base outputs exit 1, as expected; the workflow YAML parses.
+- Pending: the task's "passes on a labs pull request" check needs a push, which is the user's decision. 3.7 stays unticked in tasks.md until then.
+
+Next: T10 (OpenSpec 4.x, English lessons), or push the labs branch to run CI.
