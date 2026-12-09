@@ -29,7 +29,7 @@
 ## 4. Module 7 lessons (English)
 
 - [x] 4.1 Write the Module 7 module page (slug `fine-tuning`, at `/modules/fine-tuning`) and lessons 1-2 (When to fine-tune; Building a training set), with exercises declared (`languages: ["python"]`); remove the expected-failure marker from the course-home check; verify `npm run build`, the content-collection tests, and the course-home check pass, and every number matches the exercise output.
-- [ ] 4.2 Write lessons 3-4 (LoRA fine-tuning; Evaluating the fine-tuned model); verify the build passes and every number matches the exercise output.
+- [x] 4.2 Write lessons 3-4 (LoRA fine-tuning; Evaluating the fine-tuned model); verify the build passes and every number matches the exercise output.
 - [ ] 4.3 Write lesson 5 (Serving the adapter); verify the build passes, every number matches the exercise output, and every Module 7 exercise link resolves in the labs repository.
 - [ ] 4.4 Update the last-lesson navigation e2e check to Module 7's last lesson, and the cross-module check from Module 6's last lesson to Module 7's first; verify `npm run test:e2e`.
 

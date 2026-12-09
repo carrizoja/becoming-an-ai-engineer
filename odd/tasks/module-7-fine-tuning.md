@@ -25,7 +25,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883, 5db4e43 (see L10-L11)
 - T9 (OpenSpec 3.7; S3-S4) — inline — done: labs ea75ef7; CI passed on labs PR #8 (see L12-L13)
 - T10 (OpenSpec 4.1; S3-S4) — inline — done: course 00deb09 (see L15)
-- T11 (OpenSpec 4.2; S3-S4) — inline — pending
+- T11 (OpenSpec 4.2; S3-S4) — inline — done: course c153fad (see L16)
 - T12 (OpenSpec 4.3; S3-S4) — inline — pending
 - T13 (OpenSpec 4.4; S3-S4) — inline — pending
 - T14 (OpenSpec 5.1; S3-S4) — inline — pending
@@ -286,3 +286,13 @@ L15 (2026-12-08): "Go ahead with task 4.1" — T10, course 00deb09:
 - Checks: `npm test` 163 passed (32 files); `npm run build` 0 errors, 0 warnings, and the module and lesson pages built; `npx playwright test` 60 passed, including 3 expected failures.
 
 Next: T11 (OpenSpec 4.2, lessons 3-4).
+
+L16 (2026-12-08): "Go ahead with task 4.2" — T11, course c153fad:
+- Added lessons `lora-fine-tuning` (order 3, readingTime 8) and `evaluating-the-fine-tuned-model` (order 4, readingTime 9), `accessPaths: "ollama"`, `languages: ["python"]`.
+- Numbers from labs `03-lora/results.json` (trainable 18,464,768 / 1,562,179,072 = 1.18%; 375 steps, 2.41 s/step, 1010.5 s, peak 6.91 GB; validation lowest 0.5727 at step 50, 1.2101 at 375; precision table fp32 2.47/6.89, fp16 5.42/6.93, nf4 3.22/2.25; adapter 73,911,112 bytes) and `04-evaluating/results.json` (table in L9; average words 28.6/69.2/50.5; general prompts base 3, adapter 1, ties 6; base gate FAIL on cited_answer_rate, re-run with `check` on `outputs-base.json`).
+- Lesson 4 mentions the question-1 near-duplicate (the adapter answers it faithfully; the base model refused it).
+- Wording corrected after checking the code: exercise 03 keeps only the lowest-loss checkpoint (`load_best_model_at_end`, temporary checkpoints), so the brevity hypothesis is stated as untested rather than given as an exercise step; CI runs on pull requests and pushes to `main`; fp16 is mixed precision over float32 weights (`models.py`).
+- Design said "QLoRA ... 33% more time" (spike); the lesson uses the exercise's 20-step numbers (30%).
+- Checks: `npm test` 163 passed; `npm run build` 0 errors, both pages built; `npx playwright test` 60 passed, including the same 3 expected failures.
+
+Next: T12 (OpenSpec 4.3, lesson 5).
