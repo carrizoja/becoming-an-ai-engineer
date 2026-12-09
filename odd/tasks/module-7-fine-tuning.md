@@ -27,7 +27,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T10 (OpenSpec 4.1; S3-S4) — inline — done: course 00deb09 (see L15)
 - T11 (OpenSpec 4.2; S3-S4) — inline — done: course c153fad (see L16)
 - T12 (OpenSpec 4.3; S3-S4) — inline — done: course c9871ba (see L17)
-- T13 (OpenSpec 4.4; S3-S4) — inline — pending
+- T13 (OpenSpec 4.4; S3-S4) — inline — done: course 522e779 (see L18)
 - T14 (OpenSpec 5.1; S3-S4) — inline — pending
 - T15 (OpenSpec 5.2; S3-S4) — inline — pending
 - T16 (OpenSpec 6.1; S3-S4) — inline — pending
@@ -303,3 +303,11 @@ L17 (2026-12-08): "Go with 4.3" — T12, course c9871ba:
 - Checks: `npm test` 163 passed; `npm run build` 0 errors, page built; `npx playwright test` 60 passed, including the same 3 expected failures.
 
 Next: T13 (OpenSpec 4.4, navigation e2e checks).
+
+L18 (2026-12-09): "Yes, go ahead." — T13, course 522e779:
+- Updated the last-published-lesson check to open `serving-the-adapter`, link to `/modules/fine-tuning`, point back to `evaluating-the-fine-tuned-model`, and assert that no next link exists.
+- Added the Module 6-to-7 transition from `deploying-the-mcp-server` to `when-to-fine-tune`.
+- Check: `npm run test:e2e` reported 60 passed, including both navigation checks. The only expected failures are the two Module 7 Spanish curriculum checks left for tasks 5.1-5.2.
+- Risk: none (test-only navigation expectations).
+
+Next: T14 (OpenSpec 5.1, Spanish translations).
