@@ -26,7 +26,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T9 (OpenSpec 3.7; S3-S4) — inline — done: labs ea75ef7; CI passed on labs PR #8 (see L12-L13)
 - T10 (OpenSpec 4.1; S3-S4) — inline — done: course 00deb09 (see L15)
 - T11 (OpenSpec 4.2; S3-S4) — inline — done: course c153fad (see L16)
-- T12 (OpenSpec 4.3; S3-S4) — inline — pending
+- T12 (OpenSpec 4.3; S3-S4) — inline — done: course c9871ba (see L17)
 - T13 (OpenSpec 4.4; S3-S4) — inline — pending
 - T14 (OpenSpec 5.1; S3-S4) — inline — pending
 - T15 (OpenSpec 5.2; S3-S4) — inline — pending
@@ -295,4 +295,11 @@ L16 (2026-12-08): "Go ahead with task 4.2" — T11, course c153fad:
 - Design said "QLoRA ... 33% more time" (spike); the lesson uses the exercise's 20-step numbers (30%).
 - Checks: `npm test` 163 passed; `npm run build` 0 errors, both pages built; `npx playwright test` 60 passed, including the same 3 expected failures.
 
-Next: T12 (OpenSpec 4.3, lesson 5).
+L17 (2026-12-08): "Go with 4.3" — T12, course c9871ba:
+- Added lesson `serving-the-adapter` (order 5, readingTime 9), `accessPaths: "ollama"`, `languages: ["python"]`.
+- Numbers from labs `05-serving/results.json` (steps, sizes, 8.862 GB removed; serving table; quality table and gate exit codes) and the first uncapped run in L10 (31 s per answer, up to 36,409 words). Gate failures re-run with `check`: Q4_K_M faithfulness 0.4118 < 0.60 - 0.12; adapter route faithfulness 0.2778 and format 0.5789 < 0.6842 - 0.10; Q8_0 passes.
+- Wording checked: Q4_K_M described as "mostly 4-bit" (0.99 GB for 1.54B parameters is above 4.5 bits per weight); Q8_0 above the float32 adapter is attributed to the runtime difference lesson 4 found, not to quantization.
+- All five Module 7 exercise URLs return 200 on the labs repository's `main`.
+- Checks: `npm test` 163 passed; `npm run build` 0 errors, page built; `npx playwright test` 60 passed, including the same 3 expected failures.
+
+Next: T13 (OpenSpec 4.4, navigation e2e checks).
