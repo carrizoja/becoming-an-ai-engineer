@@ -150,3 +150,19 @@ describe('astro build frontmatter enforcement', () => {
     30_000
   );
 });
+
+describe('published module titles', () => {
+  it('omit the "Module N:" prefix, which the site adds when it renders a module title', async () => {
+    const { readdir, readFile } = await import('node:fs/promises');
+    const prefixed: string[] = [];
+    for (const locale of ['en', 'es']) {
+      const dir = `src/content/modules/${locale}`;
+      for (const file of await readdir(dir)) {
+        const source = await readFile(`${dir}/${file}`, 'utf8');
+        const title = source.match(/^title:\s*"(.*)"\s*$/m)?.[1] ?? '';
+        if (/^(Module|Módulo)\s+\d+\s*:/.test(title)) prefixed.push(`${dir}/${file}: ${title}`);
+      }
+    }
+    expect(prefixed).toEqual([]);
+  });
+});
