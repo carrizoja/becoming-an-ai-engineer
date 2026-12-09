@@ -45,7 +45,6 @@ test.describe('Published curriculum', () => {
   test('every published English lesson is available in Spanish with no pending or outdated notice', async ({
     page,
   }) => {
-    test.fail(); // Module 7's lessons are translated in OpenSpec tasks 5.1-5.2.
     expect(englishLessons.length).toBeGreaterThanOrEqual(10);
     for (const slug of englishLessons) {
       const response = await page.goto(`/es/lessons/${slug}`);
