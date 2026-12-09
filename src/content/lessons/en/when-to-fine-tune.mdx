@@ -1,0 +1,78 @@
+---
+module: 7
+order: 1
+title: "When to Fine-tune"
+summary: "Tell a behaviour problem from a knowledge problem, try prompting and retrieval first, and measure the gap a fine-tune has to close before you train anything."
+published: true
+readingTime: 7
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/01-when-to-fine-tune"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+Your RAG pipeline answers well with `llama3.1:8b`, and you want it faster and cheaper. A smaller model is the obvious move, so you swap in `qwen2.5:1.5b` and the answers change: some start with a citation instead of a sentence, some run to six sentences, and some answer the question and then add `NOT_IN_SOURCES` at the end. Should you fine-tune the small model, or is there a cheaper fix? This lesson is about answering that question with numbers before you train anything.
+
+## Three ways to change what a model does
+
+You have already used two of them:
+
+- **Prompting** changes the instructions and examples the model reads on each request. It costs nothing to try and takes effect immediately.
+- **Retrieval** changes what the model knows on each request, by putting the right sources in the prompt. Modules 2 and 3 built it.
+- **Fine-tuning** changes the model's weights, by training it on examples of inputs and the outputs you want. It costs a training run, and a new one every time the task changes.
+
+They fix different problems. When the model **does not know** something, such as your course's content, your product's prices, or yesterday's news, retrieval is the fix: fine-tuning on facts is unreliable, the facts go stale, and the model cannot tell you where an answer came from. When the model **knows enough but behaves wrongly**, such as the wrong format, the wrong length, or refusing when it should answer, prompting is the first fix, and fine-tuning is the fix when prompting is not enough.
+
+## When fine-tuning is worth it
+
+Fine-tuning earns its cost in a few situations:
+
+- **A behaviour prompting cannot hold.** The format, tone, or decision rule is in the prompt, and the model still breaks it often enough to matter.
+- **A smaller model for the same task.** A large model does the task well; a small one could, if it learned the behaviour. This is the most common reason in production: lower latency, lower memory, and no per-token bill.
+- **A long prompt you pay for on every request.** Many examples in the prompt teach the behaviour, but they cost tokens and time on each call. Training on them moves that cost to one training run.
+
+And it is the wrong tool in others: to teach facts that change, to fix a problem you have not measured, or when you have no way to tell whether the trained model is better.
+
+## Measure the gap first
+
+The decision rests on one measurement: how far is the candidate model from the behaviour you need, on your own evaluation set? Module 2 already has one, 19 labelled questions over 79 chunks, with a judge that checks whether an answer is faithful to its sources. This module adds judge-free format checks, because the behaviour to teach is a format:
+
+- **cites**: the answer cites at least one source;
+- **starts with a citation**: the answer opens with `[3]` instead of a sentence;
+- **within three sentences**: Module 2's prompt asks for at most three;
+- **mixed refusal**: the answer answers and also says `NOT_IN_SOURCES`, which is neither an answer nor a refusal.
+
+Both models get the same retrieved sources and the same prompt, so the only difference is the model.
+
+## Reading the gap
+
+If the small model were also wrong about the content, retrieval or a bigger model would be the fix, not training. So look at two kinds of numbers separately: those about **what** the answer says (faithfulness, wrong refusals) and those about **how** it says it (the format checks). A gap mostly in the second kind is a behaviour gap, and a behaviour gap on a model that is otherwise fast is what fine-tuning fixes.
+
+There is also a ceiling. The small model will learn from examples the large model writes (lesson 2), so it can at best match the large model's quality; the large model's numbers are the target, not a floor to beat.
+
+## Key takeaways
+
+- Retrieval fixes what a model does not know; prompting and fine-tuning fix how it behaves.
+- Fine-tune when a behaviour does not hold with prompting, or to move a task to a smaller model, and only once you can measure the result.
+- Measure the gap on your own evaluation set, with the same sources and prompt for both models.
+- Separate content numbers from format numbers: a format gap is what training can close.
+- When the training data comes from a larger model, that model's scores are the ceiling.
+
+## Exercise
+
+The exercise answers Module 2's 19 questions with `qwen2.5:1.5b` and `llama3.1:8b`, using the top 4 retrieved chunks and Module 2's prompt for both, and `llama3.1:8b` judges faithfulness:
+
+| | `qwen2.5:1.5b` | `llama3.1:8b` |
+|---|---|---|
+| Faithful (of answers judged) | 12/15 | 16/18 |
+| Cited answers (of 18 answerable questions) | 15/18 | 18/18 |
+| Wrong refusals | 3 | 0 |
+| Mixed refusals | 4 | 0 |
+| Correct refusal on the unanswerable question | 1/1 | 1/1 |
+| Starts with a citation | 18/19 | 0/19 |
+| Within three sentences | 5/19 | 19/19 |
+| Seconds per question | 1.12 | 2.35 |
+
+The small model is twice as fast, and the gap is mostly format: 18 of its 19 answers open with a citation, only 5 stay within three sentences, and 4 mix an answer with `NOT_IN_SOURCES`. One of them, asked which temperature to use for extraction, answers "use a low temperature (`0`)" and then ends with `[2] NOT_IN_SOURCES`. That is a behaviour gap, which is what the rest of the module trains away. The 3 wrong refusals are the part that is not only format, and lesson 4 checks whether training fixes them too.
+
+The judge is `llama3.1:8b`, and it also answers in the comparison, which favours it slightly; the format checks need no judge. Set `MAX_QUESTIONS` for a shorter run and `MODELS` to compare other Ollama models.
