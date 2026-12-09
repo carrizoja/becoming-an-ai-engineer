@@ -31,7 +31,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T14 (OpenSpec 5.1; S3-S4) — inline — done: course 9908870, 2f213e9 (see L19)
 - T15 (OpenSpec 5.2; S3-S4) — inline — done: course ef6b9ea (see L20)
 - T16 (OpenSpec 6.1; S3-S4) — inline — done (see L21)
-- T17 (OpenSpec 6.2; S3-S4) — inline — pending
+- T17 (OpenSpec 6.2; S3-S4) — inline — done: verified on the live site after PRs #28-#29 (see L23)
 
 ## Log
 
@@ -348,3 +348,14 @@ L22 (2026-12-09): "Yes, use a feature-branch chain" — publication:
 - GitHub reported no automated checks for these branches. Local verification remains the evidence in L21.
 
 Next: review and integrate PRs #22-#27 in order, then merge tracker #21. After deployment, complete T17/OpenSpec 6.2.
+
+L23 (2026-12-09): Delivery and close.
+- The tracker #21 was merged into `main` first, and then #22-#27 were each merged into their stacked feature-branch base, not into `main`. Afterwards `main` held only the proposal.
+- User chose to retarget; by then #26-#27 were already merged, so the chain landed through one new PR, #28, from `feat/module-7-fine-tuning-06-spanish-completion` to `main` (18 files, merge commit 4494fbd).
+- Checked the tip before merging: build exit 0; Vitest 32 files, 163 passed; Playwright 60 passed. Playwright has to run on a fresh preview at port 4399, because another project's `astro dev` held port 4321 and `reuseExistingServer` picked it up (most checks failed against it).
+- The live site showed "Módulo 7: Módulo 7: Ajuste fino": the Spanish module title repeated the prefix the site adds (the handoff in `odd/handoffs/` gave the title with its prefix). Fixed in PR #29 (1ab8d8d), title "Ajuste fino", with a unit test that rejects prefixed module titles (RED on this title, then Vitest 164 passed, build exit 0, Playwright 60 passed).
+- 6.2 on the live site after the 1ab8d8d deploy: the module page and all five lessons return 200 in English and Spanish, with no pending or outdated translation notice; the Spanish titles read "Módulo 7: Ajuste fino"; all five exercise links return 200 on labs `main`.
+- Synced the `course-catalog` delta ("Published curriculum" now lists Module 0 through Module 7) and archived the change to `openspec/changes/archive/2026-12-09-module-7-fine-tuning`; `openspec validate --specs` 5 passed.
+- Risk: none (content fix with a test, spec and task bookkeeping).
+
+Feature complete.
