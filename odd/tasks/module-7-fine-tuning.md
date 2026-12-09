@@ -29,7 +29,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T12 (OpenSpec 4.3; S3-S4) — inline — done: course c9871ba (see L17)
 - T13 (OpenSpec 4.4; S3-S4) — inline — done: course 522e779 (see L18)
 - T14 (OpenSpec 5.1; S3-S4) — inline — done: course 80f8a5e (see L19)
-- T15 (OpenSpec 5.2; S3-S4) — inline — pending
+- T15 (OpenSpec 5.2; S3-S4) — inline — done: course ef6b9ea (see L20)
 - T16 (OpenSpec 6.1; S3-S4) — inline — pending
 - T17 (OpenSpec 6.2; S3-S4) — inline — pending
 
@@ -321,3 +321,10 @@ L19 (2026-12-09): T14, course 80f8a5e:
 - Risk: none (passive translated content and removal of an expected-failure marker after the check passed).
 
 Next: T15 (OpenSpec 5.2, publish Module 7 on the Spanish curriculum list).
+
+L20 (2026-12-09): T15, course ef6b9ea:
+- Removed the final `test.fail` marker from the published-curriculum test.
+- Checks: `grep -rn "test.fail" tests/e2e` returned no matches; the English and Spanish curriculum Playwright checks both passed (2 passed).
+- Risk: none (test expectation enabled after the translated curriculum passed).
+
+Next: T16 (OpenSpec 6.1, full integration verification and GitHub Pages base-path crawl).
