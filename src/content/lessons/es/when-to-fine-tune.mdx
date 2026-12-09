@@ -1,0 +1,79 @@
+---
+module: 7
+order: 1
+title: "Cuándo realizar ajuste fino"
+summary: "Distingue un problema de comportamiento de uno de conocimiento, prueba primero con prompts y recuperación, y mide la brecha que debe cerrar el ajuste fino antes de entrenar."
+published: true
+readingTime: 7
+sourceHash: "4bde9ac8fee8a101"
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/01-when-to-fine-tune"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+Tu pipeline de RAG responde bien con `llama3.1:8b`, pero quieres que sea más rápido y económico. Cambiar a un modelo menor parece obvio, así que pruebas `qwen2.5:1.5b` y las respuestas cambian: algunas comienzan con una cita en vez de una oración, otras se extienden hasta seis oraciones y otras responden la pregunta para luego añadir `NOT_IN_SOURCES` al final. ¿Conviene realizar ajuste fino sobre el modelo pequeño o existe una solución más barata? Esta lección trata de responder esa pregunta con números antes de entrenar.
+
+## Tres formas de cambiar lo que hace un modelo
+
+Ya utilizaste dos de ellas:
+
+- **Prompts**: cambian las instrucciones y los ejemplos que el modelo lee en cada solicitud. Probarlos no cuesta nada y surten efecto de inmediato.
+- **Recuperación**: cambia lo que el modelo sabe en cada solicitud al incluir las fuentes correctas en el prompt. Los Módulos 2 y 3 la construyeron.
+- **Ajuste fino**: cambia los pesos del modelo al entrenarlo con ejemplos de entradas y de los resultados que buscas. Cuesta un entrenamiento y exige otro cada vez que cambia la tarea.
+
+Resuelven problemas diferentes. Cuando el modelo **no sabe** algo, como el contenido de tu curso, los precios de tu producto o las noticias de ayer, la solución es la recuperación: entrenar con hechos no es confiable, los hechos quedan desactualizados y el modelo no puede indicar de dónde provino una respuesta. Cuando el modelo **sabe lo suficiente, pero se comporta mal**, por ejemplo porque usa el formato o la longitud equivocados o rechaza responder cuando debería hacerlo, mejorar el prompt es la primera solución; el ajuste fino corresponde cuando el prompt no basta.
+
+## Cuándo vale la pena el ajuste fino
+
+El ajuste fino justifica su costo en algunas situaciones:
+
+- **Un comportamiento que el prompt no consigue mantener.** El formato, el tono o la regla de decisión están en el prompt, pero el modelo continúa incumpliéndolos con suficiente frecuencia como para importar.
+- **Un modelo menor para la misma tarea.** Un modelo grande realiza bien la tarea; uno pequeño podría hacerlo si aprendiera el comportamiento. Esta es la razón más común en producción: menor latencia, menos memoria y ningún costo por token.
+- **Un prompt largo que pagas en cada solicitud.** Muchos ejemplos en el prompt enseñan el comportamiento, pero cuestan tokens y tiempo en cada llamada. Entrenar con ellos traslada ese costo a una sola ejecución de entrenamiento.
+
+En otros casos es la herramienta equivocada: para enseñar hechos que cambian, corregir un problema que no mediste o trabajar sin una forma de saber si el modelo entrenado es mejor.
+
+## Mide primero la brecha
+
+La decisión depende de una medida: ¿a qué distancia está el modelo candidato del comportamiento que necesitas, sobre tu propio conjunto de evaluación? El Módulo 2 ya tiene uno: 19 preguntas etiquetadas sobre 79 fragmentos, con un juez que comprueba si una respuesta es fiel a sus fuentes. Este módulo añade comprobaciones de formato que no necesitan juez, porque el comportamiento que se enseña es un formato:
+
+- **cita fuentes**: la respuesta cita al menos una fuente;
+- **comienza con una cita**: la respuesta abre con `[3]` en vez de una oración;
+- **no supera tres oraciones**: el prompt del Módulo 2 pide un máximo de tres;
+- **rechazo mezclado**: la respuesta contesta y también dice `NOT_IN_SOURCES`, lo cual no es ni una respuesta ni un rechazo.
+
+Ambos modelos reciben las mismas fuentes recuperadas y el mismo prompt, de modo que la única diferencia es el modelo.
+
+## Cómo interpretar la brecha
+
+Si el modelo pequeño también se equivocara sobre el contenido, la solución sería mejorar la recuperación o usar un modelo mayor, no entrenar. Por eso debes separar dos clases de números: los que describen **qué** dice la respuesta (fidelidad y rechazos incorrectos) y los que describen **cómo** lo dice (las comprobaciones de formato). Una brecha concentrada en la segunda clase es una brecha de comportamiento, y ese tipo de brecha en un modelo que por lo demás es rápido es lo que corrige el ajuste fino.
+
+También hay un límite. El modelo pequeño aprenderá de los ejemplos que escriba el modelo grande (lección 2), así que, en el mejor de los casos, puede igualar su calidad. Los números del modelo grande son el objetivo, no un mínimo que deba superar.
+
+## Ideas clave
+
+- La recuperación corrige lo que un modelo no sabe; los prompts y el ajuste fino corrigen cómo se comporta.
+- Realiza ajuste fino cuando el prompt no consigue mantener un comportamiento o para trasladar una tarea a un modelo menor, y solo cuando puedas medir el resultado.
+- Mide la brecha sobre tu propio conjunto de evaluación, con las mismas fuentes y el mismo prompt para ambos modelos.
+- Separa las métricas de contenido de las de formato: el entrenamiento puede cerrar una brecha de formato.
+- Cuando los datos de entrenamiento provienen de un modelo mayor, las puntuaciones de ese modelo son el límite.
+
+## Ejercicio
+
+El ejercicio responde las 19 preguntas del Módulo 2 con `qwen2.5:1.5b` y `llama3.1:8b`. Para ambos usa los 4 fragmentos mejor posicionados y el prompt del Módulo 2, y `llama3.1:8b` juzga la fidelidad:
+
+| | `qwen2.5:1.5b` | `llama3.1:8b` |
+|---|---|---|
+| Fieles (de las respuestas juzgadas) | 12/15 | 16/18 |
+| Respuestas con citas (de 18 preguntas respondibles) | 15/18 | 18/18 |
+| Rechazos incorrectos | 3 | 0 |
+| Rechazos mezclados | 4 | 0 |
+| Rechazo correcto de la pregunta sin respuesta | 1/1 | 1/1 |
+| Comienzan con una cita | 18/19 | 0/19 |
+| No superan tres oraciones | 5/19 | 19/19 |
+| Segundos por pregunta | 1.12 | 2.35 |
+
+El modelo pequeño es el doble de rápido y la brecha está principalmente en el formato: 18 de sus 19 respuestas comienzan con una cita, solo 5 se mantienen dentro de tres oraciones y 4 mezclan una respuesta con `NOT_IN_SOURCES`. Una de ellas, al preguntarle qué temperatura usar para extracción, responde "usa una temperatura baja (`0`)" y luego termina con `[2] NOT_IN_SOURCES`. Esa es una brecha de comportamiento, justo lo que el resto del módulo intenta corregir mediante entrenamiento. Los 3 rechazos incorrectos son la parte que no es solo formato, y la lección 4 comprueba si el entrenamiento también los corrige.
+
+El juez es `llama3.1:8b`, que también participa como modelo de respuesta en la comparación, lo cual lo favorece ligeramente; las comprobaciones de formato no necesitan juez. Define `MAX_QUESTIONS` para una ejecución más corta y `MODELS` para comparar otros modelos de Ollama.
