@@ -28,7 +28,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T11 (OpenSpec 4.2; S3-S4) — inline — done: course c153fad (see L16)
 - T12 (OpenSpec 4.3; S3-S4) — inline — done: course c9871ba (see L17)
 - T13 (OpenSpec 4.4; S3-S4) — inline — done: course 522e779 (see L18)
-- T14 (OpenSpec 5.1; S3-S4) — inline — done: course 80f8a5e (see L19)
+- T14 (OpenSpec 5.1; S3-S4) — inline — done: course 9908870, 2f213e9 (see L19)
 - T15 (OpenSpec 5.2; S3-S4) — inline — done: course ef6b9ea (see L20)
 - T16 (OpenSpec 6.1; S3-S4) — inline — done (see L21)
 - T17 (OpenSpec 6.2; S3-S4) — inline — pending
@@ -312,7 +312,7 @@ L18 (2026-12-09): "Yes, go ahead." — T13, course 522e779:
 
 Next: T14 (OpenSpec 5.1, Spanish translations).
 
-L19 (2026-12-09): T14, course 80f8a5e:
+L19 (2026-12-09): T14, course 9908870, 2f213e9:
 - Added the Spanish Module 7 page and all five Spanish lessons, with neutral terminology aligned to the earlier modules and `sourceHash` values recorded for every source.
 - Kept code blocks, commands, paths, URLs, numbers, model names, and exercise frontmatter aligned with the English sources.
 - Removed the expected-failure marker from the Spanish lesson-availability check.
