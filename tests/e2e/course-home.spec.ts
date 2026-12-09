@@ -4,8 +4,6 @@ test.describe('Course home page', () => {
   test('lists published modules in ascending order with number, title, summary, and module links', async ({
     page,
   }) => {
-    // Expected to fail until the Module 7 page exists; remove this line in task 4.1.
-    test.fail();
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');

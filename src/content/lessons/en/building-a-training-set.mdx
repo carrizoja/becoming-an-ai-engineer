@@ -1,0 +1,65 @@
+---
+module: 7
+order: 2
+title: "Building a Training Set"
+summary: "Distil question-and-answer pairs from a larger model, keep only the ones in the target format, split them so validation is honest, and keep the evaluation questions out of training."
+published: true
+readingTime: 8
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/02-training-set"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+Fine-tuning learns from examples: an input and the output you want for it. For this module, an input is a question with its retrieved sources, and the output is a short, cited answer, or `NOT_IN_SOURCES` when the sources do not hold the answer. You need over a hundred of them. Writing them by hand is slow, so a common alternative is to use a larger model that already does the task well to write the examples, and train the small model on them. That is **distillation**, and this lesson builds the training set that way, including the checks that keep it honest.
+
+## Distillation and its risk
+
+The teacher here is `llama3.1:8b`, which lesson 1 measured: 16 of 18 answers faithful and every answer in the format. The student learns whatever the teacher writes, mistakes included, so the teacher's quality is the ceiling of what training can reach. Two habits limit the damage: keep only examples that pass checks you can automate, and compare the student with the teacher on the same evaluation afterwards (lesson 4).
+
+## Match the training input to inference
+
+The examples must look exactly like what the model will see when it answers for real. So the pipeline does not just ask the teacher for a question and an answer: for each question, it retrieves the top 4 chunks with Module 2's retrieval, builds Module 2's prompt, and lets the teacher answer at temperature 0. The training input is that exact prompt, and the target is the teacher's answer. A model trained on a different prompt layout, or on sources that are always the right one, learns a task it will never be given.
+
+Then the pair is formatted with the student's **chat template**: the special tokens Qwen uses to mark the system line, the user message, and the assistant's reply. Training text in the wrong template teaches the model to expect markers it never sees at inference.
+
+## The steps
+
+1. **Chunks.** Of the 79 chunks, 21 are expected sources of the 19 evaluation questions. Those are never used to write questions, so the set comes from the other 58.
+2. **Answerable pairs.** The teacher writes 3 questions per chunk, and answers each one from the retrieved sources. Answers that fail the format are dropped: a refusal, a citation of a source that was not given, more than three sentences, or an answer that opens with a citation.
+3. **Unanswerable pairs.** The teacher writes 1 question per chunk that the chunk does not answer. The pair is kept only if the teacher, given the retrieved sources, also replies `NOT_IN_SOURCES`, and that reply becomes the target. Refusals have to be in the training set, or the student learns to answer everything.
+4. **Template, deduplicate, split.** Each pair is formatted with the chat template, duplicate questions are dropped, and the pairs are split 90/10 into training and validation **by chunk**, so no chunk is in both sets. Splitting by pair would put near-identical questions on both sides and make the validation loss look better than it is.
+
+## Keeping the evaluation out
+
+If training contains the evaluation's questions, the evaluation measures memory, not skill. The first layer is the excluded chunks. The second is an embedding check: every training question is embedded with `nomic-embed-text` and dropped if its cosine similarity to any evaluation question is 0.75 or more.
+
+A threshold is not enough on its own, because two questions can ask the same thing with different words and land below it. So the check also lists the training questions between 0.65 and 0.75 for a person to read. No automatic rule replaces that read.
+
+## Key takeaways
+
+- Distillation trains a small model on examples a larger one writes; the teacher's quality is the student's ceiling.
+- Build each training input exactly as inference does: same retrieval, same prompt, same chat template.
+- Filter the teacher's answers with checks you can automate, and keep refusals in the set.
+- Split training and validation by source, not by pair, so validation is honest.
+- Keep the evaluation out with excluded sources and a similarity threshold, then read the near misses yourself.
+
+## Exercise
+
+The exercise prints each step's counts and writes the set, with its settings, to the labs repository, so the next lessons use the same data:
+
+| Step | Result |
+|---|---|
+| Chunks | 79, of which 21 evaluation sources are excluded: 58 used |
+| Answerable questions | 174 written, 164 kept: 8 dropped as refusals, 1 citing a source it was not given, 1 over three sentences |
+| Unanswerable questions | 58 written, 13 kept: the teacher answered the other 45 from the retrieved sources |
+| Deduplicated | 177 pairs, none duplicated |
+| Split by chunk | 160 training pairs from 52 chunks, 17 validation pairs from 6 chunks |
+| Contamination check | 11 training questions dropped at 0.75 or more; 78 listed for review between 0.65 and 0.75 |
+| Final set | 149 training pairs (137 answerable, 12 unanswerable) and 17 validation pairs (16 and 1) |
+
+Two results are worth reading closely. Most of the "unanswerable" questions were not: the teacher wrote questions the chunk did not answer, but retrieval found other chunks that did, so only 13 of 58 became refusal examples. That leaves refusals at 13 of 166 pairs, a small share that lesson 4 watches.
+
+The review list shows why a person has to read it. One training question, "Why does a large language model sometimes give different answers to the same prompt?", asks the same thing as evaluation question 1, "Why does asking the same thing twice give me different answers?", at a similarity of only 0.707. The committed set keeps it, so read lesson 4's result on that question with this in mind; to measure strictly, drop such pairs and retrain. Most of the other 77 entries share a topic with an evaluation question, not the question itself.
+
+The teacher samples questions at temperature 0.7, so a new run writes a different set; the committed one lets every later lesson start from the same data. Set `MAX_CHUNKS` with `OUTPUT_DIR` for a short run that leaves the committed set alone.
