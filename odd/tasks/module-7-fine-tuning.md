@@ -23,7 +23,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T6 (OpenSpec 3.4; S3-S4) — inline — done: labs 276817c (see L8)
 - T7 (OpenSpec 3.5; S3-S4) — inline — done: labs 5b1d068 (see L9)
 - T8 (OpenSpec 3.6; S3-S4) — inline — done: labs b566883, 5db4e43 (see L10-L11)
-- T9 (OpenSpec 3.7; S3-S4) — inline — done locally: labs ea75ef7; CI on a labs pull request pending (see L12)
+- T9 (OpenSpec 3.7; S3-S4) — inline — done: labs ea75ef7; CI passed on labs PR #8 (see L12-L13)
 - T10 (OpenSpec 4.1; S3-S4) — inline — pending
 - T11 (OpenSpec 4.2; S3-S4) — inline — pending
 - T12 (OpenSpec 4.3; S3-S4) — inline — pending
@@ -267,4 +267,8 @@ L12 (2026-12-08): "Go with 3.7" — T9, labs ea75ef7:
   - Every CI step ran locally in `uv run --isolated --locked` (default groups only, as `uv sync --locked`): Module 7 73 passed, 2 skipped; Module 4 18; Module 5 33; Module 6 48; Module 6 gate exit 0; both Module 7 gate checks exit 0; base outputs exit 1, as expected; the workflow YAML parses.
 - Pending: the task's "passes on a labs pull request" check needs a push, which is the user's decision. 3.7 stays unticked in tasks.md until then.
 
-Next: T10 (OpenSpec 4.x, English lessons), or push the labs branch to run CI.
+L13 (2026-12-08): "Push the labs branch", then "YEs" (open the PR):
+- Labs branch pushed; PR #8 opened: https://github.com/carrizoja/becoming-an-ai-engineer-labs/pull/8
+- CI run 48193474257, job `deterministic`: pass in 1m49s. All steps succeeded: Modules 4-7 tests, Module 6 gate, and the Module 7 gates on the adapter and Q8_0 recorded outputs. 3.7 ticked.
+
+Next: T10 (OpenSpec 4.x, English lessons). PR #8's merge is the user's decision.
