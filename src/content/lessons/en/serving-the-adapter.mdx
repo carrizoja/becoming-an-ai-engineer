@@ -1,0 +1,101 @@
+---
+module: 7
+order: 5
+title: "Serving the Adapter"
+summary: "Merge the adapter into the base model, convert it to GGUF, quantize it to 4 and 8 bits, serve it through Ollama, and measure what each step cost in quality, memory, and speed."
+published: true
+readingTime: 9
+exercise:
+  url: "https://github.com/carrizoja/becoming-an-ai-engineer-labs/tree/main/module-07-fine-tuning/05-serving"
+  accessPaths: "ollama"
+  languages: ["python"]
+---
+
+Lesson 4's adapter runs in `transformers`, in float32, on a GPU. That is a training setup, not a way to serve a model. The rest of the course serves every model through Ollama, so this lesson puts the fine-tuned model there too. Every step on the way changes the model a little, so the lesson measures the result again with lesson 4's evaluation, instead of assuming it survived.
+
+## Two ways to serve an adapter
+
+**Merge it.** The adapter's low-rank matrices can be multiplied out and added to the base weights, which gives an ordinary model with the fine-tuning built in. The model then goes through the usual path for Ollama: convert to **GGUF**, the file format of llama.cpp, which Ollama runs on, and **quantize**, storing the weights in fewer bits.
+
+**Keep it separate.** Convert only the adapter to GGUF and load it on top of a base model that Ollama already has. The adapter stays small and the base model is shared, which matters when you serve several adapters. The catch: the adapter was trained against full-precision weights, and here it is applied to Ollama's 4-bit `qwen2.5:1.5b`.
+
+The exercise does both, and quantizes the merged model at two levels, so there are three fine-tuned models to compare.
+
+## The pipeline
+
+1. **Merge** on the CPU, in float32, and save the result in float16: 8 seconds, 3.10 GB.
+2. **Convert** to GGUF with llama.cpp's `convert_hf_to_gguf.py`, still in float16: 3.09 GB.
+3. **Quantize** with `llama-quantize`, to **Q4_K_M**, mostly 4-bit (0.99 GB), and to **Q8_0**, 8-bit (1.65 GB).
+4. **Convert the adapter** alone with `convert_lora_to_gguf.py`: 37 MB in float16, from the 74 MB it took in float32. The original adapter file does not load in Ollama for this model, so this step is required.
+5. **Create the Ollama models** from a **Modelfile** each.
+
+The intermediate files take 8.9 GB, so the exercise writes them to a temporary folder and removes it at the end. Only the Ollama models stay.
+
+## The Modelfile
+
+A Modelfile tells Ollama what to load and how to talk to it:
+
+```text
+FROM ./model-q8_0.gguf
+TEMPLATE """..."""
+SYSTEM """..."""
+PARAMETER num_predict 200
+```
+
+The adapter route has `FROM qwen2.5:1.5b` and an `ADAPTER` line pointing to the converted adapter instead.
+
+The **template** is the important part. A GGUF file converted from your own weights may not carry the chat template Ollama needs, and without it the model receives text in a layout it never saw in training, which undoes what lesson 2 took care of. The exercise copies the template and the system line from Ollama's own `qwen2.5:1.5b`, which match the ones the training text used.
+
+`num_predict 200` caps each answer at 200 tokens, the same cap lesson 4 used. The first run had no cap, and it showed why one is needed: two answers of the 4-bit merged model, and one of the adapter route, repeated the same sentence until the context was full. The longest ran past 36,000 words, and the merged model averaged 31 seconds per answer. Small quantized models can fall into loops like this, so the exercise caps the output and counts answers that repeat a sentence three or more times.
+
+## What quantization cost in quality
+
+The same 19 questions, the same retrieval, and the same `llama3.1:8b` judge as lesson 4:
+
+| | Adapter, float32 (lesson 4) | Merged, Q4_K_M | Merged, Q8_0 | Adapter on Q4 base |
+|---|---|---|---|---|
+| Faithful | 9/15 | 7/17 | 13/16 | 5/18 |
+| Cited answers | 16/18 | 17/18 | 16/18 | 18/18 |
+| Answerable questions refused | 2 | 1 | 2 | 0 |
+| Within three sentences | 13/19 | 16/19 | 19/19 | 11/19 |
+| Format rate | 0.68 | 0.84 | 1.00 | 0.58 |
+| Gate | baseline | fails | passes | fails |
+
+Lesson 4's gate, with the float32 adapter as its baseline, gives the verdicts:
+- **Q4_K_M** fails on faithfulness: 0.41, below the 0.60 baseline minus its 0.12 tolerance. It kept the citations, and 2 of its 19 answers still repeat themselves until the cap stops them.
+- **Q8_0** passes. Every answer is in the format.
+- **The adapter on the Q4 base** fails on faithfulness (0.28) and on format (0.58). It cites everything, but the answers drift from their sources and run long.
+
+Two warnings about reading this table. First, Q8_0 scoring above the float32 adapter does not mean quantization improved the model. Lesson 4 already found that the same base model scored lower in `transformers` than in Ollama, so the two columns differ in more than precision. Second, 13 of 16 against 9 of 15 is a difference of a few answers on a small set. The firm result is the other way round: going down to 4 bits cost quality that 8 bits kept, and applying a full-precision adapter to a 4-bit base cost the most.
+
+## What it costs to serve
+
+Each model is loaded alone and measured on the 19 questions:
+
+| | Q4_K_M | Q8_0 | Adapter on Q4 base | `llama3.1:8b` |
+|---|---|---|---|---|
+| Memory | 1.41 GB | 2.07 GB | 1.41 GB | 5.46 GB |
+| Load time | 1.01 s | 1.28 s | 1.30 s | 1.61 s |
+| Median seconds per answer | 0.90 | 1.05 | 1.44 | 2.26 |
+| p95 seconds per answer | 1.66 | 1.31 | 2.25 | 3.19 |
+| Answers that loop | 2 | 0 | 0 | 0 |
+
+The **p95**, the time 95% of answers stay under, is worth reading next to the median. Q4_K_M has the fastest median, but its loops make its slowest answers slower than Q8_0's.
+
+## The decision
+
+Q8_0 is the model to serve. It passes the gate, keeps every answer in the format, and answers in half the time of `llama3.1:8b` with less than half its memory. Q4_K_M shows the price of going further: 0.66 GB less memory for answers the gate rejects.
+
+Q8_0 is still not the teacher. In lesson 4, `llama3.1:8b` was faithful on 16 of 17 answers. Whether the small model is good enough depends on the cost of an unfaithful answer in your application, and on whether 3 GB of memory and a second per answer matter at your traffic. That is the trade fine-tuning offers: a smaller, faster, cheaper model for one task, bought with training, evaluation, and a gate that keeps checking it.
+
+## Key takeaways
+
+- Serving a fine-tuned model is a pipeline: merge, convert to GGUF, quantize, and write a Modelfile with the chat template the model was trained on.
+- Every step can change the answers. Rerun the evaluation after each one, and gate the result.
+- Cap the output length: quantized small models can loop until the context is full.
+- 8-bit kept this model's quality; 4-bit did not. Measure before choosing the smaller file.
+- A separate adapter is small and shares the base model, but applied to a quantized base it can lose much of what training taught.
+
+## Exercise
+
+The exercise runs the whole pipeline in about 9 minutes and leaves three Ollama models: `module7-qwen-cited-q4_k_m`, `module7-qwen-cited-q8_0`, and `module7-qwen-cited-adapter`. It needs llama.cpp b13075, and prints the download commands when it cannot find it in `LLAMA_CPP_DIR`. Set `WORK_DIR` if your temporary folder lacks the 9 GB of space. Try the served model with `ollama run module7-qwen-cited-q8_0`, and remove the three when you are done with `ollama rm`. The merge runs on the CPU, so this lesson needs no GPU.
