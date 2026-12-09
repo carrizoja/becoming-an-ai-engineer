@@ -1,7 +1,7 @@
 # Module 7: Fine-tuning
 
-Objective: apply the OpenSpec change `module-7-fine-tuning` across the course and labs repositories. Branch: `feat/module-7-fine-tuning` in both. Delivery: `ask-on-risk`; test runners: the commands specified by each OpenSpec task.
-Forecast: over 400 authored changed lines across 17 tasks; local work-unit commits only, with publishing left to the user.
+Objective: apply the OpenSpec change `module-7-fine-tuning` across the course and labs repositories. Delivery: `ask-on-risk`, resolved to `feature-branch-chain`; tracker PR #21 and child PRs #22-#27. Test runners: the commands specified by each OpenSpec task.
+Forecast: over 400 authored changed lines across 17 tasks. Published as six dependent review slices, each within the 400-line review budget; merge and live verification remain user-controlled.
 
 ## Specs
 
@@ -339,3 +339,12 @@ L21 (2026-12-09): T16:
 - Risk: none (verification and task bookkeeping only).
 
 Next: leave T17/OpenSpec 6.2 pending until the course branch is merged and deployed.
+
+L22 (2026-12-09): "Yes, use a feature-branch chain" — publication:
+- Draft tracker PR #21 targets `main` and carries the OpenSpec proposal.
+- Child PRs are ordered and depend on their immediate predecessor: #22 spike (113 lines), #23 labs record and e2e scaffold (285), #24 English lessons 1-4 (377), #25 serving and navigation (140), #26 Spanish module and lessons 1-2 (160), and #27 Spanish lessons 3-5 plus final verification (327 before this log entry).
+- Split the original 445-line Spanish translation commit into two cohesive commits, 9908870 and 2f213e9, without rewriting the original `feat/module-7-fine-tuning` branch.
+- The repository has no PR template, approved-issue workflow, or `type:*` labels; the chain follows the repository's existing PR convention and includes explicit dependency diagrams and review budgets.
+- GitHub reported no automated checks for these branches. Local verification remains the evidence in L21.
+
+Next: review and integrate PRs #22-#27 in order, then merge tracker #21. After deployment, complete T17/OpenSpec 6.2.
