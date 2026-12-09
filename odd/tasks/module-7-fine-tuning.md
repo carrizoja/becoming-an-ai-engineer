@@ -30,7 +30,7 @@ S4. Treat `openspec/changes/module-7-fine-tuning/` (proposal, design, tasks) as 
 - T13 (OpenSpec 4.4; S3-S4) — inline — done: course 522e779 (see L18)
 - T14 (OpenSpec 5.1; S3-S4) — inline — done: course 80f8a5e (see L19)
 - T15 (OpenSpec 5.2; S3-S4) — inline — done: course ef6b9ea (see L20)
-- T16 (OpenSpec 6.1; S3-S4) — inline — pending
+- T16 (OpenSpec 6.1; S3-S4) — inline — done (see L21)
 - T17 (OpenSpec 6.2; S3-S4) — inline — pending
 
 ## Log
@@ -328,3 +328,14 @@ L20 (2026-12-09): T15, course ef6b9ea:
 - Risk: none (test expectation enabled after the translated curriculum passed).
 
 Next: T16 (OpenSpec 6.1, full integration verification and GitHub Pages base-path crawl).
+
+L21 (2026-12-09): T16:
+- `npm run build`: exit 0; 102 pages built, 0 errors, 3 deprecation hints, and the known Vite warning for a chunk larger than 500 kB.
+- `npm test`: 32 files and 163 tests passed.
+- `npm run test:e2e`: 60 tests passed with no expected-failure markers remaining.
+- GitHub Pages build with `BASE_PATH=/becoming-an-ai-engineer`: exit 0; 102 pages built.
+- The throwaway crawler was kept outside the repository. Its probe detected both an injected link outside the base path and an injected missing target. The real crawl checked 1,328 root-relative `href`/`src` references across 102 HTML pages and found 0 broken links.
+- Removed the scratch builds, crawler, and probe directories.
+- Risk: none (verification and task bookkeeping only).
+
+Next: leave T17/OpenSpec 6.2 pending until the course branch is merged and deployed.
