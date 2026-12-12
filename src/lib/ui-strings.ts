@@ -97,6 +97,8 @@ const en = {
   ragNoCitations:
     'The model did not cite any source, so this answer is not grounded in the retrieved chunks.',
   footerText: 'Open-source AI engineering curriculum built while learning in public.',
+  footerCreatedBy: 'Created by',
+  ogImageAlt: 'Becoming an AI Engineer, a free AI engineering course by José Carrizo',
   exerciseHeading: 'Hands-On Exercise',
   exerciseDescription: 'Run the companion exercise locally and inspect real model inputs and outputs.',
   exerciseAccessLabel: 'Supported LLM access paths:',
@@ -207,6 +209,8 @@ const es: UiStrings = {
   ragNoCitations:
     'El modelo no citó ninguna fuente, así que esta respuesta no se apoya en los fragmentos recuperados.',
   footerText: 'Plan de estudios de ingeniería de IA de código abierto, creado aprendiendo en público.',
+  footerCreatedBy: 'Creado por',
+  ogImageAlt: 'Convirtiéndome en ingeniero de IA, un curso gratuito de ingeniería de IA de José Carrizo',
   exerciseHeading: 'Ejercicio práctico',
   exerciseDescription:
     'Ejecuta el ejercicio complementario en tu entorno y verifica el comportamiento del modelo.',

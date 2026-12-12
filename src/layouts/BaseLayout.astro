@@ -31,6 +31,14 @@ const isHomeCurrent =
   currentPath === homePath || currentPath.replace(/\/$/, '') === homePath.replace(/\/$/, '');
 const progressPath = getProgressPath(locale);
 const isProgressCurrent = currentPath.replace(/\/$/, '') === progressPath;
+// Social preview URLs must be absolute, so they are only emitted when SITE_URL is
+// set (the Pages deploy sets it). BASE_URL may or may not end with a slash.
+const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+// Every page is a directory URL; the site root comes through without its slash.
+const pagePath = currentPath.endsWith('/') ? currentPath : `${currentPath}/`;
+const pageUrl = Astro.site ? new URL(pagePath, Astro.site).toString() : undefined;
+const ogLocale = locale === 'es' ? 'es_AR' : 'en_US';
+const ogImage = Astro.site ? new URL(`${basePath}og-image.png`, Astro.site).toString() : undefined;
 ---
 
 <!DOCTYPE html>
@@ -40,6 +48,25 @@ const isProgressCurrent = currentPath.replace(/\/$/, '') === progressPath;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content={contentSecurityPolicy} />
     <title>{title}</title>
+    <meta name="description" content={ui.homeIntro} />
+    <meta name="author" content="José Carrizo" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={ui.siteTitle} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={ui.homeIntro} />
+    <meta property="og:locale" content={ogLocale} />
+    {
+      pageUrl && ogImage && (
+        <>
+          <meta property="og:url" content={pageUrl} />
+          <meta property="og:image" content={ogImage} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta property="og:image:alt" content={ui.ogImageAlt} />
+          <meta name="twitter:card" content="summary_large_image" />
+        </>
+      )
+    }
     {
       alternateLinks.map((alt) => (
         <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
@@ -99,6 +126,10 @@ const isProgressCurrent = currentPath.replace(/\/$/, '') === progressPath;
     <footer class="border-t border-line bg-surface">
       <div class="mx-auto max-w-4xl px-6 py-6 text-sm text-muted">
         <p>{ui.footerText}</p>
+        <p class="mt-1">
+          {ui.footerCreatedBy}
+          <a href="https://josecarrizo.dev" rel="author" class="underline decoration-line underline-offset-4 hover:text-ink">José Carrizo</a>
+        </p>
       </div>
     </footer>
   </body>
